@@ -15,6 +15,9 @@ Internet ──► Traefik (ports 80/443, HTTPS Let's Encrypt automatique)
 - **Réseau `proxy`** : réseau Docker commun. Une appli qui a un backend y branche
   son conteneur ; sa base de données, elle, n'y va JAMAIS.
 
+> **Un agent (IA) prépare un nouveau projet ?** Donne-lui [`AGENT-GUIDE.md`](AGENT-GUIDE.md) :
+> l'infra du VPS, les règles, et quoi livrer selon le type de projet.
+
 ## Arborescence
 
 | Chemin | Rôle |
