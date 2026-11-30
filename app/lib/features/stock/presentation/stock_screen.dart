@@ -1,3 +1,5 @@
+import 'stock_value_card.dart';
+import '../application/stock_value.dart';
 import '../../../core/single_stock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -405,6 +407,8 @@ class _LevelsSectionState extends ConsumerState<_LevelsSection>
               const SizedBox(height: 8),
             ],
             if (!catalogEmpty) ...[
+              // Valeur du stock complet (ADMIN seul, 2026-11-30).
+              const StockValueCard(),
               // Poste : recherche et filtres sur UNE rangée (2026-11-10).
               Flex(
                 direction: widget.isDesktop ? Axis.horizontal : Axis.vertical,
@@ -934,6 +938,13 @@ class _ProductStockPanel extends ConsumerWidget {
               fontFeatures: AmpereType.tabular,
             ),
           ),
+          // Valeur de CE produit en stock (ADMIN seul, 2026-11-30).
+          if (ref.watch(isAdminProvider) &&
+              (stock?.total ?? Quantity.zero) > Quantity.zero) ...[
+            const SizedBox(height: 12),
+            const AmpereFieldLabel('Valeur en stock'),
+            ProductStockValue(product: product, quantity: stock!.total),
+          ],
         ] else ...[
           const AmpereFieldLabel('Par emplacement'),
           if (stock == null || stock.levels.isEmpty)

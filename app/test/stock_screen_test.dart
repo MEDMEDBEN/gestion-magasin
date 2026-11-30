@@ -3,6 +3,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion_magasin/features/stock/application/stock_value.dart';
+import 'package:gestion_magasin/core/money.dart';
 import 'package:gestion_magasin/core/quantity.dart';
 import 'package:gestion_magasin/data/models/page_meta.dart';
 import 'package:gestion_magasin/features/auth/data/auth_models.dart';
@@ -156,12 +158,26 @@ void main() {
 
   Widget wrap(AuthUser user) {
     final products = [
-      product(id: 'p1', name: 'Câble 3G2,5', minThreshold: '100'),
+      product(id: 'p1', name: 'Câble 3G2,5', minThreshold: '100').copyWith(
+        lastPurchasePriceHt: 10000,
+        prices: const [ProductPriceLine(priceTierId: 'detail', priceHt: 15000)],
+      ),
       product(id: 'p2', name: 'Disjoncteur 16A'),
     ];
     return ProviderScope(
       overrides: [
         stockApiProvider.overrideWithValue(api),
+        isAdminProvider.overrideWithValue(user.hasRole('ADMIN')),
+        priceTiersProvider.overrideWith(
+          (ref) async => const [
+            PriceTier(
+              id: 'detail',
+              code: 'DETAIL',
+              name: 'Détail',
+              isDefault: true,
+            ),
+          ],
+        ),
         productsProvider.overrideWith((ref) => Stream.value(products)),
         activeProductsProvider.overrideWith((ref) => Stream.value(products)),
         locationsProvider.overrideWith(
@@ -185,6 +201,24 @@ void main() {
       ),
     );
   }
+
+  // 2026-11-30 : valeur du stock complet — ADMIN seul. p1 : 70 × 100 DA
+  // (achat) = 7 000 DA ; 70 × 150 DA (vente) = 10 500 DA.
+  testWidgets('valeur du stock : visible de l’ADMIN, jamais du vendeur', (
+    tester,
+  ) async {
+    useScreenSize(tester, const Size(500, 1400));
+    await tester.pumpWidget(wrap(_admin()));
+    await tester.pumpAndSettle();
+    expect(find.text('Valeur du stock · prix d’achat'), findsOneWidget);
+    expect(find.text(formatDA(700000)), findsOneWidget);
+    expect(find.text(formatDA(1050000)), findsOneWidget);
+    expect(find.text(formatDA(350000)), findsOneWidget); // marge potentielle
+
+    await tester.pumpWidget(wrap(_vendeur()));
+    await tester.pumpAndSettle();
+    expect(find.text('Valeur du stock · prix d’achat'), findsNothing);
+  });
 
   test('état du stock : rupture, faible (≤ seuil), en stock', () {
     Decimal d(String v) => Decimal.parse(v);

@@ -1,3 +1,4 @@
+import '../../stock/application/stock_value.dart';
 import '../../../core/single_stock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -467,6 +468,8 @@ class _Blocks extends StatelessWidget {
               : 'prix de vente − dernier prix d’achat',
           destination: to('Rapports'),
         ),
+      // Valeur du stock complet (ADMIN seul, 2026-11-30).
+      if (user.hasRole('ADMIN')) const _StockValueMetric(),
       if (summary.cash case final cash?)
         _Metric(
           meaning: cash.open ? _Meaning.good : _Meaning.watch,
@@ -955,6 +958,33 @@ class _LowStockTable extends ConsumerWidget {
 /// bordé, grand nombre, une ligne d'explication. Neutre : seule la ligne du
 /// bas prend la couleur d'un état à surveiller ou urgent. Cliquable quand
 /// l'écran correspondant est ouvert à ce compte.
+/// Valeur du stock complet : au prix d'achat, le prix de vente en dessous.
+class _StockValueMetric extends ConsumerWidget {
+  const _StockValueMetric();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = ref.watch(stockValueProvider);
+    return _Metric(
+      meaning: _Meaning.good,
+      icon: LucideIcons.coins,
+      label: 'Valeur du stock',
+      value: switch (value) {
+        AsyncData(:final value) => formatDA(value.atCost),
+        AsyncError() => '—',
+        _ => '…',
+      },
+      hint: switch (value) {
+        AsyncData(:final value) =>
+          'au prix d’achat · ${formatDA(value.atSale)} au prix de vente',
+        AsyncError() => 'lue en ligne seulement',
+        _ => 'calcul en cours',
+      },
+      destination: 'Stock',
+    );
+  }
+}
+
 class _Metric extends ConsumerWidget {
   const _Metric({
     required this.meaning,

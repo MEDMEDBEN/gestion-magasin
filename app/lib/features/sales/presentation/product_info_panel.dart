@@ -1,3 +1,4 @@
+import '../../stock/application/stock_value.dart';
 import '../../../core/single_stock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -183,6 +184,35 @@ class ProductInfoPanel extends ConsumerWidget {
             label: const Text('Historique des prix (achat et vente)'),
           ),
         ),
+        // Valeur de ce produit en stock : quantité × prix (ADMIN, 2026-11-30).
+        if (ref.watch(isAdminProvider))
+          if (stock.value?[product.id]?.total case final qty?
+              when qty > Quantity.zero) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                figure(
+                  'Valeur en stock · vente',
+                  price == null ? '—' : formatDA(lineValue(qty, price)),
+                  colors.ok,
+                  LucideIcons.coins,
+                ),
+                const SizedBox(width: 10),
+                figure(
+                  'Valeur en stock · achat',
+                  cost == null ? '—' : formatDA(lineValue(qty, cost)),
+                  colors.info,
+                  LucideIcons.wallet,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${formatQuantity(qty)} $unit en stock × prix unitaire',
+              textAlign: TextAlign.center,
+              style: AmpereType.meta.copyWith(color: colors.ink3),
+            ),
+          ],
         if (price != null && cost != null) ...[
           const SizedBox(height: 8),
           Text(
