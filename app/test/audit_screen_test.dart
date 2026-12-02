@@ -241,7 +241,7 @@ void main() {
     );
     expect(find.text('Prix · Modification'), findsOneWidget);
     expect(find.textContaining('Radhi Badache'), findsOneWidget);
-    expect(find.textContaining('1 champ(s)'), findsOneWidget);
+    // Un seul champ changé : le compte n'est plus répété (2026-12-02).
 
     await tester.tap(find.text('Prix · Modification'));
     await tester.pumpAndSettle();

@@ -4,8 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:decimal/decimal.dart';
+import 'package:gestion_magasin/features/receptions/data/receptions_models.dart';
+import 'package:gestion_magasin/features/purchases/application/purchase_history.dart';
 import 'package:gestion_magasin/ui/widgets/ampere_controls.dart';
-import 'package:gestion_magasin/ui/widgets/period_filter.dart';
 import 'package:gestion_magasin/core/error/api_exception.dart';
 import 'package:gestion_magasin/core/file_export.dart';
 import 'package:gestion_magasin/core/money.dart';
@@ -195,6 +197,7 @@ AuthUser _admin({bool purchases = true}) => authUser(
 );
 
 final _purchases = _FakePurchasesApi();
+final _historyAsked = <String?>[];
 
 Future<_FakeSuppliersApi> _pump(WidgetTester tester, AuthUser user) async {
   useScreenSize(tester, const Size(500, 1000));
@@ -204,6 +207,32 @@ Future<_FakeSuppliersApi> _pump(WidgetTester tester, AuthUser user) async {
       overrides: [
         suppliersApiProvider.overrideWithValue(api),
         purchasesApiProvider.overrideWithValue(_purchases),
+        purchaseHistoryProvider.overrideWith((ref, supplierId) async {
+          _historyAsked.add(supplierId);
+          return (
+            days: groupByDay([
+              Reception(
+                id: 'r1',
+                number: 'REC-2026-00012',
+                supplierId: 's1',
+                locationId: 'magasin',
+                receivedAt: DateTime.utc(2026, 12, 1, 9),
+                totalTtc: 119000,
+                lines: [
+                  ReceptionLine(
+                    id: 'l1',
+                    productId: 'p1',
+                    receivedQuantity: Decimal.fromInt(7),
+                    unitPriceHt: 17000,
+                    lineTotalHt: 119000,
+                    lineTotalTtc: 119000,
+                  ),
+                ],
+              ),
+            ]),
+            products: {'p1': product(id: 'p1', name: 'Disjoncteur')},
+          );
+        }),
         activeProductsProvider.overrideWith(
           (ref) => Stream.value([product(id: 'p1', name: 'Disjoncteur')]),
         ),
@@ -436,7 +465,9 @@ void main() {
 
   /// Retour de test humain (2026-09-27) : l'historique des achats d'un
   /// fournisseur était introuvable.
-  testWidgets('fiche fournisseur : historique des achats, filtré serveur', (
+  // 2026-12-02 : par JOUR, et dans chaque jour les produits achetés avec
+  // quantité, prix unitaire et montant.
+  testWidgets('fiche fournisseur : historique des achats par jour, avec prix', (
     tester,
   ) async {
     await _pump(tester, _admin());
@@ -445,11 +476,12 @@ void main() {
     await tester.tap(find.text('Historique des achats'));
     await tester.pumpAndSettle();
 
-    expect(_purchases.asked.last, 's1');
-    expect(find.text('CMD-2026-00007 · Confirmée'), findsOneWidget);
-    expect(find.text(formatDA(119000)), findsOneWidget);
-    // Les lignes sont datées : le filtre par période est proposé.
-    expect(find.byType(PeriodFilter), findsOneWidget);
+    expect(_historyAsked.last, 's1');
+    expect(find.text('Mardi 1 décembre 2026'), findsOneWidget);
+    expect(find.text('Disjoncteur'), findsOneWidget);
+    expect(find.textContaining('× ${formatDA(17000)}'), findsOneWidget);
+    // Total du jour, montant de la ligne, total acheté.
+    expect(find.text(formatDA(119000)), findsNWidgets(3));
   });
 
   testWidgets('sans le droit de lire les achats : pas d’historique proposé', (

@@ -14,7 +14,10 @@ import '../application/stock_value.dart';
 /// le stock a coûté, ce qu'il rapportera, et l'écart. Rien pour un autre
 /// rôle ; rien non plus hors ligne (pas de chiffre périmé affiché).
 class StockValueCard extends ConsumerWidget {
-  const StockValueCard({super.key});
+  const StockValueCard({super.key, this.compact = false});
+
+  /// Téléphone (2026-12-02) : trois petites tuiles sur une ligne.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,6 +71,62 @@ class StockValueCard extends ConsumerWidget {
             ],
           ),
         );
+
+    if (compact) {
+      Widget mini(String label, int amount, Color tone) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: tone.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: tone.withValues(alpha: 0.28)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AmpereType.meta.copyWith(color: colors.ink3)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatDA(amount),
+                  style: AmpereType.bodyStrong.copyWith(
+                    color: colors.ink,
+                    fontFeatures: AmpereType.tabular,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'VALEUR DU STOCK',
+              style: AmpereType.label.copyWith(color: colors.ink3),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                mini('Achat', value.atCost, colors.info),
+                const SizedBox(width: 6),
+                mini('Vente', value.atSale, colors.accent),
+                const SizedBox(width: 6),
+                mini(
+                  'Marge',
+                  value.margin,
+                  value.margin >= 0 ? colors.ok : colors.error,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     final missing = [
       if (value.withoutCost > 0) '${value.withoutCost} sans prix d’achat',

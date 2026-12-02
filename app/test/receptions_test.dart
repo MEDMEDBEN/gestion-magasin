@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion_magasin/features/purchases/application/purchase_history.dart';
 import 'package:gestion_magasin/core/error/api_exception.dart';
 import 'package:gestion_magasin/core/offline_write.dart';
 import 'package:gestion_magasin/core/providers.dart';
@@ -102,6 +103,7 @@ class _FakeReceptionsApi extends ReceptionsApi {
   @override
   Future<List<Reception>> list({
     String? purchaseOrderId,
+    String? supplierId,
     int limit = 50,
   }) async => existing;
 
@@ -194,6 +196,12 @@ Future<_FakeReceptionsApi> _pump(
       overrides: [
         purchasesApiProvider.overrideWithValue(_lastPurchases),
         receptionsApiProvider.overrideWithValue(receptions),
+        purchaseHistoryProvider.overrideWith(
+          (ref, supplierId) async => (
+            days: const <PurchaseDay>[],
+            products: const <String, Product>{},
+          ),
+        ),
         authControllerProvider.overrideWith(() => _SignedIn(user)),
         // Une écriture (en ligne ou en file) appartient au compte connecté.
         currentUserIdProvider.overrideWithValue('magasinier'),

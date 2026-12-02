@@ -278,6 +278,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
           'Ajout rapide produit',
           () => quickAddProduct(context, ref, rights),
         ),
+      if (open.contains('Stock'))
+        (LucideIcons.boxes, 'Stock', () => goToDestination(ref, 'Stock')),
       if (open.contains('Transferts'))
         (
           LucideIcons.arrowLeftRight,

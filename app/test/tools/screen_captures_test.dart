@@ -423,6 +423,7 @@ class _CaptureReceptionsApi extends ReceptionsApi {
   @override
   Future<List<Reception>> list({
     String? purchaseOrderId,
+    String? supplierId,
     int limit = 50,
   }) async => [
     Reception(

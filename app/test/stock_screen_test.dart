@@ -210,14 +210,15 @@ void main() {
     useScreenSize(tester, const Size(500, 1400));
     await tester.pumpWidget(wrap(_admin()));
     await tester.pumpAndSettle();
-    expect(find.text('Valeur du stock · prix d’achat'), findsOneWidget);
+    // Téléphone : la version compacte (Achat / Vente / Marge).
+    expect(find.text('VALEUR DU STOCK'), findsOneWidget);
     expect(find.text(formatDA(700000)), findsOneWidget);
     expect(find.text(formatDA(1050000)), findsOneWidget);
     expect(find.text(formatDA(350000)), findsOneWidget); // marge potentielle
 
     await tester.pumpWidget(wrap(_vendeur()));
     await tester.pumpAndSettle();
-    expect(find.text('Valeur du stock · prix d’achat'), findsNothing);
+    expect(find.text('VALEUR DU STOCK'), findsNothing);
   });
 
   test('état du stock : rupture, faible (≤ seuil), en stock', () {
@@ -253,7 +254,8 @@ void main() {
     expect(find.text('20 pce'), findsNothing);
     expect(find.text('50 pce'), findsNothing);
     expect(find.text('Dépôt'), findsNothing);
-    expect(find.text('70 pce'), findsNWidgets(2)); // quantité + disponible
+    // Téléphone : la quantité en grand, l'unité dessous (comme au catalogue).
+    expect(find.text('70'), findsOneWidget);
     // 70 < seuil 100 : signalé par un LIBELLÉ, pas seulement une couleur.
     expect(find.text('Stock faible · 70 pce'), findsOneWidget);
     expect(find.textContaining('Pertes'), findsNothing);

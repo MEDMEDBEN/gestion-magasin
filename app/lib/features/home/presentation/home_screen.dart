@@ -154,7 +154,9 @@ class _Shortcuts extends ConsumerWidget {
     // Seulement ce qu'on COMMENCE ici (spec §21 : nouvelle vente, scanner).
     // Le reste du menu est déjà à une tape, et les chiffres ci-dessous sont
     // eux-mêmes cliquables : rejouer toute la navigation ici la surchargerait.
-    const wanted = ['Vente', 'Scanner'];
+    // Téléphone : le Stock aussi, à une tape (demande MEDMEDBEN du
+    // 2026-12-02).
+    final wanted = ['Vente', 'Scanner', if (!desktop) 'Stock'];
     final shortcuts = [
       for (final label in wanted)
         if (available.contains(label)) label,
@@ -173,9 +175,11 @@ class _Shortcuts extends ConsumerWidget {
           for (final label in shortcuts)
             Expanded(
               child: _RoundAction(
-                icon: label == 'Vente'
-                    ? LucideIcons.plus
-                    : LucideIcons.scanBarcode,
+                icon: switch (label) {
+                  'Vente' => LucideIcons.plus,
+                  'Stock' => LucideIcons.boxes,
+                  _ => LucideIcons.scanBarcode,
+                },
                 label: label == 'Vente' ? 'Nouvelle vente' : label,
                 primary: label == 'Vente',
                 onTap: () => goToDestination(ref, label),

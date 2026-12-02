@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../purchases/presentation/direct_purchase_screen.dart';
+import '../../purchases/application/purchase_cart.dart';
 import '../../../ui/widgets/page_kit.dart';
 
 import '../../../core/error/api_exception.dart';
@@ -12,13 +14,11 @@ import '../../../ui/theme/ampere_colors.dart';
 import '../../../ui/theme/ampere_typography.dart';
 import '../../../ui/widgets/form_panel.dart';
 import '../../../ui/widgets/history_dialog.dart';
-import '../../purchases/data/purchases_api.dart';
 import '../../../core/file_export.dart';
 import '../../../core/file_import.dart';
 import '../../../ui/widgets/export_button.dart';
 import '../../../ui/widgets/import_button.dart';
 import '../../../ui/widgets/screen_state.dart';
-import '../../purchases/presentation/purchase_order_form.dart';
 import '../../sales/presentation/contact_card.dart';
 import '../../auth/data/auth_models.dart';
 import '../../payments/presentation/payment_history_dialog.dart';
@@ -28,6 +28,7 @@ import '../data/suppliers_models.dart';
 import '../../sales/application/sales_controller.dart';
 import '../../../ui/widgets/contact_profile.dart';
 import '../../../ui/widgets/ampere_controls.dart';
+import 'supplier_purchases_panel.dart';
 import 'supplier_account_panel.dart';
 import 'supplier_return_dialog.dart';
 
@@ -233,13 +234,17 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                               onTap: () => _openActions(s, rights),
                               actions: [
                                 if (rights.canSeePurchases)
+                                  // Achat en UNE étape (2026-12-02) : le
+                                  // panier, ce fournisseur déjà choisi.
                                   (
-                                    LucideIcons.packagePlus,
-                                    'Commander',
-                                    () => openFormPanel<void>(
-                                      context,
-                                      const PurchaseOrderForm(),
-                                    ),
+                                    LucideIcons.shoppingCart,
+                                    'Acheter',
+                                    () {
+                                      ref
+                                          .read(purchaseCartProvider.notifier)
+                                          .setSupplier(s.id, s.name);
+                                      openDirectPurchase(context, widget.user);
+                                    },
                                   ),
                                 if (rights.canPay && s.balanceDue > 0)
                                   (
@@ -438,22 +443,8 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
       return;
     }
     if (action == 'purchases') {
-      final api = ref.read(purchasesApiProvider);
-      await showHistory(
-        context,
-        title: 'Achats — ${supplier.name}',
-        empty: 'Aucune commande passée à ce fournisseur.',
-        load: () async => [
-          for (final o in (await api.list(supplierId: supplier.id)).data)
-            (
-              title: '${o.number} · ${o.status.label}',
-              subtitle:
-                  '${formatDate(o.orderDate)} · ${o.lines.length} ligne(s)',
-              trailing: formatDA(o.totalTtc),
-              at: o.orderDate,
-            ),
-        ],
-      );
+      // Par JOUR, avec les produits achetés et leurs prix (2026-12-02).
+      await showSupplierPurchases(context, supplier: supplier);
       return;
     }
     if (action == 'history') {

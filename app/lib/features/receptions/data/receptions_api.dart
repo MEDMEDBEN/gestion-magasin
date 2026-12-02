@@ -15,11 +15,19 @@ class ReceptionsApi {
 
   final Dio _dio;
 
-  Future<List<Reception>> list({String? purchaseOrderId, int limit = 50}) {
+  Future<List<Reception>> list({
+    String? purchaseOrderId,
+    String? supplierId,
+    int limit = 50,
+  }) {
     return guardApi(() async {
       final response = await _dio.get<Map<String, dynamic>>(
         '/receptions',
-        queryParameters: {'limit': limit, 'purchaseOrderId': ?purchaseOrderId},
+        queryParameters: {
+          'limit': limit,
+          'purchaseOrderId': ?purchaseOrderId,
+          'supplierId': ?supplierId,
+        },
       );
       return ReceptionPage.fromJson(response.data!).data;
     });

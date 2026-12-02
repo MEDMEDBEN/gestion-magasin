@@ -52,143 +52,36 @@ class AuditScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final margin = isDesktopWidth(MediaQuery.sizeOf(context).width)
-        ? 24.0
-        : 16.0;
-    final filter = ref.watch(auditFilterProvider);
-    final setFilter = ref.read(auditFilterProvider.notifier).set;
+    final desktop = isDesktopWidth(MediaQuery.sizeOf(context).width);
+    final margin = desktop ? 24.0 : 16.0;
     final journal = ref.watch(auditProvider);
     final colors = AmpereColors.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(margin, 14, margin, 0),
-          child: const AmpereInlineAlert(
-            tone: StatusTone.info,
-            icon: LucideIcons.shieldCheck,
-            message:
-                'Qui a fait quoi, et quand : prix, stock, validations, '
-                'annulations, comptes. Rien ne s’efface. Touchez une ligne pour '
-                'voir exactement ce qui a changé.',
+        if (desktop)
+          Padding(
+            padding: EdgeInsets.fromLTRB(margin, 14, margin, 0),
+            child: const AmpereInlineAlert(
+              tone: StatusTone.info,
+              icon: LucideIcons.shieldCheck,
+              message:
+                  'Qui a fait quoi, et quand : prix, stock, validations, '
+                  'annulations, comptes. Rien ne s’efface. Touchez une ligne pour '
+                  'voir exactement ce qui a changé.',
+            ),
           ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(margin, 10, margin, 0),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              ChoiceChip(
-                label: const Text('Toutes les actions'),
-                selected: filter.action == null,
-                onSelected: (_) => setFilter((
-                  entityType: filter.entityType,
-                  action: null,
-                  period: filter.period,
-                  userId: filter.userId,
-                )),
-              ),
-              for (final a in AuditAction.values)
-                ChoiceChip(
-                  avatar: Icon(
-                    _actionLook(a).$2,
-                    size: 15,
-                    color: _tone(a).foreground(colors),
-                  ),
-                  label: Text(_actionLook(a).$1),
-                  selected: filter.action == a,
-                  selectedColor: _tone(a).background(colors),
-                  side: BorderSide(
-                    color: filter.action == a
-                        ? _tone(a).foreground(colors)
-                        : colors.line,
-                  ),
-                  showCheckmark: false,
-                  onSelected: (_) => setFilter((
-                    entityType: filter.entityType,
-                    action: filter.action == a ? null : a,
-                    period: filter.period,
-                    userId: filter.userId,
-                  )),
-                ),
-            ],
+        if (desktop)
+          Padding(
+            padding: EdgeInsets.fromLTRB(margin, 10, margin, 10),
+            child: const _AuditFilters(),
+          )
+        else
+          Padding(
+            padding: EdgeInsets.fromLTRB(margin, 8, margin, 6),
+            child: const _MobileFilterBar(),
           ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(margin, 10, margin, 10),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: 220,
-                child: DropdownButtonFormField<String?>(
-                  icon: const Icon(LucideIcons.chevronDown, size: 17),
-                  initialValue: filter.entityType,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Objet'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Tous les objets'),
-                    ),
-                    for (final e in auditEntityLabels.entries)
-                      DropdownMenuItem<String?>(
-                        value: e.key,
-                        child: Text(e.value),
-                      ),
-                  ],
-                  onChanged: (v) => setFilter((
-                    entityType: v,
-                    action: filter.action,
-                    period: filter.period,
-                    userId: filter.userId,
-                  )),
-                ),
-              ),
-              // Auteur : l'activité d'UN compte (2026-11-15).
-              SizedBox(
-                width: 220,
-                child: DropdownButtonFormField<String?>(
-                  icon: const Icon(LucideIcons.chevronDown, size: 17),
-                  initialValue: filter.userId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Utilisateur'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Tous les utilisateurs'),
-                    ),
-                    for (final u
-                        in ref.watch(auditUsersProvider).value ?? const [])
-                      DropdownMenuItem<String?>(
-                        value: u.id,
-                        child: Text(u.name, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: (v) => setFilter((
-                    entityType: filter.entityType,
-                    action: filter.action,
-                    period: filter.period,
-                    userId: v,
-                  )),
-                ),
-              ),
-              PeriodFilter(
-                value: filter.period,
-                onChanged: (p) => setFilter((
-                  entityType: filter.entityType,
-                  action: filter.action,
-                  period: p,
-                  userId: filter.userId,
-                )),
-              ),
-            ],
-          ),
-        ),
         Expanded(
           child: journal.when(
             loading: () => const AmpereSkeletonList(rows: 6),
@@ -281,48 +174,73 @@ class _EntryTile extends StatelessWidget {
     final colors = AmpereColors.of(context);
     final tone = _tone(entry.action);
     final first = changes.isEmpty ? null : changes.first;
+    // Téléphone (2026-12-02) : une ligne serrée — titre, auteur et HEURE
+    // (le jour est déjà au-dessus), le changement ; pas de badge qui répète
+    // l'action et écrase le texte.
+    final desktop = isDesktopWidth(MediaQuery.sizeOf(context).width);
     return Card(
-      child: ListTile(
-        leading: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: tone.background(colors),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            _actionLook(entry.action).$2,
-            size: 18,
-            color: tone.foreground(colors),
-          ),
-        ),
-        title: Text(
-          '${auditEntityLabel(entry.entityType)} · ${entry.action.label}',
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${entry.userName ?? 'Système'} · ${formatDateTime(entry.createdAt)}'
-              '${changes.isEmpty ? '' : ' · ${changes.length} champ(s)'}',
-            ),
-            // Le changement principal sans ouvrir la fiche.
-            if (first != null)
-              Text(
-                first.before.isEmpty || first.after.isEmpty
-                    ? '${first.field} : ${first.after.isEmpty ? first.before : first.after}'
-                    : '${first.field} : ${first.before} → ${first.after}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AmpereType.meta.copyWith(color: colors.ink2),
-              ),
-          ],
-        ),
-        trailing: AmpereBadge(
-          label: entry.action.label,
-          tone: _tone(entry.action),
-        ),
+      margin: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () => _showDetails(context, changes),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: tone.background(colors),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  _actionLook(entry.action).$2,
+                  size: 17,
+                  color: tone.foreground(colors),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${auditEntityLabel(entry.entityType)} · '
+                      '${entry.action.label}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AmpereType.bodyStrong.copyWith(color: colors.ink),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${entry.userName ?? 'Système'} · '
+                      '${desktop ? formatDateTime(entry.createdAt) : formatTime(entry.createdAt)}'
+                      '${changes.length > 1 ? ' · ${changes.length} champs' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AmpereType.meta.copyWith(color: colors.ink2),
+                    ),
+                    // Le changement principal sans ouvrir la fiche.
+                    if (first != null)
+                      Text(
+                        first.before.isEmpty || first.after.isEmpty
+                            ? '${first.field} : ${first.after.isEmpty ? first.before : first.after}'
+                            : '${first.field} : ${first.before} → ${first.after}',
+                        maxLines: desktop ? 1 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AmpereType.meta.copyWith(color: colors.ink3),
+                      ),
+                  ],
+                ),
+              ),
+              if (desktop)
+                AmpereBadge(label: entry.action.label, tone: tone)
+              else
+                Icon(LucideIcons.chevronRight, size: 18, color: colors.ink3),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -389,6 +307,219 @@ class _EntryTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Les filtres du journal : actions, objet, auteur, période. Sur poste, en
+/// tête d'écran ; sur téléphone, dans un panneau (`compact`).
+class _AuditFilters extends ConsumerWidget {
+  const _AuditFilters({this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(auditFilterProvider);
+    final setFilter = ref.read(auditFilterProvider.notifier).set;
+    final colors = AmpereColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.zero,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                label: const Text('Toutes les actions'),
+                selected: filter.action == null,
+                onSelected: (_) => setFilter((
+                  entityType: filter.entityType,
+                  action: null,
+                  period: filter.period,
+                  userId: filter.userId,
+                )),
+              ),
+              for (final a in AuditAction.values)
+                ChoiceChip(
+                  avatar: Icon(
+                    _actionLook(a).$2,
+                    size: 15,
+                    color: _tone(a).foreground(colors),
+                  ),
+                  label: Text(_actionLook(a).$1),
+                  selected: filter.action == a,
+                  selectedColor: _tone(a).background(colors),
+                  side: BorderSide(
+                    color: filter.action == a
+                        ? _tone(a).foreground(colors)
+                        : colors.line,
+                  ),
+                  showCheckmark: false,
+                  onSelected: (_) => setFilter((
+                    entityType: filter.entityType,
+                    action: filter.action == a ? null : a,
+                    period: filter.period,
+                    userId: filter.userId,
+                  )),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: compact ? double.infinity : 220,
+                child: DropdownButtonFormField<String?>(
+                  icon: const Icon(LucideIcons.chevronDown, size: 17),
+                  initialValue: filter.entityType,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Objet'),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Tous les objets'),
+                    ),
+                    for (final e in auditEntityLabels.entries)
+                      DropdownMenuItem<String?>(
+                        value: e.key,
+                        child: Text(e.value),
+                      ),
+                  ],
+                  onChanged: (v) => setFilter((
+                    entityType: v,
+                    action: filter.action,
+                    period: filter.period,
+                    userId: filter.userId,
+                  )),
+                ),
+              ),
+              // Auteur : l'activité d'UN compte (2026-11-15).
+              SizedBox(
+                width: compact ? double.infinity : 220,
+                child: DropdownButtonFormField<String?>(
+                  icon: const Icon(LucideIcons.chevronDown, size: 17),
+                  initialValue: filter.userId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Utilisateur'),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Tous les utilisateurs'),
+                    ),
+                    for (final u
+                        in ref.watch(auditUsersProvider).value ?? const [])
+                      DropdownMenuItem<String?>(
+                        value: u.id,
+                        child: Text(u.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setFilter((
+                    entityType: filter.entityType,
+                    action: filter.action,
+                    period: filter.period,
+                    userId: v,
+                  )),
+                ),
+              ),
+              PeriodFilter(
+                value: filter.period,
+                onChanged: (p) => setFilter((
+                  entityType: filter.entityType,
+                  action: filter.action,
+                  period: p,
+                  userId: filter.userId,
+                )),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Téléphone (demande MEDMEDBEN du 2026-12-02) : UNE ligne — « Filtres »,
+/// ce qui est choisi, « Effacer » — pour laisser l'écran aux actions.
+class _MobileFilterBar extends ConsumerWidget {
+  const _MobileFilterBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(auditFilterProvider);
+    final colors = AmpereColors.of(context);
+    final users = ref.watch(auditUsersProvider).value ?? const [];
+    final active = [
+      if (filter.userId case final id?)
+        users.where((u) => u.id == id).firstOrNull?.name ?? 'Un utilisateur',
+      if (filter.action case final a?) _actionLook(a).$1,
+      if (filter.entityType case final e?) auditEntityLabels[e] ?? e,
+    ];
+    return Row(
+      children: [
+        FilledButton.tonalIcon(
+          onPressed: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            showDragHandle: true,
+            builder: (sheet) => SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Filtrer l’historique',
+                      style: AmpereType.sectionTitle.copyWith(
+                        color: colors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const _AuditFilters(compact: true),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => Navigator.of(sheet).pop(),
+                      child: const Text('Voir les actions'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          icon: const Icon(LucideIcons.slidersHorizontal, size: 16),
+          label: Text(
+            active.isEmpty ? 'Filtres' : 'Filtres (${active.length})',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            active.isEmpty ? 'Toutes les actions' : active.join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AmpereType.meta.copyWith(color: colors.ink2),
+          ),
+        ),
+        if (active.isNotEmpty)
+          IconButton(
+            tooltip: 'Effacer les filtres',
+            icon: const Icon(LucideIcons.x, size: 18),
+            onPressed: () => ref.read(auditFilterProvider.notifier).set((
+              entityType: null,
+              action: null,
+              period: filter.period,
+              userId: null,
+            )),
+          ),
+      ],
     );
   }
 }

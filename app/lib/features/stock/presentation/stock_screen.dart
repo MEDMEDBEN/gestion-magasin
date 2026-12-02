@@ -1,3 +1,4 @@
+import 'stock_mobile.dart';
 import 'stock_value_card.dart';
 import '../application/stock_value.dart';
 import '../../../core/single_stock.dart';
@@ -371,6 +372,17 @@ class _LevelsSectionState extends ConsumerState<_LevelsSection>
           onTap: () => setState(() => _filter = _filter == f ? _Filter.all : f),
         );
 
+        StockKpi kpi(_Filter f, IconData icon, String label, StatusTone tone) =>
+            (
+              icon: icon,
+              label: label,
+              value: counts[f]!,
+              tone: tone,
+              selected: f != _Filter.all && _filter == f,
+              onTap: () =>
+                  setState(() => _filter = _filter == f ? _Filter.all : f),
+            );
+
         final catalogEmpty = products.isEmpty && search.isEmpty;
         final actions = _actions(menu);
         return ListView(
@@ -402,55 +414,98 @@ class _LevelsSectionState extends ConsumerState<_LevelsSection>
               ),
               const SizedBox(height: 12),
             ],
-            if (actions.isNotEmpty) ...[
+            if (!widget.isDesktop) ...[
+              // TÉLÉPHONE (2026-12-02) : les chiffres d'abord, en cartes ;
+              // la valeur (admin) ; la recherche ; les gestes en pastilles.
+              if (!catalogEmpty) ...[
+                StockKpiGrid(
+                  kpis: [
+                    kpi(
+                      _Filter.all,
+                      LucideIcons.package,
+                      'Produits',
+                      StatusTone.info,
+                    ),
+                    kpi(
+                      _Filter.ok,
+                      LucideIcons.circleCheck,
+                      'En stock',
+                      StatusTone.ok,
+                    ),
+                    kpi(
+                      _Filter.low,
+                      LucideIcons.triangleAlert,
+                      'Faible',
+                      StatusTone.warn,
+                    ),
+                    kpi(
+                      _Filter.out,
+                      LucideIcons.circleX,
+                      'Rupture',
+                      StatusTone.error,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const StockValueCard(compact: true),
+                searchBar,
+                const SizedBox(height: 10),
+              ],
+              if (actions.isNotEmpty) ...[
+                StockActionStrip(actions: [...actions.whereType<ActionTile>()]),
+                const SizedBox(height: 10),
+              ],
+            ],
+            if (widget.isDesktop && actions.isNotEmpty) ...[
               ActionGrid(children: actions),
               const SizedBox(height: 8),
             ],
             if (!catalogEmpty) ...[
               // Valeur du stock complet (ADMIN seul, 2026-11-30).
-              const StockValueCard(),
+              if (widget.isDesktop) const StockValueCard(),
               // Poste : recherche et filtres sur UNE rangée (2026-11-10).
-              Flex(
-                direction: widget.isDesktop ? Axis.horizontal : Axis.vertical,
-                crossAxisAlignment: widget.isDesktop
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.stretch,
-                children: [
-                  Flexible(flex: widget.isDesktop ? 1 : 0, child: searchBar),
-                  SizedBox(
-                    width: widget.isDesktop ? 12 : 0,
-                    height: widget.isDesktop ? 0 : 8,
-                  ),
-                  StatGrid(
-                    children: [
-                      tile(
-                        _Filter.all,
-                        LucideIcons.package,
-                        'Produits suivis',
-                        StatusTone.info,
-                      ),
-                      tile(
-                        _Filter.out,
-                        LucideIcons.circleX,
-                        'En rupture',
-                        StatusTone.error,
-                      ),
-                      tile(
-                        _Filter.low,
-                        LucideIcons.triangleAlert,
-                        'Stock faible',
-                        StatusTone.warn,
-                      ),
-                      tile(
-                        _Filter.ok,
-                        LucideIcons.circleCheck,
-                        'En stock',
-                        StatusTone.ok,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              if (widget.isDesktop)
+                Flex(
+                  direction: widget.isDesktop ? Axis.horizontal : Axis.vertical,
+                  crossAxisAlignment: widget.isDesktop
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(flex: widget.isDesktop ? 1 : 0, child: searchBar),
+                    SizedBox(
+                      width: widget.isDesktop ? 12 : 0,
+                      height: widget.isDesktop ? 0 : 8,
+                    ),
+                    StatGrid(
+                      children: [
+                        tile(
+                          _Filter.all,
+                          LucideIcons.package,
+                          'Produits suivis',
+                          StatusTone.info,
+                        ),
+                        tile(
+                          _Filter.out,
+                          LucideIcons.circleX,
+                          'En rupture',
+                          StatusTone.error,
+                        ),
+                        tile(
+                          _Filter.low,
+                          LucideIcons.triangleAlert,
+                          'Stock faible',
+                          StatusTone.warn,
+                        ),
+                        tile(
+                          _Filter.ok,
+                          LucideIcons.circleCheck,
+                          'En stock',
+                          StatusTone.ok,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               const SizedBox(height: 8),
               if (_filter != _Filter.all)
                 Padding(
@@ -521,12 +576,10 @@ class _LevelsSectionState extends ConsumerState<_LevelsSection>
                 for (final p in shown)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: _LevelRow(
+                    child: StockProductCard(
                       product: p,
                       stock: byProduct[p.id] ?? const ProductStock([]),
                       sold: sold[p.id],
-                      locationIds: ids,
-                      isDesktop: widget.isDesktop,
                       onTap: () => openFormPanel<void>(
                         context,
                         _ProductStockPanel(

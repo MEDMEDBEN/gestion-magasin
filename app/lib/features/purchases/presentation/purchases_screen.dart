@@ -1,3 +1,5 @@
+import '../../suppliers/presentation/supplier_purchases_panel.dart';
+import '../application/purchase_history.dart';
 import '../application/purchase_cart.dart';
 import 'direct_purchase_screen.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +29,6 @@ import '../../sales/application/sales_controller.dart' show printPdfProvider;
 import '../application/purchases_controller.dart';
 import '../data/purchases_api.dart';
 import '../data/purchases_models.dart';
-import '../../../ui/widgets/period_filter.dart';
 import 'purchase_order_form.dart';
 
 /// Droits achats, MIROIRS des guards serveur (`docs/permissions.md`) :
@@ -98,41 +99,6 @@ class PurchasesScreen extends ConsumerStatefulWidget {
 }
 
 class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
-  _Filter _filter = _Filter.all;
-
-  /// Nouvelle commande, puis (2026-11-07, « réception libre ») la marchandise
-  /// déjà là se réceptionne tout de suite — sans confirmation de l'admin.
-  Future<void> _newOrder(PurchaseRights rights) async {
-    final order = await openFormPanel<PurchaseOrder>(
-      context,
-      const PurchaseOrderForm(),
-    );
-    if (order == null || !rights.canReceive || !mounted) return;
-    final now = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${order.number} enregistrée'),
-        content: const Text(
-          'La marchandise est déjà arrivée ? Réceptionnez-la maintenant : '
-          'le stock et la dette fournisseur seront mis à jour.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Plus tard'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Réceptionner maintenant'),
-          ),
-        ],
-      ),
-    );
-    if (now == true && mounted) {
-      await openFormPanel<void>(context, ReceptionForm(order: order));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = widget.user;
@@ -141,7 +107,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
         ? 24.0
         : 16.0;
     final orders = ref.watch(purchaseOrdersProvider);
-    final suppliers = {
+    final suppliers = <String, String>{
       for (final s in ref.watch(supplierSearchProvider('')).value ?? const [])
         s.id: s.name,
     };
@@ -152,10 +118,6 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
       runSpacing: 10,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        PeriodFilter(
-          value: ref.watch(purchasePeriodProvider),
-          onChanged: ref.read(purchasePeriodProvider.notifier).set,
-        ),
         // Miroirs des gardes serveur de `GET /purchase-orders/export` et
         // `GET /receptions/export`.
         if (rights.canWrite || rights.canReceive)
@@ -192,14 +154,6 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
           prominent: true,
           onTap: () => openDirectPurchase(context, user),
         ),
-      if (rights.canWrite)
-        ActionTile(
-          icon: LucideIcons.plus,
-          title: 'Commande à venir',
-          subtitle: 'Commander maintenant, réceptionner à la livraison.',
-          tone: StatusTone.info,
-          onTap: () => _newOrder(rights),
-        ),
       if (menu.contains('Réappro'))
         ActionTile(
           icon: LucideIcons.shoppingBasket,
@@ -226,149 +180,108 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
         ),
     ];
 
-    return orders.when(
-      loading: () => const AmpereSkeletonList(rows: 5),
-      error: (error, _) => ScreenStateView(
-        status: error is ApiException && error.isOffline
-            ? ScreenStatus.offline
-            : ScreenStatus.error,
-        message: error is ApiException ? error.userMessage : '$error',
-        onRetry: () => ref.invalidate(purchaseOrdersProvider),
-      ),
-      data: (items) {
-        int count(_Filter f) => items.where((o) => _matches(o, f)).length;
-        final shown = items.where((o) => _matches(o, _filter)).toList();
-        StatTile tile(
-          _Filter f,
-          IconData icon,
-          String label,
-          StatusTone tone,
-        ) => StatTile(
-          icon: icon,
-          label: label,
-          value: '${count(f)}',
-          tone: tone,
-          selected: _filter == f,
-          onTap: () => setState(() => _filter = _filter == f ? _Filter.all : f),
-        );
+    // Commandes d'avant (2026-12-02 : on n'en crée plus) encore ouvertes :
+    // montrées à part, pour les réceptionner ou les clôturer.
+    final openOrders = [
+      for (final o in orders.value ?? const <PurchaseOrder>[])
+        if (_matches(o, _Filter.draft) ||
+            _matches(o, _Filter.waiting) ||
+            _matches(o, _Filter.partial))
+          o,
+    ];
+    final history = ref.watch(purchaseHistoryProvider(null));
+    final colors = AmpereColors.of(context);
 
-        return ListView(
-          padding: withNavBar(
-            context,
-            EdgeInsets.fromLTRB(margin, 8, margin, 16),
+    Widget section(String title, {Widget? trailing}) => Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: AmpereType.label.copyWith(color: colors.ink3),
+            ),
           ),
-          children: [
-            GuideSteps(
-              title: 'D’UNE COMMANDE À LA MARCHANDISE EN STOCK',
-              current: items.isEmpty ? 0 : null,
-              steps: const [
-                (
-                  'Préparer',
-                  'Fournisseur, produits, quantités, prix d’achat : un '
-                      'brouillon modifiable.',
-                ),
-                (
-                  'Envoyer',
-                  'Imprimez le bon ou copiez le message pour le fournisseur.',
-                ),
-                (
-                  'Confirmer',
-                  'L’administrateur engage la commande (et la dette).',
-                ),
-                (
-                  'Réceptionner',
-                  'Ce qui arrive vraiment entre en stock, même en plusieurs '
-                      'fois ; le coût d’achat est mis à jour.',
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (actions.isNotEmpty) ...[
-              ActionGrid(children: actions),
-              const SizedBox(height: 8),
-            ],
-            // Période et filtres sur UNE rangée (2026-11-10), juste au-dessus
-            // de la liste qu'ils trient.
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                toolbar,
-                if (items.isNotEmpty)
-                  StatGrid(
-                    children: [
-                      tile(
-                        _Filter.draft,
-                        LucideIcons.filePen,
-                        'Brouillons',
-                        StatusTone.neutral,
-                      ),
-                      tile(
-                        _Filter.waiting,
-                        LucideIcons.hourglass,
-                        'À recevoir',
-                        StatusTone.info,
-                      ),
-                      tile(
-                        _Filter.partial,
-                        LucideIcons.packageOpen,
-                        'Partiellement reçues',
-                        StatusTone.warn,
-                      ),
-                      tile(
-                        _Filter.late,
-                        LucideIcons.alarmClock,
-                        'En retard',
-                        StatusTone.error,
-                      ),
-                      tile(
-                        _Filter.done,
-                        LucideIcons.circleCheck,
-                        'Terminées',
-                        StatusTone.ok,
-                      ),
-                    ],
-                  ),
-                if (_filter != _Filter.all)
-                  TextButton.icon(
-                    onPressed: () => setState(() => _filter = _Filter.all),
-                    icon: const Icon(LucideIcons.x, size: 15),
-                    label: const Text('Tout afficher'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
+          ?trailing,
+        ],
+      ),
+    );
 
-            if (items.isEmpty)
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(purchaseHistoryProvider);
+        ref.invalidate(purchaseOrdersProvider);
+      },
+      child: ListView(
+        padding: withNavBar(
+          context,
+          EdgeInsets.fromLTRB(margin, 8, margin, 16),
+        ),
+        children: [
+          if (actions.isNotEmpty) ...[
+            ActionGrid(children: actions),
+            const SizedBox(height: 8),
+          ],
+          toolbar,
+          if (openOrders.isNotEmpty) ...[
+            section('COMMANDES EN ATTENTE (${openOrders.length})'),
+            for (final o in openOrders)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _OrderCard(
+                  order: o,
+                  supplier: suppliers[o.supplierId] ?? 'Fournisseur',
+                  rights: rights,
+                  onTap: () => _openActions(context, ref, o, rights),
+                  onReceive: () =>
+                      openFormPanel<void>(context, ReceptionForm(order: o)),
+                ),
+              ),
+          ],
+          section(
+            'HISTORIQUE DES ACHATS',
+            trailing: IconButton(
+              tooltip: 'Actualiser',
+              icon: const Icon(LucideIcons.refreshCw, size: 17),
+              onPressed: () => ref.invalidate(purchaseHistoryProvider),
+            ),
+          ),
+          switch (history) {
+            AsyncData(value: (:final days, products: _)) when days.isEmpty =>
               const AmpereInlineAlert(
                 tone: StatusTone.info,
                 icon: LucideIcons.info,
                 message:
-                    'Aucune commande sur la période. Préparez une commande '
-                    'fournisseur : elle entrera en stock à la réception.',
-              )
-            else if (shown.isEmpty)
-              const ScreenStateView(
-                status: ScreenStatus.empty,
-                title: 'Rien dans cette catégorie',
-              )
-            else
-              for (final o in shown)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: _OrderCard(
-                    order: o,
-                    supplier: suppliers[o.supplierId] ?? 'Fournisseur',
-                    rights: rights,
-                    onTap: () => _openActions(context, ref, o, rights),
-                    onReceive: () =>
-                        openFormPanel<void>(context, ReceptionForm(order: o)),
+                    'Aucun achat pour l’instant. « Nouvel achat » : '
+                    'fournisseur, produits, payé ou non — tout entre en stock '
+                    'en une fois.',
+              ),
+            AsyncData(value: (:final days, :final products)) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final day in days)
+                  PurchaseDayCard(
+                    day: day,
+                    products: products,
+                    suppliers: suppliers,
                   ),
-                ),
-          ],
-        );
-      },
+              ],
+            ),
+            // Dans la liste : une alerte, pas un écran (pas de défilement
+            // dans le défilement).
+            AsyncError(:final error) => AmpereInlineAlert(
+              message: error is ApiException && error.isOffline
+                  ? 'Historique des achats indisponible hors ligne.'
+                  : 'Historique des achats indisponible : '
+                        '${error is ApiException ? error.userMessage : error}',
+            ),
+            _ => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+          },
+        ],
+      ),
     );
   }
 

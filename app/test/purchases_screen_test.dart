@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion_magasin/features/catalog/data/catalog_models.dart';
+import 'package:gestion_magasin/features/purchases/application/purchase_history.dart';
 import 'package:gestion_magasin/core/providers.dart';
 import 'package:gestion_magasin/data/models/page_meta.dart';
 import 'package:gestion_magasin/features/auth/data/auth_models.dart';
@@ -148,6 +150,12 @@ Future<_FakePurchasesApi> _pump(
     ProviderScope(
       overrides: [
         purchasesApiProvider.overrideWithValue(api),
+        purchaseHistoryProvider.overrideWith(
+          (ref, supplierId) async => (
+            days: const <PurchaseDay>[],
+            products: const <String, Product>{},
+          ),
+        ),
         printPdfProvider.overrideWithValue((bytes, name) async {
           printedPdfs.add(name);
         }),
@@ -202,76 +210,27 @@ final printedPdfs = <String>[];
 void main() {
   setUp(printedPdfs.clear);
 
-  testWidgets(
-    'nouvelle commande : fournisseur, produit, quantité et prix partent au serveur',
-    (tester) async {
-      final api = await _pump(tester, _magasinier());
-
-      await tester.tap(find.text('Commande à venir'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Choisir un fournisseur'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sonelec').last);
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Produit'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Câble 3G2,5 · CAB-3G25').last);
-      await tester.pumpAndSettle();
-
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Quantité'),
-        '12,5',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Prix d’achat HT'),
-        '1200',
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Enregistrer la commande'));
-      await tester.pumpAndSettle();
-
-      expect(api.created, containsPair('supplierId', 's1'));
-      expect(api.created!['lines'], [
-        {'productId': 'p1', 'orderedQuantity': '12.500', 'unitPriceHt': 120000},
-      ]);
-      // Id généré côté client : un renvoi ne crée pas de doublon.
-      expect(api.created!['id'], isA<String>());
-    },
-  );
-
-  /// P2 n°24 : la facture lue remplit la ligne vide ; on vérifie, puis on
-  /// enregistre par le chemin habituel.
-  testWidgets('nouvelle commande remplie depuis une facture', (tester) async {
-    final api = await _pump(tester, _magasinier());
-    await tester.tap(find.text('Commande à venir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Choisir un fournisseur'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sonelec').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Remplir depuis une facture'));
-    await tester.pumpAndSettle();
-    expect(find.text('Gaine ICTA 20 5 35,00 175,00'), findsOneWidget);
-    await tester.tap(find.text('Vérifier'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Enregistrer la commande'));
-    await tester.pumpAndSettle();
-    expect(api.created!['lines'], [
-      {'productId': 'p1', 'orderedQuantity': '40.000', 'unitPriceHt': 115000},
-    ]);
-  });
-
-  testWidgets('formulaire incomplet : rien n’est envoyé', (tester) async {
-    final api = await _pump(tester, _magasinier());
-    await tester.tap(find.text('Commande à venir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Enregistrer la commande'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Choisissez un fournisseur'), findsOneWidget);
-    expect(api.created, isNull);
+  // 2026-12-02 : un achat se valide en UNE étape (le panier) ; plus de
+  // « Commande à venir » ; l'écran montre l'historique de TOUS les achats.
+  testWidgets('écran Achats : « Nouvel achat » seul, historique des achats', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      authUser(
+        id: 'm',
+        roles: const ['MAGASINIER'],
+        permissions: const [
+          'purchase.create',
+          'supplier.read',
+          'reception.create',
+        ],
+      ),
+    );
+    expect(find.text('Nouvel achat'), findsOneWidget);
+    expect(find.text('Commande à venir'), findsNothing);
+    expect(find.text('HISTORIQUE DES ACHATS'), findsOneWidget);
+    expect(find.textContaining('Aucun achat pour l’instant'), findsOneWidget);
   });
 
   testWidgets('ADMIN confirme une commande envoyée', (tester) async {

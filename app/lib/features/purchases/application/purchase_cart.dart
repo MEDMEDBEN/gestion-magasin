@@ -6,6 +6,7 @@ import '../../../core/quantity.dart';
 import '../../catalog/application/catalog_controller.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../data/purchases_api.dart';
+import 'purchase_history.dart';
 import '../../stock/application/stock_controller.dart';
 import '../../suppliers/application/suppliers_controller.dart';
 
@@ -194,5 +195,7 @@ Future<WriteOutcome<List<String>>> submitPurchase(
   ref.invalidate(stockByProductProvider);
   ref.invalidate(soldByProductProvider);
   ref.invalidate(supplierSearchProvider);
+  // L'historique des achats montre CET achat tout de suite (2026-12-02).
+  ref.invalidate(purchaseHistoryProvider);
   return outcome;
 }
