@@ -2,11 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ALL_PRODUCTS,
   CategoryKey,
   formatDA,
   Product,
 } from '../data/catalog';
+import { useCatalog } from '../data/storefront';
 
 interface ShopSectionProps {
   onAddToCart: (product: Product) => void;
@@ -15,8 +15,9 @@ interface ShopSectionProps {
 
 type SortKey = 'curated' | 'asc' | 'desc' | 'lm';
 
-const CATEGORIES: ('Tout' | CategoryKey)[] = [
-  'Tout',
+/// Ordre préféré des catégories connues ; les autres (créées dans le
+/// logiciel) suivent par ordre alphabétique.
+const KNOWN_CATEGORIES: CategoryKey[] = [
   'Suspensions',
   'Appliques',
   'Lampes à poser',
@@ -35,7 +36,16 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
   onAddToCart,
   onOpenProduct,
 }) => {
-  const [selectedCat, setSelectedCat] = useState<'Tout' | CategoryKey>('Tout');
+  const { products, status } = useCatalog();
+  const CATEGORIES = useMemo(() => {
+    const present = [...new Set(products.map((p) => p.category))];
+    const known = KNOWN_CATEGORIES.filter((c) => present.includes(c));
+    const others = present
+      .filter((c) => !(KNOWN_CATEGORIES as string[]).includes(c))
+      .sort((a, b) => a.localeCompare(b, 'fr'));
+    return ['Tout', ...known, ...others];
+  }, [products]);
+  const [selectedCat, setSelectedCat] = useState<string>('Tout');
   const [sortOrder, setSortOrder] = useState<SortKey>('curated');
   const [sortOpen, setSortOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -65,7 +75,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const base = ALL_PRODUCTS.filter((p) => {
+    const base = products.filter((p) => {
       if (selectedCat !== 'Tout' && p.category !== selectedCat) return false;
       if (q) {
         const hay = `${p.name} ${p.category} ${p.finish} ${p.summary}`.toLowerCase();
@@ -77,7 +87,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     if (sortOrder === 'desc') return [...base].sort((a, b) => b.price - a.price);
     if (sortOrder === 'lm') return [...base].sort((a, b) => b.lm - a.lm);
     return base;
-  }, [selectedCat, sortOrder, searchQuery]);
+  }, [products, selectedCat, sortOrder, searchQuery]);
 
   return (
     <section
@@ -88,7 +98,12 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 pb-5 sm:pb-6 border-b border-[#1B231E]/10">
         <div className="min-w-0">
           <p className="text-[12px] font-medium text-[#4E6C58] mb-1">
-            Collection éclairage &amp; commandes · {ALL_PRODUCTS.length} références
+            Collection éclairage &amp; commandes ·{' '}
+            {status === 'loading'
+              ? 'chargement…'
+              : status === 'error'
+                ? 'catalogue momentanément indisponible'
+                : `${products.length} références`}
           </p>
           <h2 className="font-display font-semibold text-[clamp(24px,3.2vw,38px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E]">
             Boutique Lookman Elec
@@ -284,8 +299,13 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                     >
                       {product.name}
                     </button>
-                    <span className="num-soft text-[13.5px] sm:text-[15.5px] text-[#4E6C58] shrink-0">
+                    <span className="num-soft text-[13.5px] sm:text-[15.5px] text-[#4E6C58] shrink-0 text-right">
                       {formatDA(product.price)}
+                      {product.oldPrice ? (
+                        <span className="block text-[11.5px] text-[#536058]/70 line-through">
+                          {formatDA(product.oldPrice)}
+                        </span>
+                      ) : null}
                     </span>
                   </div>
 

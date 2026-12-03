@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ALL_PRODUCTS, Product, ROOM_CAROUSEL } from '../data/catalog';
+import { Product, ROOM_CAROUSEL } from '../data/catalog';
+import { useCatalog } from '../data/storefront';
 
 interface ConceptPreviewSectionProps {
   onOpenProduct: (product: Product) => void;
@@ -13,6 +14,7 @@ type RoomFilter = 'Tout' | 'Chambre' | 'Salon';
 export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
   onOpenProduct,
 }) => {
+  const { products } = useCatalog();
   const [roomFilter, setRoomFilter] = useState<RoomFilter>('Tout');
   const [activeIdx, setActiveIdx] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -69,8 +71,8 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
   };
 
   const openById = (id: string) => {
-    const found = ALL_PRODUCTS.find((p) => p.id === id) || ALL_PRODUCTS[0];
-    onOpenProduct(found);
+    const found = products.find((p) => p.id === id) ?? products[0];
+    if (found) onOpenProduct(found);
   };
 
   return (

@@ -30,6 +30,7 @@ import { SuppliersModule } from './suppliers/suppliers.module';
 import { SalesModule } from './sales/sales.module';
 import { StorageModule } from './storage/storage.module';
 import { SettingsModule } from './settings/settings.module';
+import { SiteModule } from './site/site.module';
 import { SyncModule } from './sync/sync.module';
 import { UsersModule } from './users/users.module';
 
@@ -72,6 +73,7 @@ import { UsersModule } from './users/users.module';
     ProblemsModule,
     SyncModule,
     SettingsModule,
+    SiteModule,
   ],
   controllers: [AppController],
   providers: [

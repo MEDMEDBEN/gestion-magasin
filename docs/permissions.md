@@ -51,6 +51,14 @@ aucune migration destructive sans confirmation).
 | Voir le coût d'achat (marge) | ✅ | 👁️ (`cost.read`, décision du 2026-09-22 : c'est son plancher de prix) | 👁️ (`cost.read`) |
 | Gérer emplacements dépôt | ✅ | ❌ | ✅ |
 
+## Boutique en ligne (site public — décision MEDMEDBEN du 2026-12-03)
+| Action | Admin | Vendeur/Caissier | Magasinier |
+|---|---|---|---|
+| Créer / modifier / publier les fiches produit du site (`site.publish`) | ✅ | ✅ | ❌ |
+| Commandes du site (à venir) | ✅ | ✅ | ❌ |
+| Vitrine, promos générales, indicateurs, réglages du site (à venir) | ✅ | ❌ | ❌ |
+| Consulter la vitrine publique (`/api/storefront`, sans compte) | tous les visiteurs du site : fiches PUBLIÉES seulement, jamais le stock ni le coût | | |
+
 ## Stock / Mouvements
 | Action | Admin | Vendeur/Caissier | Magasinier |
 |---|---|---|---|

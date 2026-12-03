@@ -1,0 +1,10 @@
+# Site lookman-elec.mohamedbennabi.tech : HTTPS par Traefik, puis Nginx (fichier conf.d/lookman-elec.mohamedbennabi.tech.conf).
+http:
+  routers:
+    lookman-elec-mohamedbennabi-tech:
+      rule: "Host(`lookman-elec.mohamedbennabi.tech`)"
+      entryPoints: [websecure]
+      service: nginx
+      middlewares: [hsts]
+      tls:
+        certResolver: le

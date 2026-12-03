@@ -500,6 +500,11 @@ model Product {
   saleReturnLines     SaleReturnLine[]
   supplierReturnLines SupplierReturnLine[]
 
+  /// Boutique en ligne (2026-12-03) : sa fiche sur le site, et les couleurs
+  /// d'autres fiches qui renvoient à cet article.
+  sitePublication SitePublication?
+  siteVariants    SitePublicationVariant[]
+
   @@index([categoryId])
   @@index([mainSupplierId])
   @@index([isActive])
@@ -1560,4 +1565,86 @@ model SupplierReturnLine {
   product        Product        @relation(fields: [productId], references: [id])
 
   @@index([supplierReturnId])
+}
+
+// ─── Boutique en ligne (site public, décision MEDMEDBEN du 2026-12-03) ──────
+// Une PUBLICATION = la fiche d'un article du stock sur le site : textes,
+// photos, couleurs, caractéristiques, promo. Le PRIX vient toujours du tarif
+// par défaut du logiciel (une seule vérité) ; le stock n'est jamais affiché.
+
+enum SitePublicationStatus {
+  BROUILLON
+  PUBLIE
+  MASQUE
+}
+
+model SitePublication {
+  id             String                @id @default(uuid(7)) @db.Uuid
+  /// L'article du stock (une fiche par article).
+  productId      String                @unique @db.Uuid
+  /// Adresse de la fiche sur le site : /produit/<slug>.
+  slug           String                @unique
+  title          String
+  tagline        String?
+  description    String?
+  /// Catégorie affichée sur le site (libre, ex. « Suspensions »).
+  category       String?
+  status         SitePublicationStatus @default(BROUILLON)
+  /// Promo en % du prix (1 à 90), active entre les deux dates si posées.
+  promoPercent   Int?
+  promoStartsAt  DateTime?
+  promoEndsAt    DateTime?
+  /// Badges : NOUVEAU, BEST_SELLER…
+  badges         String[]
+  /// Caractéristiques : [{ "label": "Puissance", "value": "12 W" }, …].
+  specs          Json                  @default("[]")
+  dimensions     String?
+  /// Fiches associées (« complétez avec… »), dans l'ordre.
+  relatedIds     String[]              @db.Uuid
+  seoTitle       String?
+  seoDescription String?
+  /// Rang dans la boutique (plus petit = plus haut).
+  position       Int                   @default(0)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  product  Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  images   SitePublicationImage[]
+  variants SitePublicationVariant[]
+
+  @@index([status, position])
+}
+
+model SitePublicationImage {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  publicationId String   @db.Uuid
+  /// Clé dans le stockage du serveur (`site/<publication>/<uuid>.<ext>`).
+  storageKey    String
+  alt           String?
+  position      Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  publication SitePublication          @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  variants    SitePublicationVariant[]
+
+  @@index([publicationId, position])
+}
+
+/// Une couleur / finition de la fiche, éventuellement reliée à SON article
+/// du stock (ex. noir mat et laiton = deux références).
+model SitePublicationVariant {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  publicationId String  @db.Uuid
+  name          String
+  /// Pastille, ex. #74967F.
+  colorHex      String
+  productId     String? @db.Uuid
+  imageId       String? @db.Uuid
+  position      Int     @default(0)
+
+  publication SitePublication       @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  product     Product?              @relation(fields: [productId], references: [id], onDelete: SetNull)
+  image       SitePublicationImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([publicationId, position])
 }

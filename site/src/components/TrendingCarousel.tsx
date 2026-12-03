@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { ALL_PRODUCTS, Product } from '../data/catalog';
+import { Product } from '../data/catalog';
+import { useCatalog } from '../data/storefront';
 
 interface TrendingCarouselProps {
   onOpenProduct: (product: Product) => void;
@@ -59,6 +60,7 @@ const TRENDING_IN_PLACE = [
 export const TrendingCarousel: React.FC<TrendingCarouselProps> = ({
   onOpenProduct,
 }) => {
+  const { products } = useCatalog();
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedMouseRef = useRef(false);
   const draggingRef = useRef(false);
@@ -150,8 +152,8 @@ export const TrendingCarousel: React.FC<TrendingCarouselProps> = ({
       movedRef.current = false;
       return;
     }
-    const found = ALL_PRODUCTS.find((p) => p.id === id) || ALL_PRODUCTS[0];
-    onOpenProduct(found);
+    const found = products.find((p) => p.id === id) ?? products[0];
+    if (found) onOpenProduct(found);
   };
 
   return (

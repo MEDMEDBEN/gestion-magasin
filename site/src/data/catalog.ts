@@ -18,8 +18,20 @@ export type CategoryKey =
 export interface Product {
   id: string;
   name: string;
-  category: CategoryKey;
+  /// Libre depuis la liaison au logiciel (les catégories du site s'y gèrent).
+  category: CategoryKey | string;
+  /// Prix affiché, en DINARS (après promo éventuelle).
   price: number;
+  /// Prix avant promo (barré), en dinars.
+  oldPrice?: number;
+  promoPercent?: number;
+  badges?: string[];
+  /// Toutes les photos ; `image` = la principale.
+  images?: string[];
+  /// Couleurs / finitions de la fiche (sinon, les finitions par défaut).
+  variants?: { name: string; hex: string; image: string | null }[];
+  /// Produits associés (ids).
+  related?: string[];
   lm: number;
   k: number;
   image: string;

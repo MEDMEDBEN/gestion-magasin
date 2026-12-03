@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ALL_PRODUCTS, formatDA, Product } from '../data/catalog';
+import { formatDA, Product } from '../data/catalog';
+import { useCatalog } from '../data/storefront';
 
 interface ProductDetailPageProps {
   product: Product;
@@ -21,9 +22,20 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   onBackToShop,
 }) => {
   const [qty, setQty] = useState(1);
-  const [selectedFinish, setSelectedFinish] = useState(FINISH_OPTIONS[0].id);
+  const { products } = useCatalog();
+  // Les couleurs de la fiche (logiciel) ; sinon, les finitions par défaut.
+  const finishes = product.variants?.length
+    ? product.variants.map((v) => ({ id: v.name, hex: v.hex }))
+    : FINISH_OPTIONS;
+  const [selectedFinish, setSelectedFinish] = useState(finishes[0].id);
 
-  const related = ALL_PRODUCTS.filter((p) => p.id !== product.id).slice(0, 3);
+  // Les produits associés choisis dans le logiciel ; sinon, trois autres.
+  const chosen = (product.related ?? [])
+    .map((id) => products.find((p) => p.id === id))
+    .filter((p): p is Product => !!p);
+  const related = (
+    chosen.length ? chosen : products.filter((p) => p.id !== product.id)
+  ).slice(0, 3);
 
   return (
     <div className="pt-20 sm:pt-24 pb-12 sm:pb-20 px-4 sm:px-10 mx-auto max-w-[1260px] w-full overflow-x-clip">
@@ -72,6 +84,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </h1>
             <p className="mt-2 num-soft text-[24px] sm:text-[28px] leading-none text-[#4E6C58]">
               {formatDA(product.price)}
+              {product.oldPrice ? (
+                <>
+                  <span className="ml-3 text-[16px] text-[#536058]/70 line-through">
+                    {formatDA(product.oldPrice)}
+                  </span>
+                  <span className="ml-2 align-middle rounded-full bg-[#C29B52] px-2 py-0.5 text-[12px] font-semibold text-white">
+                    −{product.promoPercent}%
+                  </span>
+                </>
+              ) : null}
             </p>
             <p className="mt-3 text-[14px] sm:text-[15px] leading-[1.58] text-[#536058]">
               {product.summary}
@@ -86,7 +108,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {FINISH_OPTIONS.map((f) => {
+              {finishes.map((f) => {
                 const active = selectedFinish === f.id;
                 return (
                   <button

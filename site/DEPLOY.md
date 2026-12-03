@@ -16,8 +16,11 @@ cp .env.example .env && nano .env
 # 2. Construire et publier les fichiers statiques dans /opt/proxy/sites/
 docker compose up -d --build --remove-orphans
 
-# 3. Déclarer le site au socle (UNE seule fois)
-cd /opt/proxy && ./add-site.sh lookman-elec.mohamedbennabi.tech
+# 3. Déclarer le site au socle (UNE seule fois) : conf FOURNIE (elle relaie
+#    /api/storefront/ vers le logiciel et ferme le reste de l'API)
+cp /gestion-magasin/infra/proxy/nginx/conf.d/lookman-elec.mohamedbennabi.tech.conf /opt/proxy/nginx/conf.d/
+cp /gestion-magasin/infra/proxy/traefik/dynamic/lookman-elec.mohamedbennabi.tech.yml /opt/proxy/traefik/dynamic/
+cd /opt/proxy && docker compose exec nginx nginx -t && docker compose exec nginx nginx -s reload
 
 # 4. Vérifier
 curl -I https://lookman-elec.mohamedbennabi.tech

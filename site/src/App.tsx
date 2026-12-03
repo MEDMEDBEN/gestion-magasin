@@ -8,11 +8,15 @@ import { ProductDetailPage } from './components/ProductDetailPage';
 import { ShopSection } from './components/ShopSection';
 import { RouteView, TopBar } from './components/TopBar';
 import { TrendingCarousel } from './components/TrendingCarousel';
-import { ALL_PRODUCTS, Product } from './data/catalog';
+import { Product } from './data/catalog';
+import { useCatalog } from './data/storefront';
 
 export default function App() {
   const [view, setView] = useState<RouteView>('home');
-  const [activeProduct, setActiveProduct] = useState<Product>(ALL_PRODUCTS[0]);
+  const { products } = useCatalog();
+  const [chosenProduct, setActiveProduct] = useState<Product | null>(null);
+  // Le catalogue arrive du logiciel : sans choix, le premier produit.
+  const activeProduct = chosenProduct ?? products[0] ?? null;
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
 
@@ -133,7 +137,7 @@ export default function App() {
             </motion.div>
           )}
 
-          {view === 'produit' && (
+          {view === 'produit' && activeProduct && (
             <motion.div
               key={`produit-${activeProduct.id}`}
               initial={{ opacity: 0, y: 10 }}

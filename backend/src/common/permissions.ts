@@ -61,6 +61,9 @@ export const PERMISSIONS = {
   PLANNING_MANAGE: 'planning.manage',
   PLANNING_TASK_READ: 'planning.task.read',
 
+  // Boutique en ligne (2026-12-03) : fiches produit du site.
+  SITE_PUBLISH: 'site.publish',
+
   // Administration
   USER_MANAGE: 'user.manage',
   SETTINGS_MANAGE: 'settings.manage',
@@ -100,6 +103,8 @@ export const ROLE_PERMISSIONS: Record<RoleCode, PermissionCode[]> = {
     P.TRANSFER_RECEIVE,
     P.TRANSFER_CANCEL,
     P.PLANNING_TASK_READ,
+    // Boutique en ligne : le vendeur publie (décision MEDMEDBEN 2026-12-03).
+    P.SITE_PUBLISH,
   ],
 
   [RoleCode.MAGASINIER]: [
@@ -177,6 +182,7 @@ export const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   [P.INVENTORY_VALIDATE]: "Valider un ajustement d'inventaire",
   [P.PLANNING_MANAGE]: 'Créer et gérer le planning hebdomadaire',
   [P.PLANNING_TASK_READ]: 'Voir et exécuter ses tâches planifiées',
+  [P.SITE_PUBLISH]: 'Créer et modifier les fiches produit du site',
   [P.USER_MANAGE]: 'Gérer les utilisateurs, rôles et permissions',
   [P.SETTINGS_MANAGE]: 'Modifier les paramètres système',
   [P.AUDIT_READ]: "Consulter le journal d'audit",
