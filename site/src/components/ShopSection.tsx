@@ -1,0 +1,320 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ALL_PRODUCTS,
+  CategoryKey,
+  formatDA,
+  Product,
+} from '../data/catalog';
+
+interface ShopSectionProps {
+  onAddToCart: (product: Product) => void;
+  onOpenProduct: (product: Product) => void;
+}
+
+type SortKey = 'curated' | 'asc' | 'desc' | 'lm';
+
+const CATEGORIES: ('Tout' | CategoryKey)[] = [
+  'Tout',
+  'Suspensions',
+  'Appliques',
+  'Lampes à poser',
+  'Spots',
+  'Appareillage',
+];
+
+const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: 'curated', label: 'Sélection' },
+  { key: 'asc', label: 'Prix croissant' },
+  { key: 'desc', label: 'Prix décroissant' },
+  { key: 'lm', label: 'Puissance (lm)' },
+];
+
+export const ShopSection: React.FC<ShopSectionProps> = ({
+  onAddToCart,
+  onOpenProduct,
+}) => {
+  const [selectedCat, setSelectedCat] = useState<'Tout' | CategoryKey>('Tout');
+  const [sortOrder, setSortOrder] = useState<SortKey>('curated');
+  const [sortOpen, setSortOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const sortRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent | TouchEvent) => {
+      if (sortRef.current && !sortRef.current.contains(e.target as Node)) {
+        setSortOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSortOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('touchstart', onOutside, { passive: true });
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('touchstart', onOutside);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, []);
+
+  const currentSortLabel =
+    SORT_OPTIONS.find((opt) => opt.key === sortOrder)?.label || 'Sélection';
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const base = ALL_PRODUCTS.filter((p) => {
+      if (selectedCat !== 'Tout' && p.category !== selectedCat) return false;
+      if (q) {
+        const hay = `${p.name} ${p.category} ${p.finish} ${p.summary}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if (sortOrder === 'asc') return [...base].sort((a, b) => a.price - b.price);
+    if (sortOrder === 'desc') return [...base].sort((a, b) => b.price - a.price);
+    if (sortOrder === 'lm') return [...base].sort((a, b) => b.lm - a.lm);
+    return base;
+  }, [selectedCat, sortOrder, searchQuery]);
+
+  return (
+    <section
+      id="boutique"
+      className="scroll-mt-20 relative w-full max-w-[1320px] mx-auto py-12 sm:py-18 px-4 sm:px-10 overflow-x-clip"
+    >
+      {/* En-tête épuré domaine éclairage & appareillage */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 pb-5 sm:pb-6 border-b border-[#1B231E]/10">
+        <div className="min-w-0">
+          <p className="text-[12px] font-medium text-[#4E6C58] mb-1">
+            Collection éclairage &amp; commandes · {ALL_PRODUCTS.length} références
+          </p>
+          <h2 className="font-display font-semibold text-[clamp(24px,3.2vw,38px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E]">
+            Boutique Lookman Elec
+          </h2>
+        </div>
+
+        {/* Barre de recherche & Dropdown de tri unifié (16px sur mobile anti-zoom iOS) */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto min-w-0">
+          <div className="relative flex-1 sm:w-64 min-w-0">
+            <Search
+              className="w-4 h-4 text-[#536058]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher un luminaire…"
+              aria-label="Rechercher dans le catalogue"
+              className="w-full h-11 sm:h-10 pl-10 pr-9 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 font-body text-[16px] sm:text-[13.5px] text-[#1B231E] placeholder:text-[#536058]/65 focus:outline-none focus:border-[#4E6C58]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Effacer la recherche"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-[#536058] hover:text-[#1B231E] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Dropdown personnalisé cohérent iOS / Android / Desktop */}
+          <div ref={sortRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setSortOpen((v) => !v)}
+              aria-haspopup="listbox"
+              aria-expanded={sortOpen}
+              aria-label="Trier les pièces"
+              className="w-full sm:w-[176px] h-11 sm:h-10 px-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 hover:border-[#4E6C58]/50 font-display font-medium text-[13.5px] text-[#1B231E] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+            >
+              <span className="truncate">{currentSortLabel}</span>
+              <ChevronDown
+                className={`w-4 h-4 text-[#4E6C58] shrink-0 transition-transform duration-200 ${
+                  sortOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {sortOpen && (
+                <motion.ul
+                  role="listbox"
+                  aria-label="Options de tri"
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                  transition={{ duration: 0.16 }}
+                  className="absolute left-0 sm:left-auto right-0 mt-2 z-30 w-full sm:w-[200px] p-1.5 rounded-2xl bg-[#F7F8F6] border border-[#1B231E]/12 shadow-[0_18px_40px_-14px_rgba(27,35,30,0.22)]"
+                >
+                  {SORT_OPTIONS.map((opt) => {
+                    const active = sortOrder === opt.key;
+                    return (
+                      <li key={opt.key}>
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setSortOrder(opt.key);
+                            setSortOpen(false);
+                          }}
+                          className={`w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-display flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#4E6C58] text-[#F7F8F6] font-semibold'
+                              : 'text-[#1B231E] hover:bg-[#EAECE9]'
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </motion.ul>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
+
+      {/* Filtres catégories en pilules arrondies douces */}
+      <div className="mt-4 sm:mt-6 flex items-center justify-between gap-4 min-w-0">
+        <div className="flex sm:inline-flex items-center gap-1.5 p-1 rounded-full bg-[#F7F8F6]/85 border border-[#1B231E]/10 overflow-x-auto no-scrollbar max-w-full min-w-0">
+          {CATEGORIES.map((cat) => {
+            const active = selectedCat === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCat(cat)}
+                className={`relative px-4 min-h-[38px] sm:min-h-[34px] rounded-full font-display text-[12.5px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#4E6C58] text-[#F7F8F6]'
+                    : 'text-[#536058] hover:text-[#1B231E]'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="hidden sm:inline num-soft text-[13px] text-[#536058] shrink-0">
+          {filtered.length} pièce{filtered.length > 1 ? 's' : ''}
+        </span>
+      </div>
+
+      {/* Grille produit : Nom & Prix nets au-dessus de l'image, photo pleine sans bordure blanche, bouton juste dessous */}
+      {filtered.length === 0 ? (
+        <div className="mt-8 panel-glass p-8 sm:p-10 text-center space-y-3">
+          <p className="font-display font-semibold text-[17px] text-[#1B231E]">
+            Aucun luminaire trouvé
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCat('Tout');
+              setSearchQuery('');
+            }}
+            className="btn-sage min-h-[44px]"
+          >
+            Tout afficher
+          </button>
+        </div>
+      ) : (
+        <div className="mt-5 sm:mt-7 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+          {filtered.map((product, idx) => (
+            <motion.article
+              key={product.id}
+              layout
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{
+                duration: 0.28,
+                delay: Math.min(idx * 0.03, 0.16),
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="group flex flex-col bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden shadow-[0_10px_28px_-16px_rgba(27,35,30,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#74967F]/50 hover:shadow-[0_18px_36px_-18px_rgba(27,35,30,0.2)] min-w-0"
+            >
+              <button
+                type="button"
+                onClick={() => onOpenProduct(product)}
+                className="relative aspect-[4/3] w-full overflow-hidden bg-[#EAECE9] cursor-pointer text-left"
+              >
+                <img
+                  src={product.image}
+                  alt={product.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                />
+                <span className="hidden sm:inline-block absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#F7F8F6]/90 backdrop-blur-xs border border-[#1B231E]/10 text-[#4E6C58] text-[11px] font-medium">
+                  {product.category}
+                </span>
+              </button>
+
+              <div className="flex-1 flex flex-col justify-between p-3 sm:p-5 min-w-0">
+                <div className="min-w-0">
+                  <div className="hidden sm:flex items-center justify-between gap-2 text-[11.5px] text-[#536058]">
+                    <span className="mono-soft">
+                      {product.lm > 0 ? `${product.lm} lm · ${product.k} K` : '86×86 mm'}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      {product.palette.map((hex, i) => (
+                        <span
+                          key={i}
+                          className="w-2.5 h-2.5 rounded-full border border-[#1B231E]/15"
+                          style={{ backgroundColor: hex }}
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </span>
+                  </div>
+
+                  <div className="sm:mt-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onOpenProduct(product)}
+                      className="font-display text-[14px] sm:text-[17.5px] font-semibold text-[#1B231E] hover:text-[#4E6C58] transition-colors text-left cursor-pointer truncate"
+                    >
+                      {product.name}
+                    </button>
+                    <span className="num-soft text-[13.5px] sm:text-[15.5px] text-[#4E6C58] shrink-0">
+                      {formatDA(product.price)}
+                    </span>
+                  </div>
+
+                  <p className="hidden sm:block mt-1.5 text-[13px] leading-[1.48] text-[#536058] line-clamp-2">
+                    {product.summary}
+                  </p>
+                </div>
+
+                <div className="mt-2.5 sm:mt-4 pt-2.5 sm:pt-3.5 border-t border-[#1B231E]/8 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProduct(product)}
+                    className="hidden sm:inline-block font-display text-[12.5px] font-medium text-[#536058] hover:text-[#4E6C58] underline underline-offset-4 decoration-[#C29B52] cursor-pointer"
+                  >
+                    Fiche technique
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onAddToCart(product)}
+                    className="btn-sage w-full sm:w-auto min-h-[38px] sm:min-h-0 !py-1.5 sm:!py-2 !px-3.5 sm:!px-4 !text-[12px]"
+                  >
+                    Ajouter
+                  </button>
+                </div>
+              </div>
+            </motion.article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};

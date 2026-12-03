@@ -1,0 +1,216 @@
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArticlePage } from './components/ArticlePage';
+import { CartDrawer, CartItem } from './components/CartDrawer';
+import { ConceptPreviewSection } from './components/ConceptPreviewSection';
+import { HeroUnmask } from './components/HeroUnmask';
+import { ProductDetailPage } from './components/ProductDetailPage';
+import { ShopSection } from './components/ShopSection';
+import { RouteView, TopBar } from './components/TopBar';
+import { TrendingCarousel } from './components/TrendingCarousel';
+import { ALL_PRODUCTS, Product } from './data/catalog';
+
+export default function App() {
+  const [view, setView] = useState<RouteView>('home');
+  const [activeProduct, setActiveProduct] = useState<Product>(ALL_PRODUCTS[0]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cart, setCart] = useState<CartItem[]>([]);
+
+  const totalItems = cart.reduce((acc, it) => acc + it.qty, 0);
+
+  const navigate = (next: RouteView) => {
+    setView(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const scrollToSection = (id: string, fallbackRoute: RouteView) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      navigate(fallbackRoute);
+    }
+  };
+
+  const addToCart = (product: Product, qty = 1, finish = 'Laiton brossé') => {
+    setCart((prev) => {
+      const idx = prev.findIndex(
+        (it) => it.product.id === product.id && it.finish === finish
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], qty: Math.min(9, next[idx].qty + qty) };
+        return next;
+      }
+      return [...prev, { product, finish, qty }];
+    });
+    setCartOpen(true);
+  };
+
+  const updateCartQty = (productId: string, finish: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((it) =>
+          it.product.id === productId && it.finish === finish
+            ? { ...it, qty: it.qty + delta }
+            : it
+        )
+        .filter((it) => it.qty > 0)
+    );
+  };
+
+  const openProduct = (product: Product) => {
+    setActiveProduct(product);
+    navigate('produit');
+  };
+
+  return (
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[#EAECE9] text-[#1B231E]">
+      <TopBar
+        activeView={view}
+        onNavigate={navigate}
+        cartCount={totalItems}
+        onOpenCart={() => setCartOpen(true)}
+      />
+
+      <main className="flex-1 w-full max-w-full overflow-x-clip">
+        <AnimatePresence mode="wait">
+          {view === 'home' && (
+            <motion.div
+              key="home"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-full overflow-x-clip"
+            >
+              <HeroUnmask
+                onExploreShop={() => scrollToSection('boutique', 'boutique')}
+                onExploreConcept={() => scrollToSection('concept', 'journal')}
+              />
+              <TrendingCarousel onOpenProduct={openProduct} />
+              <ShopSection
+                onAddToCart={(p) => addToCart(p, 1, 'Laiton brossé')}
+                onOpenProduct={openProduct}
+              />
+              <ConceptPreviewSection
+                onOpenProduct={openProduct}
+                onExploreShop={() => scrollToSection('boutique', 'boutique')}
+              />
+            </motion.div>
+          )}
+
+          {view === 'boutique' && (
+            <motion.div
+              key="boutique"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="pt-16 w-full max-w-full overflow-x-clip"
+            >
+              <ShopSection
+                onAddToCart={(p) => addToCart(p, 1, 'Laiton brossé')}
+                onOpenProduct={openProduct}
+              />
+            </motion.div>
+          )}
+
+          {view === 'journal' && (
+            <motion.div
+              key="journal"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="pt-16 w-full max-w-full overflow-x-clip"
+            >
+              <ConceptPreviewSection
+                onOpenProduct={openProduct}
+                onExploreShop={() => navigate('boutique')}
+              />
+              <ArticlePage onGoShop={() => navigate('boutique')} />
+            </motion.div>
+          )}
+
+          {view === 'produit' && (
+            <motion.div
+              key={`produit-${activeProduct.id}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-full overflow-x-clip"
+            >
+              <ProductDetailPage
+                product={activeProduct}
+                onSelectProduct={setActiveProduct}
+                onAddToCart={addToCart}
+                onBackToShop={() => navigate('boutique')}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      <footer className="border-t border-[#1B231E]/10 bg-[#212B25] text-[#F4F6F4] px-5 sm:px-10 py-10 sm:py-12">
+        <div className="mx-auto max-w-[1320px] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1" aria-hidden="true">
+                <span className="w-2 h-2 rounded-full bg-[#74967F]" />
+                <span className="w-2 h-2 rounded-full bg-[#DFC07C]" />
+              </span>
+              <p className="font-display font-semibold text-[15px] tracking-[0.06em] text-[#EEF1ED]">
+                LOOKMAN ELEC
+              </p>
+            </div>
+            <p className="mt-1.5 text-[12.5px] text-[#9BB4A3]">
+              12 rue des Fondeurs, Oran · Mar — Sam · 10 h — 19 h
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-5 text-[13px] font-display font-medium text-[#CBD7CE]">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="hover:text-[#DFC07C] transition-colors cursor-pointer"
+            >
+              Accueil
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('boutique')}
+              className="hover:text-[#DFC07C] transition-colors cursor-pointer"
+            >
+              Boutique
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('journal')}
+              className="hover:text-[#DFC07C] transition-colors cursor-pointer"
+            >
+              En place
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('produit')}
+              className="hover:text-[#DFC07C] transition-colors cursor-pointer"
+            >
+              Fiches
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <CartDrawer
+        open={cartOpen}
+        items={cart}
+        onClose={() => setCartOpen(false)}
+        onUpdateQty={updateCartQty}
+        onClearCart={() => setCart([])}
+      />
+    </div>
+  );
+}
+

@@ -41,12 +41,20 @@ la liaison remplacera, et décris-la ci-dessous.
 
 ## Le site livré (à remplir par l'agent du site)
 
-- **Technologie** : (ex. Vite + React, Next.js, Astro, HTML statique…)
-- **Lancer en local** : (commandes)
-- **Construire** : (commande, dossier produit)
-- **Type d'hébergement** : statique / rendu serveur (cas A ou C de `AGENT-GUIDE.md`)
-- **Domaine prévu** : (ex. `shino-lighting.com`, `www.…`)
-- **Pages** : (liste)
-- **Données affichées et leur source actuelle** : (produits en dur ? fichier JSON ? où ?)
-- **Ce que le site attend du logiciel** : (catalogue, prix, stock, photos, formulaire de contact/devis, commande…)
-- **Variables d'environnement** : (voir `.env.example`)
+- **Technologie** : Vite 8 + React 19 + TypeScript + Tailwind CSS v4 + Motion (`motion/react`) + Lucide React + WebGL natif pour la scène interactive d'ouverture.
+- **Lancer en local** : `npm install` puis `npm run dev` (lance Vite sur le port `3000`).
+- **Construire** : `npm run build` (`vite build`), génère le dossier statique **`dist/`** (incluant `dist/src/assets/` copié automatiquement par le plugin Vite dans `vite.config.ts`).
+- **Type d'hébergement** : Statique — **Cas A (A2)** de `infra/proxy/AGENT-GUIDE.md` (build multi-étapes dans `Dockerfile` vers `/out`, copie ponctuelle dans `/opt/proxy/sites/<domaine>/` via `docker-compose.yml`, aucun serveur permanent).
+- **Domaine prévu** : `lookman-elec.mohamedbennabi.tech` (ou le sous-domaine/domaine final configuré dans `docker-compose.yml` et `DEPLOY.md`).
+- **Pages** : SPA multi-vues côté client (`TopBar` / `App.tsx`) :
+  - `Accueil` (`home`) : scène d'ouverture interactive WebGL (`HeroUnmask`), carrousel automatique « Tendances en place » (`TrendingCarousel`), catalogue filtrable/triable (`ShopSection`), carrousel « Le système en place » Chambres & Salons (`ConceptPreviewSection`).
+  - `Boutique` (`boutique`) : grille catalogue complète avec recherche, filtres par catégorie (`Suspensions`, `Appliques`, `Lampes à poser`, `Spots`, `Appareillage`) et tri (Sélection, Prix croissant/décroissant, Lumens).
+  - `En place` (`journal`) : galerie interactive Chambres & Salons + présentation technique des matières (`ArticlePage`).
+  - `Fiches` (`produit`) : fiche détaillée (`ProductDetailPage`) avec choix de finition, quantité, caractéristiques techniques et produits associés.
+  - Tiroir `Panier` (`CartDrawer`) : gestion des quantités, calcul du seuil de livraison offerte et formulaire de validation de commande (nom, téléphone, wilaya).
+- **Données affichées et leur source actuelle** : Toutes les données statiques (18 produits répartis en 5 catégories, prix en DA, flux lumineux, températures K, finitions, fiches techniques, scènes du carrousel Chambres/Salons, pièces interactives du hero, chapitres et spécifications matières, seuil de livraison et formateur `formatDA`) sont regroupées dans une unique couche isolée : **`src/data/catalog.ts`** (et `src/components/TrendingCarousel.tsx` qui référence les IDs produits de `catalog.ts`). Les visuels locaux se trouvent dans **`src/assets/images/`**. Aucun appel à l'API du logiciel n'est effectué.
+- **Ce que le site attend du logiciel** :
+  1. Un endpoint public `GET /api/...` retournant le catalogue public (produits actifs, catégories, prix en DA, disponibilité/stock, finitions, attributs optiques/électriques, photos).
+  2. Optionnellement, un endpoint public pour les mises en scène / produits tendances.
+  3. Un endpoint public `POST /api/...` pour soumettre une commande ou demande de devis depuis `CartDrawer` (lignes produit + finition + quantité, nom complet, téléphone, wilaya) et recevoir une référence de suivi.
+- **Variables d'environnement** : Voir `site/.env.example` (aucun secret requis pour le fonctionnement statique actuel ; variables optionnelles prévues pour la liaison et le build).

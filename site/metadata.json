@@ -1,0 +1,6 @@
+{
+  "name": "LOOKMAN ELEC",
+  "description": "Boutique moderne d'architecture lumineuse et d'appareillage électrique : systèmes rail noir, aluminium sauge #74967F et laiton doré.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
