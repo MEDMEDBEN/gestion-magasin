@@ -9,11 +9,11 @@ import { ShopSection } from './components/ShopSection';
 import { RouteView, TopBar } from './components/TopBar';
 import { TrendingCarousel } from './components/TrendingCarousel';
 import { Product } from './data/catalog';
-import { useCatalog } from './data/storefront';
+import { trackVisit, useCatalog } from './data/storefront';
 
 export default function App() {
   const [view, setView] = useState<RouteView>('home');
-  const { products } = useCatalog();
+  const { products, settings } = useCatalog();
   const [chosenProduct, setActiveProduct] = useState<Product | null>(null);
   // Le catalogue arrive du logiciel : sans choix, le premier produit.
   const activeProduct = chosenProduct ?? products[0] ?? null;
@@ -65,11 +65,24 @@ export default function App() {
 
   const openProduct = (product: Product) => {
     setActiveProduct(product);
+    trackVisit(product.id);
     navigate('produit');
   };
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[#EAECE9] text-[#1B231E]">
+      {(settings.announcement || settings.closed) && (
+        <div
+          role="status"
+          className={`relative z-40 px-4 py-2 text-center text-[13px] font-medium ${
+            settings.closed ? 'bg-[#B4533A] text-white' : 'bg-[#C29B52] text-[#1B231E]'
+          }`}
+        >
+          {settings.closed
+            ? settings.closedMessage ?? 'La boutique est fermée pour le moment.'
+            : settings.announcement}
+        </div>
+      )}
       <TopBar
         activeView={view}
         onNavigate={navigate}
@@ -170,7 +183,9 @@ export default function App() {
               </p>
             </div>
             <p className="mt-1.5 text-[12.5px] text-[#9BB4A3]">
-              12 rue des Fondeurs, Oran · Mar — Sam · 10 h — 19 h
+              {[settings.address, settings.hours, settings.phone]
+                .filter(Boolean)
+                .join(' · ') || '12 rue des Fondeurs, Oran · Mar — Sam · 10 h — 19 h'}
             </p>
           </div>
 

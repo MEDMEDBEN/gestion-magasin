@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { formatDA, FREE_SHIP_DA, Product } from '../data/catalog';
+import { formatDA, Product } from '../data/catalog';
+import { placeOrder, useCatalog } from '../data/storefront';
 
 export interface CartItem {
   product: Product;
@@ -28,6 +29,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerWilaya, setCustomerWilaya] = useState('');
+  const [sending, setSending] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const { settings } = useCatalog();
+  // Livraison offerte : seuil réglé dans le logiciel (sinon, pas de barre).
+  const FREE_SHIP_DA = settings.freeShippingFrom ?? 0;
 
   useEffect(() => {
     if (!open) return;
@@ -39,14 +45,32 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   }, [open]);
 
   const subtotal = items.reduce((acc, it) => acc + it.product.price * it.qty, 0);
-  const progress = Math.min(100, (subtotal / FREE_SHIP_DA) * 100);
+  const progress = FREE_SHIP_DA > 0 ? Math.min(100, (subtotal / FREE_SHIP_DA) * 100) : 0;
   const remaining = Math.max(0, FREE_SHIP_DA - subtotal);
 
-  const handleConfirm = (e: React.FormEvent) => {
+  // Vraie commande : enregistrée par le logiciel, prix recalculés par lui.
+  const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    const orderNum = `LKM-${Math.floor(1000 + Math.random() * 8999)}`;
-    setSubmittedOrder(orderNum);
-    onClearCart();
+    setSending(true);
+    setOrderError(null);
+    try {
+      const { number } = await placeOrder({
+        customerName,
+        phone: customerPhone,
+        wilaya: customerWilaya,
+        lines: items.map((it) => ({
+          slug: it.product.id,
+          variant: it.product.variants?.length ? it.finish : undefined,
+          quantity: it.qty,
+        })),
+      });
+      setSubmittedOrder(number);
+      onClearCart();
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : 'Commande impossible.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -100,6 +124,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </button>
             </div>
 
+            {FREE_SHIP_DA > 0 && (
             <div className="px-5 sm:px-6 py-3 bg-[#EAECE9]/75 border-b border-[#1B231E]/8">
               <div className="flex justify-between text-[12px] text-[#536058] mb-1.5">
                 <span>
@@ -118,6 +143,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 />
               </div>
             </div>
+            )}
 
             <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 sm:py-5">
               {submittedOrder ? (
@@ -129,7 +155,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     Référence {submittedOrder}
                   </h3>
                   <p className="text-[13.5px] leading-[1.6] text-[#CBD7CE]">
-                    Merci{customerName ? `, ${customerName}` : ''}. Préparation en cours à Oran.
+                    Merci{customerName ? `, ${customerName}` : ''}. Nous vous appelons
+                    très vite pour confirmer la commande.
                   </p>
                   <button
                     type="button"
@@ -241,9 +268,24 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 </div>
 
-                <button type="submit" className="w-full btn-sage min-h-[46px]">
-                  Valider la commande
-                </button>
+                {orderError && (
+                  <p role="alert" className="text-[13px] text-[#B4533A] font-medium">
+                    {orderError}
+                  </p>
+                )}
+                {settings.closed ? (
+                  <p className="text-[13px] text-[#B4533A] font-medium">
+                    {settings.closedMessage ?? 'La boutique est fermée pour le moment.'}
+                  </p>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className="w-full btn-sage min-h-[46px] disabled:opacity-60"
+                  >
+                    {sending ? 'Envoi…' : 'Valider la commande · paiement à la livraison'}
+                  </button>
+                )}
               </form>
             )}
           </motion.aside>

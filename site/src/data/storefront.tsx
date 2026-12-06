@@ -80,26 +80,116 @@ export async function fetchCatalog(): Promise<Product[]> {
   return ((await res.json()) as ApiProduct[]).map(toProduct);
 }
 
+/// Réglages publics du site (gérés dans le logiciel).
+export interface SiteSettings {
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  address: string | null;
+  hours: string | null;
+  facebook: string | null;
+  instagram: string | null;
+  announcement: string | null;
+  closed: boolean;
+  closedMessage: string | null;
+  globalPromoPercent: number | null;
+  /// Livraison offerte dès ce montant, en DINARS (null = pas affichée).
+  freeShippingFrom: number | null;
+  /// Fiches « Tendances » (slugs), dans l'ordre.
+  trending: string[];
+}
+
+const EMPTY_SETTINGS: SiteSettings = {
+  phone: null, whatsapp: null, email: null, address: null, hours: null,
+  facebook: null, instagram: null, announcement: null, closed: false,
+  closedMessage: null, globalPromoPercent: null, freeShippingFrom: null,
+  trending: [],
+};
+
+async function fetchSettings(): Promise<SiteSettings> {
+  const res = await fetch(`${API}/storefront/settings`);
+  if (!res.ok) return EMPTY_SETTINGS;
+  const s = (await res.json()) as SiteSettings;
+  return {
+    ...s,
+    freeShippingFrom:
+      s.freeShippingFrom == null ? null : Math.round(s.freeShippingFrom / 100),
+  };
+}
+
+/// Envoie la commande ; le serveur recalcule les prix. Rend la référence.
+export async function placeOrder(order: {
+  customerName: string;
+  phone: string;
+  wilaya: string;
+  address?: string;
+  note?: string;
+  lines: { slug: string; variant?: string; quantity: number }[];
+}): Promise<{ number: string; total: number }> {
+  const res = await fetch(`${API}/storefront/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(order),
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    number?: string;
+    total?: number;
+    message?: string | string[];
+  };
+  if (!res.ok) {
+    const msg = Array.isArray(body.message) ? body.message[0] : body.message;
+    throw new Error(
+      res.status === 429
+        ? 'Trop de commandes en peu de temps : réessayez dans quelques minutes.'
+        : msg ?? 'Commande impossible pour le moment : appelez-nous.',
+    );
+  }
+  return { number: body.number!, total: Math.round((body.total ?? 0) / 100) };
+}
+
+/// Compte une visite (page d'accueil) ou la vue d'une fiche — sans cookie.
+export function trackVisit(slug?: string): void {
+  if (DEMO) return;
+  void fetch(`${API}/storefront/visit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(slug ? { slug } : {}),
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
 type CatalogState = {
   products: Product[];
   status: 'loading' | 'ready' | 'error';
+  settings: SiteSettings;
 };
 
 const CatalogContext = createContext<CatalogState>({
   products: [],
   status: 'loading',
+  settings: EMPTY_SETTINGS,
 });
 
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<CatalogState>(
-    DEMO ? { products: DEMO_PRODUCTS, status: 'ready' } : { products: [], status: 'loading' },
+    DEMO
+      ? { products: DEMO_PRODUCTS, status: 'ready', settings: EMPTY_SETTINGS }
+      : { products: [], status: 'loading', settings: EMPTY_SETTINGS },
   );
   useEffect(() => {
     if (DEMO) return;
     let alive = true;
-    fetchCatalog()
-      .then((products) => alive && setState({ products, status: 'ready' }))
-      .catch(() => alive && setState({ products: [], status: 'error' }));
+    trackVisit();
+    Promise.all([fetchCatalog(), fetchSettings()])
+      .then(
+        ([products, settings]) =>
+          alive && setState({ products, status: 'ready', settings }),
+      )
+      .catch(
+        () =>
+          alive &&
+          setState({ products: [], status: 'error', settings: EMPTY_SETTINGS }),
+      );
     return () => {
       alive = false;
     };

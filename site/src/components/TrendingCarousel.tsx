@@ -60,7 +60,16 @@ const TRENDING_IN_PLACE = [
 export const TrendingCarousel: React.FC<TrendingCarouselProps> = ({
   onOpenProduct,
 }) => {
-  const { products } = useCatalog();
+  const { products, settings } = useCatalog();
+  // « Tendances » choisies dans le logiciel ; sinon les premiers produits ;
+  // les scènes de démonstration seulement sans catalogue.
+  const picked = settings.trending
+    .map((slug) => products.find((p) => p.id === slug))
+    .filter((p): p is Product => !!p && !!p.image);
+  const source = picked.length ? picked : products.filter((p) => p.image).slice(0, 8);
+  const items = source.length
+    ? source.map((p) => ({ id: p.id, productId: p.id, alt: p.name, image: p.image }))
+    : TRENDING_IN_PLACE;
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedMouseRef = useRef(false);
   const draggingRef = useRef(false);
@@ -184,7 +193,7 @@ export const TrendingCarousel: React.FC<TrendingCarouselProps> = ({
           ref={trackRef}
           className="flex w-max will-change-transform"
         >
-          {[...TRENDING_IN_PLACE, ...TRENDING_IN_PLACE].map((item, idx) => (
+          {[...items, ...items].map((item, idx) => (
             <div key={`${item.id}-${idx}`} className="pr-3 sm:pr-5 shrink-0">
               <button
                 type="button"
