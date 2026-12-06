@@ -36,10 +36,13 @@ ThemeData siteTheme(ThemeData base) {
     secondary: SiteColors.gold,
     surface: SiteColors.surface,
   );
+  // Formes DOUCES partout (demande MEDMEDBEN du 2026-12-07) : jamais les coins
+  // droits du style industriel du logiciel dans cet espace.
   final border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(14),
-    borderSide: const BorderSide(color: SiteColors.line),
+    borderRadius: BorderRadius.circular(16),
+    borderSide: const BorderSide(color: Color(0x141B231E)),
   );
+  final soft = RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
   return base.copyWith(
     colorScheme: scheme,
     scaffoldBackgroundColor: SiteColors.bg,
@@ -51,9 +54,53 @@ ThemeData siteTheme(ThemeData base) {
       displayColor: SiteColors.ink,
     ),
     iconTheme: const IconThemeData(color: SiteColors.sageDeep),
+    cardTheme: base.cardTheme.copyWith(
+      color: Colors.white,
+      elevation: 0,
+      shape: soft.copyWith(side: const BorderSide(color: SiteColors.line)),
+    ),
+    dialogTheme: base.dialogTheme.copyWith(
+      backgroundColor: SiteColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    bottomSheetTheme: base.bottomSheetTheme.copyWith(
+      backgroundColor: SiteColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    popupMenuTheme: base.popupMenuTheme.copyWith(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    listTileTheme: base.listTileTheme.copyWith(shape: const StadiumBorder()),
+    tooltipTheme: base.tooltipTheme.copyWith(
+      decoration: BoxDecoration(
+        color: SiteColors.ink,
+        borderRadius: BorderRadius.circular(10),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? Colors.white : null,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? SiteColors.sage : null,
+      ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? SiteColors.sageDeep : null,
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: SiteColors.sage,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
+      isDense: false,
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(
@@ -61,14 +108,14 @@ ThemeData siteTheme(ThemeData base) {
       ),
       labelStyle: const TextStyle(color: SiteColors.mid),
       hintStyle: const TextStyle(color: SiteColors.mid),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: SiteColors.sageDeep,
         foregroundColor: Colors.white,
         minimumSize: const Size(0, 46),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: const StadiumBorder(),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -76,7 +123,7 @@ ThemeData siteTheme(ThemeData base) {
         foregroundColor: SiteColors.sageDeep,
         side: const BorderSide(color: SiteColors.sage),
         minimumSize: const Size(0, 44),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: const StadiumBorder(),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -108,10 +155,14 @@ ThemeData siteTheme(ThemeData base) {
           (s) =>
               s.contains(WidgetState.selected) ? Colors.white : SiteColors.ink,
         ),
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
       ),
     ),
-    dialogTheme: base.dialogTheme.copyWith(backgroundColor: SiteColors.surface),
-    snackBarTheme: base.snackBarTheme.copyWith(backgroundColor: SiteColors.ink),
+    snackBarTheme: base.snackBarTheme.copyWith(
+      backgroundColor: SiteColors.ink,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
   );
 }
 

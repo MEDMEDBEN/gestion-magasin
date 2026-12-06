@@ -8,6 +8,7 @@ import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/providers.dart';
 import '../../features/site/presentation/site_theme.dart';
+import '../../features/site/presentation/site_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/auth/data/auth_models.dart';
@@ -65,6 +66,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final index = _index?.clamp(0, entries.length - 1);
     _followRequest(entries);
     void open(int? i) => setState(() => _index = i);
+    // Boutique en ligne : un autre espace, en PLEIN écran (2026-12-07).
+    if (index != null && entries[index].label == siteDestinationLabel) {
+      return SiteScreen(user: widget.user, onExit: () => open(null));
+    }
     final glass = colors.isGlass;
     final settings = entries.indexWhere((d) => d.label == 'Paramètres');
     final profile = entries.indexWhere((d) => d.label == 'Mon profil');
@@ -290,6 +295,7 @@ const _essentials = [
   'Accueil',
   'Vente',
   'Stock',
+  siteDestinationLabel,
   'Catalogue',
   'Transferts',
   'Achats',

@@ -8,6 +8,8 @@ import '../../features/notifications/application/notifications_controller.dart';
 import '../../features/users/data/user_models.dart';
 import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/site/presentation/site_screen.dart';
+import '../../features/site/presentation/site_theme.dart';
 import '../navigation.dart';
 import '../theme/ampere_colors.dart';
 import '../theme/ampere_typography.dart';
@@ -141,10 +143,12 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                           (i, tabs[i]),
                       ],
                       unread: unread,
-                      onOpen: (i) => setState(() {
-                        _index = i;
-                        _more = false;
-                      }),
+                      onOpen: (i) => tabs[i].label == siteDestinationLabel
+                          ? _openSite()
+                          : setState(() {
+                              _index = i;
+                              _more = false;
+                            }),
                     )
                   : KeyedSubtree(
                       key: ValueKey(current.label),
@@ -239,6 +243,31 @@ class _MobileShellState extends ConsumerState<MobileShell> {
       });
     });
   }
+
+  /// Boutique en ligne : son propre espace, plein écran, qui monte du bas.
+  void _openSite() => Navigator.of(context).push(
+    PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 320),
+      reverseTransitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (context, _, _) => SiteScreen(
+        user: widget.user,
+        onExit: () => Navigator.of(context).maybePop(),
+      ),
+      transitionsBuilder: (context, a, _, child) {
+        final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.06),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    ),
+  );
 
   /// Un réglage d'ambiance, dans une feuille qui monte du bas.
   void _sheet(Widget panel) {
@@ -347,7 +376,9 @@ class _MorePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AmpereColors.of(context);
-    final placed = <String>{};
+    // Boutique en ligne : mise en avant à part, en vert (2026-12-07).
+    final site = items.where((e) => e.$2.label == siteDestinationLabel);
+    final placed = <String>{siteDestinationLabel};
     final sections = <(String, List<(int, AppDestination)>)>[];
     for (final (title, labels) in _groups) {
       final found = [
@@ -413,6 +444,11 @@ class _MorePage extends StatelessWidget {
             ],
           ),
         ),
+        for (final (i, _) in site)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Appear(child: _SiteBanner(onTap: () => onOpen(i))),
+          ),
         for (final (title, entries) in sections) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
@@ -448,6 +484,75 @@ class _MorePage extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Bannière verte de la Boutique en ligne, en tête de « Plus ».
+class _SiteBanner extends StatelessWidget {
+  const _SiteBanner({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: siteGradient,
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x404E6C58),
+          blurRadius: 20,
+          offset: Offset(0, 8),
+        ),
+      ],
+    ),
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(LucideIcons.store, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      siteDestinationLabel,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Fiches, commandes et réglages du site',
+                      style: TextStyle(
+                        color: Color(0xD9FFFFFF),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(LucideIcons.chevronRight, color: Colors.white),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _MoreRow extends StatelessWidget {
