@@ -7,4 +7,4 @@ services:
     network_mode: none
     entrypoint: ["sh", "-c", "cp -a /out/. /dest/ && echo 'Site LOOKMAN ELEC publié.'"]
     volumes:
-      - "${SITES_DIR:-/opt/proxy/sites}/lookman-elec.mohamedbennabi.tech:/dest"
+      - "${SITES_DIR:-/opt/proxy/sites}/lookmanelec.mohamedbennabi.tech:/dest"
