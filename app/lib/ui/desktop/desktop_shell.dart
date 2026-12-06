@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/providers.dart';
+import '../../features/site/presentation/site_theme.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/auth/data/auth_models.dart';
@@ -340,8 +341,13 @@ class _Launcher extends ConsumerWidget {
                 sectionTabLabels[s.label] ?? s.label,
             ].join(' · '),
       big: big,
-      // Tableau de bord et Vente : mis en avant (demande du 2026-10-28).
-      prominent: e.$2.label == 'Accueil' || e.$2.label == 'Vente',
+      // Tableau de bord et Vente : mis en avant (demande du 2026-10-28) ;
+      // la Boutique en ligne, pleine, en vert sauge (2026-12-03).
+      prominent:
+          e.$2.label == 'Accueil' ||
+          e.$2.label == 'Vente' ||
+          e.$2.label == siteDestinationLabel,
+      tint: e.$2.label == siteDestinationLabel ? siteGradient : null,
       badge: e.$2.label == 'Notifications' ? unread : 0,
       onTap: () => onOpen(e.$1),
     );
@@ -505,7 +511,12 @@ class _Tile extends StatelessWidget {
     required this.onTap,
     this.badge = 0,
     this.shortcut,
+    this.tint,
   });
+
+  /// Couleur propre de la tuile, pleine (Boutique en ligne : vert sauge du
+  /// site, demande MEDMEDBEN du 2026-12-03).
+  final Gradient? tint;
 
   /// « Alt+3 » : la touche qui ouvre cette tuile.
   final String? shortcut;
@@ -520,20 +531,18 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AmpereColors.of(context);
-    final ink = prominent ? colors.onAccent : colors.ink;
-    final soft = prominent
-        ? colors.onAccent.withValues(alpha: 0.7)
-        : colors.ink3;
+    // Sur une teinte propre (vert sauge), le texte est blanc.
+    final onFill = tint != null ? Colors.white : colors.onAccent;
+    final ink = prominent ? onFill : colors.ink;
+    final soft = prominent ? onFill.withValues(alpha: 0.7) : colors.ink3;
     final iconBox = Container(
       width: big ? 44 : 36,
       height: big ? 44 : 36,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        color: prominent ? colors.onAccent.withValues(alpha: 0.12) : null,
+        color: prominent ? onFill.withValues(alpha: 0.12) : null,
         border: Border.all(
-          color: prominent
-              ? colors.onAccent.withValues(alpha: 0.2)
-              : colors.line,
+          color: prominent ? onFill.withValues(alpha: 0.2) : colors.line,
         ),
       ),
       child: Badge.count(
@@ -583,21 +592,19 @@ class _Tile extends StatelessWidget {
       // Thème blanc « verre » : tuile translucide (ou dégradé bleu iOS pour
       // ce qui est mis en avant), coins très arrondis, flèche discrète.
       final light = prominent;
-      final glassInk = light ? colors.onAccent : colors.ink;
-      final glassSoft = light
-          ? colors.onAccent.withValues(alpha: 0.8)
-          : colors.ink3;
+      final glassInk = light ? onFill : colors.ink;
+      final glassSoft = light ? onFill.withValues(alpha: 0.8) : colors.ink3;
       final glassIcon = Container(
         width: big ? 44 : 36,
         height: big ? 44 : 36,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           color: light
-              ? colors.onAccent.withValues(alpha: 0.15)
+              ? onFill.withValues(alpha: 0.15)
               : Colors.white.withValues(alpha: colors.isDark ? 0.06 : 0.7),
           border: Border.all(
             color: light
-                ? colors.onAccent.withValues(alpha: 0.25)
+                ? onFill.withValues(alpha: 0.25)
                 : Colors.white.withValues(alpha: colors.isDark ? 0.1 : 0.9),
           ),
         ),
@@ -607,7 +614,7 @@ class _Tile extends StatelessWidget {
           child: Icon(
             icon,
             size: big ? 20 : 17,
-            color: light ? colors.onAccent : colors.accent,
+            color: light ? onFill : colors.accent,
           ),
         ),
       );
@@ -688,7 +695,7 @@ class _Tile extends StatelessWidget {
         child: light
             ? DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: colors.accentGradient,
+                  gradient: tint ?? colors.accentGradient,
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(
                     color: Colors.white.withValues(alpha: 0.25),
@@ -713,12 +720,18 @@ class _Tile extends StatelessWidget {
         color: prominent ? colors.accent : colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: prominent ? colors.accent : colors.line),
+          side: BorderSide(
+            color: tint != null
+                ? Colors.transparent
+                : prominent
+                ? colors.accent
+                : colors.line,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: BoxDecoration(
-            gradient: prominent ? null : colors.cardGradient,
+            gradient: tint ?? (prominent ? null : colors.cardGradient),
           ),
           child: InkWell(
             onTap: onTap,

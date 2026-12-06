@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../features/site/presentation/site_theme.dart';
+import '../features/site/presentation/site_screen.dart';
 import '../features/audit/presentation/audit_screen.dart';
 import '../features/auth/data/auth_models.dart';
 import '../features/auth/presentation/profile_screen.dart';
@@ -143,6 +145,15 @@ List<AppDestination> destinationsFor(AuthUser user) => [
       icon: LucideIcons.arrowLeftRight,
       label: 'Transferts',
       builder: (context, user) => TransfersScreen(user: user),
+    ),
+  // BOUTIQUE EN LIGNE (2026-12-03) : fiches du site — ADMIN et VENDEUR
+  // (`site.publish`, même garde que le serveur).
+  if ((user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
+      user.can('site.publish'))
+    AppDestination(
+      icon: LucideIcons.store,
+      label: siteDestinationLabel,
+      builder: (context, user) => SiteScreen(user: user),
     ),
   // `/purchase-orders` : ADMIN|MAGASINIER + purchase.create.
   if ((user.hasRole('ADMIN') || user.hasRole('MAGASINIER')) &&

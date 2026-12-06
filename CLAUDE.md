@@ -103,6 +103,15 @@ Ces règles priment sur toute considération de simplicité ou de rapidité. Le 
 14. **Comptes & session.** Pas d'inscription publique : l'**admin crée** les utilisateurs ; **changement de mot de passe obligatoire** à la première connexion. **Session persistante** via refresh token long (90 j, glissant) révocable, stocké en `flutter_secure_storage` ; re-login seulement si refresh expiré/révoqué/compte désactivé. La numérotation de facture et l'attribution des sessions restent **serveur**. Voir `docs/spec-fonctionnelle.md` §2bis.
 15. **Codes-barres uniques & génération de documents.** `Product.barcode` est **unique** (contrainte DB). À la saisie : code fabricant scanné s'il existe, sinon **génération interne garantie unique** (séquence, jamais de doublon). La génération de PDF, d'exports Excel/CSV et d'images de codes-barres passe par les **utilitaires uniques** définis dans `CONVENTIONS.md` (une seule bibliothèque par besoin). Un devis (`Quote`) ne crée **aucun mouvement de stock**.
 
+## MODE RAPIDE (décision MEDMEDBEN du 2026-12-06) — prime sur les règles de méthode ci-dessous
+- Demandes groupées : tout le chantier est codé, puis testé UNE fois.
+- Pendant le travail : tests CIBLÉS seulement ; la suite complète une seule fois avant le commit.
+- Pas de rendus d'écran de vérification : MEDMEDBEN valide sur le web.
+- Peu de questions : prendre le choix le plus logique, MEDMEDBEN corrige ensuite.
+- Commentaires de code courts ; `docs/tasks.md` mis à jour une fois en fin de session.
+- Audit `security-reviewer` seulement pour ce qui touche Internet (routes publiques), l'argent ou les droits.
+- NON négociable même en mode rapide : exactitude stock/argent, droits vérifiés serveur, tests de ces parties.
+
 ## Critère de "tâche terminée" — OBLIGATOIRE
 Ne jamais marquer une tâche comme terminée sans preuve concrète :
 - Résultat de build réel (pas "ça devrait compiler")
