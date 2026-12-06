@@ -304,8 +304,19 @@ export class SiteService {
       orderBy: [{ position: 'asc' }, { updatedAt: 'desc' }],
     });
     const slugs = new Map(rows.map((r) => [r.id, r.slug]));
+    // Promo générale (réglages) : appliquée aux fiches sans promo propre.
+    const settings = await this.prisma.siteSettings.findUnique({
+      where: { id: 1 },
+    });
+    const global = settings
+      ? activePromo({
+          promoPercent: settings.globalPromoPercent,
+          promoStartsAt: settings.globalPromoStartsAt,
+          promoEndsAt: settings.globalPromoEndsAt,
+        })
+      : null;
     return rows
-      .map((r) => SiteService.toPublic(r, tier, slugs))
+      .map((r) => SiteService.toPublic(r, tier, slugs, global))
       .filter((p): p is StorefrontProductDto => p !== null);
   }
 
@@ -540,10 +551,11 @@ export class SiteService {
     row: Loaded,
     tierId: string | null,
     slugs: Map<string, string>,
+    globalPromo: number | null = null,
   ): StorefrontProductDto | null {
     const price = SiteService.priceOf(row, tierId);
     if (price === null) return null;
-    const promo = activePromo(row);
+    const promo = activePromo(row) ?? globalPromo;
     const url = (imageId: string) => `/api/storefront/images/${imageId}`;
     return {
       slug: row.slug,

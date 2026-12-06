@@ -1648,3 +1648,120 @@ model SitePublicationVariant {
 
   @@index([publicationId, position])
 }
+
+// ─── Boutique en ligne : commandes, réglages, visites (2026-12-06) ─────────
+
+enum SiteOrderStatus {
+  NOUVELLE
+  INJOIGNABLE
+  CONFIRMEE
+  PREPAREE
+  EXPEDIEE
+  LIVREE
+  ANNULEE
+}
+
+/// Commande passée sur le site (paiement à la livraison). Aucun stock ne
+/// bouge ici : la vente se fait dans le logiciel, à la livraison.
+model SiteOrder {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  number       String          @unique
+  customerName String
+  phone        String
+  wilaya       String
+  commune      String?
+  address      String?
+  note         String?
+  status       SiteOrderStatus @default(NOUVELLE)
+  /// Total des lignes, centimes (prix recalculés par le serveur).
+  total        Int
+  callAttempts Int             @default(0)
+  internalNote String?
+  cancelReason String?
+  ipAddress    String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  lines  SiteOrderLine[]
+  events SiteOrderEvent[]
+
+  @@index([status, createdAt])
+  @@index([phone])
+}
+
+model SiteOrderLine {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  orderId       String  @db.Uuid
+  publicationId String? @db.Uuid
+  /// Article du stock vendu (couleur reliée, sinon celui de la fiche).
+  productId     String? @db.Uuid
+  title         String
+  variantName   String?
+  quantity      Int
+  unitPrice     Int
+  lineTotal     Int
+
+  order SiteOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+/// Historique d'une commande : chaque changement d'état, qui, quand.
+model SiteOrderEvent {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  orderId   String          @db.Uuid
+  status    SiteOrderStatus
+  userId    String?         @db.Uuid
+  note      String?
+  createdAt DateTime        @default(now())
+
+  order SiteOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+/// Réglages du site (une seule ligne, id = 1).
+model SiteSettings {
+  id                  Int       @id @default(1)
+  phone               String?
+  whatsapp            String?
+  email               String?
+  address             String?
+  hours               String?
+  facebook            String?
+  instagram           String?
+  announcement        String?
+  announcementActive  Boolean   @default(false)
+  closed              Boolean   @default(false)
+  closedMessage       String?
+  globalPromoPercent  Int?
+  globalPromoStartsAt DateTime?
+  globalPromoEndsAt   DateTime?
+  /// Seuil de livraison offerte, centimes (null = pas affiché).
+  freeShippingFrom    Int?
+  /// Fiches « Tendances » de l'accueil, dans l'ordre.
+  trendingIds         String[]  @db.Uuid
+  updatedAt           DateTime  @updatedAt
+}
+
+/// Numéros refusés (fausses commandes, jamais joignables).
+model SiteBlockedPhone {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  phone     String   @unique
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+/// Visites du site par jour, et vues des fiches (compteurs, sans cookie).
+model SiteVisitDay {
+  day    DateTime @id @db.Date
+  visits Int      @default(0)
+}
+
+model SiteProductView {
+  publicationId String   @db.Uuid
+  day           DateTime @db.Date
+  views         Int      @default(0)
+
+  @@id([publicationId, day])
+}
