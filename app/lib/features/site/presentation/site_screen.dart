@@ -475,16 +475,65 @@ class _PublicationsState extends ConsumerState<_Publications> {
                 : 'Aucun article du stock ne correspond à « $_articleSearch ».',
           ),
         )
+      // Liste déroulante (demande MEDMEDBEN du 2026-12-07) : rien tant qu'on
+      // ne tape pas, puis 8 propositions au plus, dans un seul cadre.
+      else if (q.isEmpty)
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(margin + 6, 0, margin, 32),
+          sliver: SliverToBoxAdapter(
+            child: Text(
+              '${free.length} article${free.length > 1 ? 's' : ''} du stock '
+              'pas encore sur le site : tapez son nom pour le trouver.',
+              style: const TextStyle(color: SiteColors.mid),
+            ),
+          ),
+        )
       else
         SliverPadding(
           padding: EdgeInsets.fromLTRB(margin, 0, margin, 32),
-          sliver: SliverList.separated(
-            itemCount: free.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, i) => _ArticleRow(
-              product: free[i],
-              busy: _busy == free[i].id,
-              onAdd: _busy == null ? () => _publish(free[i]) : null,
+          sliver: SliverToBoxAdapter(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: SiteColors.line),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x141B231E),
+                    blurRadius: 18,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (final (i, p) in free.take(8).indexed) ...[
+                    if (i > 0)
+                      const Divider(
+                        height: 1,
+                        indent: 66,
+                        color: SiteColors.line,
+                      ),
+                    _ArticleRow(
+                      product: p,
+                      busy: _busy == p.id,
+                      onAdd: _busy == null ? () => _publish(p) : null,
+                    ),
+                  ],
+                  if (free.length > 8)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        '… et ${free.length - 8} autres : précisez la recherche.',
+                        style: const TextStyle(
+                          color: SiteColors.mid,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -724,21 +773,16 @@ class _ArticleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 560;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: SiteColors.line),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: SiteColors.sageSoft,
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
               LucideIcons.package,
