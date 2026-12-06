@@ -15,7 +15,7 @@
 - Site (`site/`) : vrai catalogue, panier → vraie commande, bandeau, fermeture, livraison offerte.
 - Preuves : e2e site 7 OK, app 595 OK, `npm run build` du site OK.
 - **Prochaine étape** : déploiement VPS (DNS, conf Nginx/Traefik, `docker compose up -d --build` infra
-  puis site) ; audit `security-reviewer` des routes publiques storefront (non fait : quota atteint).
+  puis site). Audit `security-reviewer` fait : rien de grave ; corrigés : couleur inconnue refusée, plafond 10 commandes/24 h par IP, visites des seules fiches publiées (20/min), `null` ignoré dans les réglages, liste noire tracée dans l’audit. Laissés : numéro CMD séquentiel public, retour en arrière des statuts permis.
 
 ### Style industriel au choix (palettes Atelier et Industriel) — 2026-11-10 (MEDMEDBEN, Claude)
 

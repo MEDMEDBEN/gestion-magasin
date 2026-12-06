@@ -46,7 +46,13 @@ export class SiteShopService {
     await this.settings();
     const data: Prisma.SiteSettingsUpdateInput = {};
     for (const [key, value] of Object.entries(dto)) {
+      // `null` refusé par la base sur ces champs : ignoré.
       if (value === undefined) continue;
+      if (
+        value === null &&
+        ['announcementActive', 'closed', 'trendingIds'].includes(key)
+      )
+        continue;
       (data as Record<string, unknown>)[key] =
         key.endsWith('At') && value ? new Date(value as string) : value;
     }
@@ -132,7 +138,17 @@ export class SiteShopService {
         createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) },
       },
     });
-    if (blocked || pending >= 3) {
+    // Plafond par IP aussi : contre le blocage ciblé d'un vrai numéro et le spam.
+    const pendingIp = ip
+      ? await this.prisma.siteOrder.count({
+          where: {
+            ipAddress: ip,
+            status: 'NOUVELLE',
+            createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) },
+          },
+        })
+      : 0;
+    if (blocked || pending >= 3 || pendingIp >= 10) {
       // Message neutre : on ne dit pas pourquoi.
       throw new BusinessException(
         ErrorCode.VALIDATION_FAILED,
@@ -176,6 +192,14 @@ export class SiteShopService {
       const variant = l.variant
         ? pub.variants.find((v) => v.name === l.variant)
         : undefined;
+      if (l.variant && !variant) {
+        throw new BusinessException(
+          ErrorCode.VALIDATION_FAILED,
+          'Une couleur du panier n’est plus disponible : actualisez la page.',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+      // Prix unique de la fiche, même si la couleur est un autre article.
       return {
         publicationId: pub.id,
         productId: variant?.productId ?? pub.product.id,
@@ -230,8 +254,8 @@ export class SiteShopService {
       });
       return;
     }
-    const pub = await this.prisma.sitePublication.findUnique({
-      where: { slug },
+    const pub = await this.prisma.sitePublication.findFirst({
+      where: { slug, status: 'PUBLIE' },
       select: { id: true },
     });
     if (!pub) return;
@@ -317,7 +341,11 @@ export class SiteShopService {
     });
   }
 
-  async blockPhone(raw: string, reason: string | undefined) {
+  async blockPhone(
+    raw: string,
+    reason: string | undefined,
+    actor: ActorContext,
+  ) {
     const phone = normalizePhone(raw);
     if (!phone) {
       throw new BusinessException(
@@ -325,15 +353,34 @@ export class SiteShopService {
         'Numéro invalide (ex. 0550 12 34 56)',
       );
     }
-    return this.prisma.siteBlockedPhone.upsert({
-      where: { phone },
-      create: { phone, reason: reason ?? null },
-      update: { reason: reason ?? null },
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.siteBlockedPhone.upsert({
+        where: { phone },
+        create: { phone, reason: reason ?? null },
+        update: { reason: reason ?? null },
+      });
+      await writeAudit(tx, actor, {
+        action: 'CREATE',
+        entityType: 'SiteBlockedPhone',
+        entityId: row.id,
+        newValue: { phone, reason: reason ?? null },
+      });
+      return row;
     });
   }
 
-  async unblockPhone(id: string): Promise<void> {
-    await this.prisma.siteBlockedPhone.deleteMany({ where: { id } });
+  async unblockPhone(id: string, actor: ActorContext): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.siteBlockedPhone.findUnique({ where: { id } });
+      if (!row) return;
+      await tx.siteBlockedPhone.delete({ where: { id } });
+      await writeAudit(tx, actor, {
+        action: 'CANCEL',
+        entityType: 'SiteBlockedPhone',
+        entityId: id,
+        oldValue: { phone: row.phone, reason: row.reason },
+      });
+    });
   }
 
   // ─── Indicateurs (admin) ────────────────────────────────────────────────

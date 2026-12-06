@@ -67,7 +67,7 @@ export class StorefrontShopController {
 
   @Post('visit')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
   async visit(@Body() dto: VisitDto): Promise<void> {
     await this.shop.visit(dto.slug);
   }
@@ -145,14 +145,22 @@ export class SiteAdminController {
   }
 
   @Post('blocked-phones')
-  block(@Body() dto: BlockPhoneDto) {
-    return this.shop.blockPhone(dto.phone, dto.reason);
+  block(
+    @Body() dto: BlockPhoneDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ) {
+    return this.shop.blockPhone(dto.phone, dto.reason, actorOf(user, ip));
   }
 
   @Delete('blocked-phones/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async unblock(@Param('id', CanonicalUuidPipe) id: string): Promise<void> {
-    await this.shop.unblockPhone(id);
+  async unblock(
+    @Param('id', CanonicalUuidPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ): Promise<void> {
+    await this.shop.unblockPhone(id, actorOf(user, ip));
   }
 
   @Get('stats')

@@ -1,3 +1,4 @@
+import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import * as request from 'supertest';
 import { RoleCode } from '../src/common/auth.decorators';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -128,6 +129,13 @@ describe('Boutique en ligne — commandes (e2e)', () => {
       .expect(200);
   });
 
+  // Limite publique (5 commandes / 10 min) remise à zéro entre deux tests.
+  beforeEach(() =>
+    e2e.app
+      .get<ThrottlerStorage, ThrottlerStorageService>(ThrottlerStorage)
+      .storage.clear(),
+  );
+
   it('garde-fous publics : téléphone, liste noire, boutique fermée', async () => {
     const base = {
       customerName: 'Client',
@@ -135,6 +143,16 @@ describe('Boutique en ligne — commandes (e2e)', () => {
       lines: [{ slug, quantity: 1 }],
     };
     await order({ ...base, phone: '0123' }).expect(400);
+    await order({
+      ...base,
+      phone,
+      lines: [{ slug, variant: 'Inconnue', quantity: 1 }],
+    }).expect(422); // couleur inconnue refusée
+    // `null` sur un champ non nul : ignoré, pas d'erreur 500.
+    await as('admin')
+      .put('/api/site/admin/settings')
+      .send({ closed: null })
+      .expect(200);
     await as('admin')
       .post('/api/site/admin/blocked-phones')
       .send({ phone: '0661 00 00 00', reason: 'faux' })
