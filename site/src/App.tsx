@@ -91,32 +91,26 @@ export default function App() {
       />
 
       <main className="flex-1 w-full max-w-full overflow-x-clip">
+        {/* Accueil TOUJOURS monté (caché ailleurs) : l'animation du haut reste
+            prête, l'image n'est pas rechargée à chaque retour. */}
+        <div
+          className={`w-full max-w-full overflow-x-clip ${view === 'home' ? 'anim-fade-in' : 'hidden'}`}
+        >
+            <HeroUnmask
+              onExploreShop={() => scrollToSection('boutique', 'boutique')}
+              onExploreConcept={() => scrollToSection('concept', 'journal')}
+            />
+            <TrendingCarousel onOpenProduct={openProduct} />
+            <ShopSection
+              onAddToCart={(p) => addToCart(p, 1, 'Laiton brossé')}
+              onOpenProduct={openProduct}
+            />
+            <ConceptPreviewSection
+              onOpenProduct={openProduct}
+              onExploreShop={() => scrollToSection('boutique', 'boutique')}
+            />
+        </div>
         <AnimatePresence mode="wait">
-          {view === 'home' && (
-            <motion.div
-              key="home"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-full overflow-x-clip"
-            >
-              <HeroUnmask
-                onExploreShop={() => scrollToSection('boutique', 'boutique')}
-                onExploreConcept={() => scrollToSection('concept', 'journal')}
-              />
-              <TrendingCarousel onOpenProduct={openProduct} />
-              <ShopSection
-                onAddToCart={(p) => addToCart(p, 1, 'Laiton brossé')}
-                onOpenProduct={openProduct}
-              />
-              <ConceptPreviewSection
-                onOpenProduct={openProduct}
-                onExploreShop={() => scrollToSection('boutique', 'boutique')}
-              />
-            </motion.div>
-          )}
-
           {view === 'boutique' && (
             <motion.div
               key="boutique"

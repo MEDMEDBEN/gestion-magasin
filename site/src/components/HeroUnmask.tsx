@@ -378,14 +378,14 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
       setLoaderGone(true);
       return;
     }
-    const t1 = window.setTimeout(() => setIntroDone(true), 420);
-    const t2 = window.setTimeout(() => setSliceDone(true), 980);
-    const t3 = window.setTimeout(() => setLoaderGone(true), 1120);
+    const t1 = window.setTimeout(() => setIntroDone(true), 40);
+    const t2 = window.setTimeout(() => setSliceDone(true), 320);
+    const t3 = window.setTimeout(() => setLoaderGone(true), 400);
     const failsafe = window.setTimeout(() => {
       setIntroDone(true);
       setSliceDone(true);
       setLoaderGone(true);
-    }, 3400);
+    }, 1500);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);

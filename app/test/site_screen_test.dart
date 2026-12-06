@@ -65,6 +65,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activeProductsProvider.overrideWith((ref) => Stream.value(const [])),
           sitePublicationsProvider.overrideWith(
             (ref) async => [
               _pub('a', 'Halo IX', promo: 20),

@@ -556,3 +556,7 @@
     scroll-behavior: auto;
   }
 }
+
+/* Retour à l'accueil : fondu court, sans remonter l'animation. */
+.anim-fade-in { animation: fade-in 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
