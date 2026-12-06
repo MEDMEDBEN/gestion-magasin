@@ -4,6 +4,19 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site LOOKMAN ELEC géré depuis le logiciel — 2026-12-06 (MEDMEDBEN, Claude)
+
+- Backend (`src/site/`) : fiches (`site.publish`), commandes du site (`site.orders` : statuts À appeler →
+  Livrée/Annulée, historique, prix recalculés serveur, liste noire, 3 commandes/24 h max par numéro),
+  réglages/vitrine/indicateurs (`site.manage`, admin). Routes publiques `/api/storefront/*` seules
+  relayées par Nginx du domaine `lookman-elec.mohamedbennabi.tech`.
+- App : « Boutique en ligne » (vert) = onglets Fiches, Commandes (appel, WhatsApp, étapes,
+  « Mettre au panier de vente »), Vitrine (ordre + tendances), Indicateurs, Réglages.
+- Site (`site/`) : vrai catalogue, panier → vraie commande, bandeau, fermeture, livraison offerte.
+- Preuves : e2e site 7 OK, app 595 OK, `npm run build` du site OK.
+- **Prochaine étape** : déploiement VPS (DNS, conf Nginx/Traefik, `docker compose up -d --build` infra
+  puis site) ; audit `security-reviewer` des routes publiques storefront (non fait : quota atteint).
+
 ### Style industriel au choix (palettes Atelier et Industriel) — 2026-11-10 (MEDMEDBEN, Claude)
 
 - `AppPalette.atelier` (clair : gris béton, orange de sécurité) et `AppPalette.industriel` (sombre :

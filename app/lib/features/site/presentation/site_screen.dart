@@ -9,7 +9,10 @@ import '../../auth/data/auth_models.dart';
 import '../../catalog/application/catalog_controller.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../data/site_api.dart';
+import '../data/site_shop_api.dart';
 import 'publication_editor.dart';
+import 'site_admin_tabs.dart';
+import 'site_orders_tab.dart';
 import 'site_theme.dart';
 import 'site_widgets.dart';
 
@@ -23,8 +26,135 @@ class SiteScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Theme(
     data: siteTheme(Theme.of(context)),
-    child: const ColoredBox(color: SiteColors.bg, child: _Publications()),
+    child: ColoredBox(
+      color: SiteColors.bg,
+      child: _SiteTabs(user: user),
+    ),
   );
+}
+
+enum _Tab { fiches, commandes, vitrine, indicateurs, reglages }
+
+/// Onglets : Fiches et Commandes (vendeur, admin) ; Vitrine, Indicateurs,
+/// Réglages (admin seul, comme le serveur).
+class _SiteTabs extends ConsumerStatefulWidget {
+  const _SiteTabs({required this.user});
+  final AuthUser user;
+
+  @override
+  ConsumerState<_SiteTabs> createState() => _SiteTabsState();
+}
+
+class _SiteTabsState extends ConsumerState<_SiteTabs> {
+  _Tab _tab = _Tab.fiches;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = widget.user;
+    final admin = u.hasRole('ADMIN') && u.can('site.manage');
+    final tabs = [
+      (_Tab.fiches, LucideIcons.layoutGrid, 'Fiches'),
+      if (u.can('site.orders'))
+        (_Tab.commandes, LucideIcons.shoppingBag, 'Commandes'),
+      if (admin) ...[
+        (_Tab.vitrine, LucideIcons.store, 'Vitrine'),
+        (_Tab.indicateurs, LucideIcons.chartLine, 'Indicateurs'),
+        (_Tab.reglages, LucideIcons.settings2, 'Réglages'),
+      ],
+    ];
+    final toCall = u.can('site.orders')
+        ? (ref.watch(siteOrdersProvider).value ?? const <SiteOrder>[])
+              .where(
+                (o) =>
+                    o.status == OrderStatus.nouvelle ||
+                    o.status == OrderStatus.injoignable,
+              )
+              .length
+        : 0;
+    final margin = MediaQuery.sizeOf(context).width >= 768 ? 28.0 : 16.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(margin, 12, margin, 4),
+          child: SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final (tab, icon, label) in tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Material(
+                      color: _tab == tab ? SiteColors.sageDeep : Colors.white,
+                      borderRadius: BorderRadius.circular(22),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: () => setState(() => _tab = tab),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            children: [
+                              Icon(
+                                icon,
+                                size: 17,
+                                color: _tab == tab
+                                    ? Colors.white
+                                    : SiteColors.sageDeep,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                label,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: _tab == tab
+                                      ? Colors.white
+                                      : SiteColors.ink,
+                                ),
+                              ),
+                              if (tab == _Tab.commandes && toCall > 0) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: SiteColors.gold,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '$toCall',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: switch (_tab) {
+            _Tab.fiches => const _Publications(),
+            _Tab.commandes => SiteOrdersTab(margin: margin),
+            _Tab.vitrine => SiteShowcaseTab(margin: margin),
+            _Tab.indicateurs => SiteStatsTab(margin: margin),
+            _Tab.reglages => SiteSettingsTab(margin: margin),
+          },
+        ),
+      ],
+    );
+  }
 }
 
 enum _Filter { all, published, draft, hidden, promo }

@@ -55,8 +55,8 @@ aucune migration destructive sans confirmation).
 | Action | Admin | Vendeur/Caissier | Magasinier |
 |---|---|---|---|
 | Créer / modifier / publier les fiches produit du site (`site.publish`) | ✅ | ✅ | ❌ |
-| Commandes du site (à venir) | ✅ | ✅ | ❌ |
-| Vitrine, promos générales, indicateurs, réglages du site (à venir) | ✅ | ❌ | ❌ |
+| Commandes du site (`site.orders`) | ✅ | ✅ | ❌ |
+| Vitrine, promos générales, indicateurs, réglages, liste noire du site (`site.manage`) | ✅ | ❌ | ❌ |
 | Consulter la vitrine publique (`/api/storefront`, sans compte) | tous les visiteurs du site : fiches PUBLIÉES seulement, jamais le stock ni le coût | | |
 
 ## Stock / Mouvements
