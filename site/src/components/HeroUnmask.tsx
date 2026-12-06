@@ -472,7 +472,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
 
     const gl = canvas.getContext('webgl', {
       alpha: true,
-      antialias: true,
+      antialias: false,
       premultipliedAlpha: true,
     });
 
@@ -542,9 +542,9 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
       const uTexSizeLoc = gl.getUniformLocation(prog, 'uTexSize');
       gl.uniform2f(uTexSizeLoc, IMG_W, IMG_H);
 
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       const rect = canvas.getBoundingClientRect();
-      canvas.width = Math.min(2048, Math.max(720, Math.round((rect.width || IMG_W) * dpr)));
+      canvas.width = Math.min(1600, Math.max(720, Math.round((rect.width || IMG_W) * dpr)));
       canvas.height = Math.round(canvas.width * (IMG_H / IMG_W));
       gl.viewport(0, 0, canvas.width, canvas.height);
 

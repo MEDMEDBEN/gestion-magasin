@@ -185,7 +185,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       key={`${it.product.id}-${it.finish}`}
                       className="py-3.5 flex gap-3.5 items-center"
                     >
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={it.product.image}
                         alt={it.product.name}
                         referrerPolicy="no-referrer"

@@ -262,7 +262,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                 onClick={() => onOpenProduct(product)}
                 className="relative aspect-[4/3] w-full overflow-hidden bg-[#EAECE9] cursor-pointer text-left"
               >
-                <img
+                <img loading="lazy" decoding="async"
                   src={product.image}
                   alt={product.name}
                   referrerPolicy="no-referrer"

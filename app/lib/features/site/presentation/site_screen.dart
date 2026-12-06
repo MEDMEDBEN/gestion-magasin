@@ -189,11 +189,12 @@ class _PublicationsState extends ConsumerState<_Publications> {
 
   Future<void> _create(List<SitePublication> existing) async {
     final taken = {for (final p in existing) p.productId};
+    // Articles du stock : attendus s'ils ne sont pas encore chargés.
     final products = [
-      for (final p
-          in ref.read(activeProductsProvider).value ?? const <Product>[])
+      for (final p in await ref.read(activeProductsProvider.future))
         if (!taken.contains(p.id)) p,
     ];
+    if (!mounted) return;
     final chosen = await showDialog<Product>(
       context: context,
       builder: (context) => _ChooseArticle(products: products),
@@ -217,6 +218,8 @@ class _PublicationsState extends ConsumerState<_Publications> {
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(sitePublicationsProvider);
+    // Garde la liste des articles chargée pour « Nouvelle fiche ».
+    ref.watch(activeProductsProvider);
     final width = MediaQuery.sizeOf(context).width;
     final margin = width >= 768 ? 28.0 : 16.0;
     final all = data.value ?? const <SitePublication>[];

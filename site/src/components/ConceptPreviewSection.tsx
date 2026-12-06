@@ -131,7 +131,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               className="absolute inset-0"
             >
-              <img
+              <img loading="lazy" decoding="async"
                 src={current.image}
                 alt={current.title}
                 referrerPolicy="no-referrer"

@@ -211,7 +211,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               className="group text-left bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden hover:border-[#74967F]/50 hover:shadow-[0_14px_30px_-16px_rgba(27,35,30,0.18)] transition-all cursor-pointer min-w-0"
             >
               <div className="aspect-[4/3] overflow-hidden bg-[#EAECE9]">
-                <img
+                <img loading="lazy" decoding="async"
                   src={item.image}
                   alt={item.name}
                   referrerPolicy="no-referrer"

@@ -42,7 +42,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({ onGoShop }) => {
 
       <figure className="mb-10 sm:mb-14">
         <div className="relative rounded-3xl overflow-hidden border border-[#1B231E]/10 bg-[#EAECE9] aspect-[16/9]">
-          <img
+          <img loading="lazy" decoding="async"
             src={ARTICLE_MEDIA.atelier}
             alt="Banc d’essai lumineux Lookman Elec en sauge minérale et laiton brossé"
             referrerPolicy="no-referrer"
