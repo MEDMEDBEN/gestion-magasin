@@ -661,7 +661,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
       }
     };
 
-    const stampFromClient = (clientX: number, clientY: number, radius = 26) => {
+    const stampFromClient = (clientX: number, clientY: number, radius = 16) => {
       const cRect = canvas.getBoundingClientRect();
       if (cRect.width <= 0 || cRect.height <= 0) return;
       const tx = ((clientX - cRect.left) / cRect.width) * trailCanvas.width;
@@ -673,7 +673,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
         if (dist > 70) {
           stampBlob(tx, ty, radius);
         } else {
-          const r = radius + 10 * Math.min(1, dist / 18);
+          const r = radius + 6 * Math.min(1, dist / 18);
           const step = Math.max(2, r * 0.25);
           const count = Math.max(1, Math.ceil(dist / step));
           for (let i = 1; i <= count; i++) {
@@ -682,7 +682,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
           }
         }
       } else {
-        stampBlob(tx, ty, radius + 4);
+        stampBlob(tx, ty, radius + 2);
       }
       lastPt = { x: tx, y: ty };
       energy = 1;
@@ -710,20 +710,20 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
         setTip(null);
       }
 
-      stampFromClient(e.clientX, e.clientY, 24);
+      stampFromClient(e.clientX, e.clientY, 15);
     };
 
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
       lastPt = null;
       const t = e.touches[0];
-      stampFromClient(t.clientX, t.clientY, 34);
+      stampFromClient(t.clientX, t.clientY, 21);
     };
 
     const handleTouchMove = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
       const t = e.touches[0];
-      stampFromClient(t.clientX, t.clientY, 30);
+      stampFromClient(t.clientX, t.clientY, 19);
     };
 
     const handleLeave = () => {
