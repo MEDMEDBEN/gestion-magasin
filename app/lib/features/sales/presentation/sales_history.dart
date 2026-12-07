@@ -19,7 +19,9 @@ import '../data/sales_models.dart';
 import '../../../ui/widgets/period_filter.dart';
 import '../../../ui/navigation.dart';
 import '../../../ui/widgets/ampere_controls.dart';
+import '../../../ui/widgets/amount_dialog.dart';
 import 'contact_card.dart';
+import 'returns_history.dart';
 import 'sale_return_dialog.dart';
 import 'sales_screen.dart';
 
@@ -62,6 +64,10 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
   @override
   Widget build(BuildContext context) {
     final history = ref.watch(salesHistoryProvider(_filter));
+    // Les RETOURS de la période, mêlés aux ventes (en bleu).
+    final returns =
+        ref.watch(returnsHistoryProvider((q: _query, period: _period))).value ??
+        const <ReturnRecord>[];
     final margin = widget.margin;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -88,6 +94,15 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                 value: _period,
                 onChanged: (p) => setState(() => _period = p),
               ),
+              if (widget.rights.canCancelSales)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AmpereColors.of(context).info,
+                  ),
+                  onPressed: () => newSaleReturn(context, ref),
+                  icon: const Icon(LucideIcons.undo2, size: 18),
+                  label: const Text('Nouveau retour'),
+                ),
             ],
           ),
         ),
@@ -101,7 +116,7 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
               message: error is ApiException ? error.userMessage : '$error',
               onRetry: () => ref.invalidate(salesHistoryProvider(_filter)),
             ),
-            data: (page) => page.data.isEmpty
+            data: (page) => page.data.isEmpty && returns.isEmpty
                 ? ScreenStateView(
                     status: ScreenStatus.empty,
                     title: 'Aucune vente',
@@ -126,8 +141,14 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                         ),
                       _summary(page),
                       const SizedBox(height: 14),
-                      // Regroupées par jour, la plus récente d'abord.
-                      for (final (day, sales) in _byDay(page.data)) ...[
+                      _legend(),
+                      const SizedBox(height: 10),
+                      // Ventes ET retours, regroupés par jour, le plus récent
+                      // d'abord.
+                      for (final (day, items) in _byDay(
+                        page.data,
+                        returns,
+                      )) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
                           child: Text(
@@ -138,25 +159,33 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                             ),
                           ),
                         ),
-                        for (final sale in sales)
+                        for (final item in items)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: _SaleTile(
-                              sale: sale,
-                              profit: widget.rights.canSeeProfit
-                                  ? sale.profitHt
-                                  : null,
-                              seller:
-                                  widget.rights.canSeeAllCash &&
-                                      sale.sellerName.isNotEmpty
-                                  ? sale.sellerName
-                                  : null,
-                              onTap: () => showSaleDetail(
-                                context,
+                            child: switch (item) {
+                              final Sale sale => _SaleTile(
                                 sale: sale,
-                                rights: widget.rights,
+                                profit: widget.rights.canSeeProfit
+                                    ? sale.profitHt
+                                    : null,
+                                seller:
+                                    widget.rights.canSeeAllCash &&
+                                        sale.sellerName.isNotEmpty
+                                    ? sale.sellerName
+                                    : null,
+                                onTap: () => showSaleDetail(
+                                  context,
+                                  sale: sale,
+                                  rights: widget.rights,
+                                ),
                               ),
-                            ),
+                              final ReturnRecord r => ReturnTile(
+                                r: r,
+                                onPrint: () =>
+                                    printReturnRecord(context, ref, r),
+                              ),
+                              _ => const SizedBox.shrink(),
+                            },
                           ),
                       ],
                     ],
@@ -169,6 +198,37 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
 }
 
 extension on _SalesHistorySectionState {
+  /// Ce que veulent dire les couleurs de la liste.
+  Widget _legend() {
+    final colors = AmpereColors.of(context);
+    Widget dot(Color c, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: c.withValues(alpha: 0.25),
+            border: Border.all(color: c, width: 1.5),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: AmpereType.meta.copyWith(color: colors.ink2)),
+      ],
+    );
+    return Wrap(
+      spacing: 16,
+      runSpacing: 6,
+      children: [
+        dot(colors.line, 'Vente'),
+        dot(colors.warn, 'Bon modifié'),
+        dot(colors.info, 'Retour'),
+        dot(colors.error, 'Annulée ou retournée'),
+      ],
+    );
+  }
+
   /// Chiffres de la période : ceux du RAPPORT des ventes (même calcul
   /// serveur) — CA net des retours, bons modifiés à leur montant actuel.
   Widget _summary(SalePage page) {
@@ -193,9 +253,12 @@ extension on _SalesHistorySectionState {
   }
 }
 
-/// « AUJOURD'HUI », « HIER » ou la date : les ventes d'un même jour ensemble
-/// (l'ordre reçu du serveur — plus récente d'abord — est gardé).
-List<(String, List<Sale>)> _byDay(List<Sale> sales) {
+/// « AUJOURD'HUI », « HIER » ou la date : ventes et retours d'un même jour
+/// ensemble, le plus récent d'abord.
+List<(String, List<Object>)> _byDay(
+  List<Sale> sales,
+  List<ReturnRecord> returns,
+) {
   final now = DateTime.now();
   String label(DateTime at) {
     final d = DateUtils.dateOnly(at.toLocal());
@@ -205,11 +268,15 @@ List<(String, List<Sale>)> _byDay(List<Sale> sales) {
     return formatDate(d);
   }
 
-  final groups = <(String, List<Sale>)>[];
-  for (final sale in sales) {
-    final day = label(sale.soldAt);
+  final items = <(DateTime, Object)>[
+    for (final s in sales) (s.soldAt, s),
+    for (final r in returns) (r.createdAt, r),
+  ]..sort((a, b) => b.$1.compareTo(a.$1));
+  final groups = <(String, List<Object>)>[];
+  for (final (at, item) in items) {
+    final day = label(at);
     if (groups.isEmpty || groups.last.$1 != day) groups.add((day, []));
-    groups.last.$2.add(sale);
+    groups.last.$2.add(item);
   }
   return groups;
 }
@@ -256,15 +323,24 @@ class _SaleTile extends StatelessWidget {
             colors.ok,
             'Payée',
           );
-    // Annulé ou retourné : la tuile passe au ROUGE (demande du 2026-12-07).
+    // Annulé ou retourné : ROUGE ; modifié : JAUNE (demandes du 2026-12-07).
     final red = cancelled || returned;
+    final edited = !red && sale.editedAt != null;
     return Material(
-      color: red ? colors.errorBg : colors.surface,
+      color: red
+          ? colors.errorBg
+          : edited
+          ? colors.warnBg
+          : colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: red ? colors.error : colors.line,
-          width: red ? 1.5 : 1,
+          color: red
+              ? colors.error
+              : edited
+              ? colors.warn
+              : colors.line,
+          width: red || edited ? 1.5 : 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -325,6 +401,8 @@ class _SaleTile extends StatelessWidget {
                         sale.customerName ?? 'Client de passage',
                         ?seller,
                         if (sale.editedAt != null) 'modifié',
+                        if (sale.discountTotal > 0)
+                          'remise ${formatDA(sale.discountTotal)}',
                       ].join(' · '),
                       overflow: TextOverflow.ellipsis,
                       style: AmpereType.meta.copyWith(color: colors.ink2),
@@ -394,6 +472,10 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
   late Future<List<SaleReturn>> _returns = ref
       .read(salesApiProvider)
       .saleReturns(widget.sale.id);
+  // Règlements faits sur ce bon après la vente (son propre historique).
+  late Future<List<Map<String, dynamic>>> _payments = ref
+      .read(salesApiProvider)
+      .salePayments(widget.sale.id);
   // Des articles déjà revenus : la vente ne se facture ni ne s'annule plus
   // (miroir des gardes serveur).
   bool _hasReturns = false;
@@ -458,6 +540,36 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Régler le reste dû du bon — client ou client de passage.
+  Future<void> _settle() async {
+    final amount = await askAmount(
+      context,
+      title: 'Régler ${_sale.invoiceNumber ?? _sale.number}',
+      label: 'Montant reçu',
+      confirm: 'Encaisser',
+      help: 'Reste dû : ${formatDA(_sale.remainingAmount)}',
+      initial: _sale.remainingAmount,
+    );
+    if (amount == null || amount <= 0 || !mounted) return;
+    if (amount > _sale.remainingAmount) {
+      setState(
+        () => _error =
+            'Au plus le reste dû (${formatDA(_sale.remainingAmount)}).',
+      );
+      return;
+    }
+    await _run(() async {
+      await ref.read(salesActionsProvider).paySale(_sale, amount);
+      final fresh = await ref.read(salesApiProvider).sale(_sale.id);
+      if (mounted) {
+        setState(() {
+          _sale = fresh;
+          _payments = ref.read(salesApiProvider).salePayments(_sale.id);
+        });
+      }
+    });
   }
 
   Future<void> _edit() async {
@@ -575,7 +687,9 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
                         child: Text(
                           '${products[line.productId]?.name ?? 'Produit retiré du catalogue'}'
                           ' × ${formatQuantity(line.quantity)}'
-                          '${line.discountAmount > 0 ? ' · remise ${formatDA(line.discountAmount)} HT' : ''}',
+                          ' à ${formatDA(line.unitPriceHt)}'
+                          '${line.tariffPriceHt != null && line.tariffPriceHt != line.unitPriceHt ? ' (prix modifié, tarif ${formatDA(line.tariffPriceHt!)})' : ''}'
+                          '${line.discountAmount > 0 ? ' · remise ${formatDA(line.discountAmount)}' : ''}',
                         ),
                       ),
                       Text(formatDA(line.lineTotalTtc)),
@@ -621,6 +735,49 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
                           : AmpereColors.of(context).error,
                     ),
                   ),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _payments,
+                builder: (context, snapshot) {
+                  final rows = snapshot.data ?? const [];
+                  if (rows.isEmpty) return const SizedBox.shrink();
+                  final colors = AmpereColors.of(context);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Divider(height: 20),
+                      const Text(
+                        'Règlements du bon',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      for (final p in rows)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${formatDateTime(DateTime.parse(p['paidAt'] as String).toLocal())}'
+                                  ' · ${p['userName']}'
+                                  '${p['fromReturn'] == true ? ' · avoir de retour' : ''}',
+                                ),
+                              ),
+                              Text(
+                                '${(p['amount'] as int) >= 0 ? '+' : ''}'
+                                '${formatDA(p['amount'] as int)}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: (p['amount'] as int) >= 0
+                                      ? colors.ok
+                                      : colors.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
               FutureBuilder<List<SaleReturn>>(
                 future: _returns,
                 builder: (context, snapshot) {
@@ -695,6 +852,14 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
             label: 'Annuler la vente',
             onPressed: _busy ? null : _cancel,
           ),
+        // Régler le reste dû (client ou passager, 2026-12-07).
+        if (widget.rights.canSell && !cancelled && sale.remainingAmount > 0)
+          _ColoredAction(
+            color: colors.ok,
+            icon: LucideIcons.handCoins,
+            label: 'Régler ${formatDA(sale.remainingAmount)}',
+            onPressed: _busy ? null : _settle,
+          ),
         // Modification du bon (3 jours, décision du 2026-12-07).
         if (widget.rights.canSell && sale.canEdit && !_hasReturns)
           _ColoredAction(
@@ -704,7 +869,7 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
             onPressed: _busy ? null : _edit,
           ),
         _ColoredAction(
-          color: colors.ok,
+          color: colors.accent,
           icon: LucideIcons.printer,
           label: sale.invoiceNumber == null
               ? 'Réimprimer le bon'

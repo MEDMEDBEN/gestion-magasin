@@ -92,12 +92,13 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         'Reste à crédit de ${widget.customerName} : ${formatDA(total - a)}',
         true,
       ),
+      // Client de passage : il peut garder une dette, réglée ensuite sur
+      // son bon (décision du 2026-12-07).
       final a => (
-        colors.error,
-        LucideIcons.circleAlert,
-        'Il manque ${formatDA(total - a)} — une vente comptoir doit être '
-            'soldée (ou choisissez le client pour un crédit)',
-        false,
+        colors.warn,
+        LucideIcons.notebookPen,
+        'Reste dû sur le bon (client de passage) : ${formatDA(total - a)}',
+        true,
       ),
     };
     return Dialog(

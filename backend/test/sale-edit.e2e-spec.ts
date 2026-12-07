@@ -337,4 +337,62 @@ describe('Modification de bon (e2e)', () => {
     ).body;
     expect(one.returnedTtc).toBe(145000);
   });
+
+  it('passager : paie la moitié, garde une dette, règle son bon ensuite', async () => {
+    const p = await product();
+    const sale = (
+      await as(tokens.admin)
+        .post('/api/sales')
+        .send({
+          lines: [{ productId: p, quantity: '2', unitPriceHt: 145000 }],
+          paidAmount: 145000,
+        })
+        .expect(201)
+    ).body;
+    expect(sale.remainingAmount).toBe(145000);
+    const pay = await as(tokens.admin)
+      .post('/api/payments/customer')
+      .send({ clientMutationId: randomUUID(), saleId: sale.id, amount: 145000 })
+      .expect(201);
+    expect(pay.body).toMatchObject({ customerId: null, balanceDue: 0 });
+    const after = (
+      await as(tokens.admin).get(`/api/sales/${sale.id}`).expect(200)
+    ).body;
+    expect(after.remainingAmount).toBe(0);
+    const history = await as(tokens.admin)
+      .get(`/api/sales/${sale.id}/payments`)
+      .expect(200);
+    expect(history.body).toHaveLength(1);
+    // Jamais au-delà du reste dû.
+    await as(tokens.admin)
+      .post('/api/payments/customer')
+      .send({ clientMutationId: randomUUID(), saleId: sale.id, amount: 1 })
+      .expect(422);
+  });
+
+  it('passager à crédit : un retour déduit de la dette de son bon', async () => {
+    const p = await product();
+    const sale = (
+      await as(tokens.admin)
+        .post('/api/sales')
+        .send({
+          lines: [{ productId: p, quantity: '2', unitPriceHt: 145000 }],
+          paidAmount: 0,
+        })
+        .expect(201)
+    ).body;
+    await as(tokens.admin)
+      .post(`/api/sales/${sale.id}/returns`)
+      .send({
+        id: randomUUID(),
+        lines: [{ saleLineId: sale.lines[0].id, quantity: '1' }],
+        refundMethod: 'DETTE',
+      })
+      .expect(201);
+    const after = (
+      await as(tokens.admin).get(`/api/sales/${sale.id}`).expect(200)
+    ).body;
+    expect(after.remainingAmount).toBe(145000);
+    expect(await stockOf(p)).toBe('9.000');
+  });
 });

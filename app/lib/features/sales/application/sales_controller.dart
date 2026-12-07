@@ -781,6 +781,7 @@ class SalesActions {
     _ref.read(cartProvider.notifier).clear();
     _ref.invalidate(currentCashSessionProvider);
     _ref.invalidate(mySalesProvider);
+    _ref.invalidate(salesHistoryProvider);
     _ref.invalidate(stockByProductProvider);
     return updated;
   }
@@ -888,6 +889,25 @@ class SalesActions {
     _ref.invalidate(customerSearchProvider);
     _ref.invalidate(currentCashSessionProvider);
     return outcome;
+  }
+}
+
+extension SalePaymentsActions on SalesActions {
+  /// Règle le reste dû d'UN bon — client ou CLIENT DE PASSAGE (décision du
+  /// 2026-12-07). Espèces dans la caisse ouverte ; en ligne seulement.
+  Future<void> paySale(Sale sale, int amount) async {
+    final key = _ref.read(uuidProvider).v7();
+    await _api.payCustomer({
+      'clientMutationId': key,
+      'id': key,
+      'customerId': ?sale.customerId,
+      'saleId': sale.id,
+      'amount': amount,
+    });
+    _ref.invalidate(salesHistoryProvider);
+    _ref.invalidate(mySalesProvider);
+    _ref.invalidate(customerSearchProvider);
+    _ref.invalidate(currentCashSessionProvider);
   }
 }
 

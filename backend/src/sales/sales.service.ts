@@ -30,6 +30,7 @@ import {
   SaleListQueryDto,
   MAX_MONEY,
   SaleTypeDto,
+  SalePaymentDto,
 } from './dto/sale.dto';
 import { CashSessionsService } from './cash-sessions.service';
 import { renderSaleDocument } from './sale-document';
@@ -236,14 +237,9 @@ export class SalesService {
       (await tx.supplier.count({
         where: { id: customer.supplierId, isActive: true },
       })) > 0;
+    // Client de passage : il peut garder une dette, réglée ensuite sur son
+    // bon (décision MEDMEDBEN du 2026-12-07).
     if (credit > 0) {
-      if (!customer) {
-        throw new BusinessException(
-          ErrorCode.CREDIT_LIMIT_EXCEEDED,
-          'Vente non soldée : choisissez le client à qui accorder le crédit',
-          HttpStatus.UNPROCESSABLE_ENTITY,
-        );
-      }
       if (!user.permissions.includes(PERMISSIONS.SALE_CREDIT)) {
         throw new BusinessException(
           ErrorCode.FORBIDDEN_PERMISSION,
@@ -456,6 +452,30 @@ export class SalesService {
       this.findAll({ ...query, page, limit }, user),
     );
     return saleListDocument(rows, query, !user.roles.includes(RoleCode.ADMIN));
+  }
+
+  /// Règlements faits sur un bon après la vente (client ou passager).
+  async payments(
+    id: string,
+    user: AuthenticatedUser,
+  ): Promise<SalePaymentDto[]> {
+    SalesService.assertCanSee(
+      await this.prisma.sale.findUnique({ where: { id } }),
+      user,
+    );
+    const rows = await this.prisma.customerPayment.findMany({
+      where: { saleId: id },
+      include: { user: { select: { fullName: true } } },
+      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((p) => ({
+      id: p.id,
+      amount: p.amount,
+      paidAt: p.paidAt,
+      note: p.note,
+      fromReturn: p.saleReturnId !== null,
+      userName: p.user.fullName,
+    }));
   }
 
   async findOne(id: string, user: AuthenticatedUser): Promise<SaleDto> {
@@ -694,13 +714,6 @@ export class SalesService {
       const paid = Math.min(dto.paidAmount, totalTtc - paidLater);
       const credit = totalTtc - paid - paidLater;
       if (credit > 0) {
-        if (!customer) {
-          throw new BusinessException(
-            ErrorCode.CREDIT_LIMIT_EXCEEDED,
-            'Bon non soldé : choisissez le client à qui accorder le crédit',
-            HttpStatus.UNPROCESSABLE_ENTITY,
-          );
-        }
         if (!user.permissions.includes(PERMISSIONS.SALE_CREDIT)) {
           throw new BusinessException(
             ErrorCode.FORBIDDEN_PERMISSION,
@@ -999,6 +1012,31 @@ export class SalesService {
     return parseApiDate(localDate(due), 'dueDate');
   }
 
+  /// Reste dû d'UN bon : total − encaissé à la vente − règlements ensuite.
+  static async saleRemaining(
+    db: Db | PrismaService,
+    sale: { id: string; totalTtc: number; paidAmount: number },
+  ): Promise<number> {
+    const later = await db.customerPayment.aggregate({
+      where: { saleId: sale.id },
+      _sum: { amount: true },
+    });
+    return sale.totalTtc - sale.paidAmount - (later._sum.amount ?? 0);
+  }
+
+  /// Solde après un règlement : la dette du client, ou, pour un client de
+  /// passage, le reste dû de son bon.
+  static async balanceOf(
+    db: Db | PrismaService,
+    payment: { customerId: string | null; saleId: string | null },
+  ): Promise<number> {
+    if (payment.customerId) {
+      return SalesService.customerDebt(db, payment.customerId);
+    }
+    const sale = await db.sale.findUnique({ where: { id: payment.saleId! } });
+    return sale ? SalesService.saleRemaining(db, sale) : 0;
+  }
+
   static async customerDebt(
     db: Db | PrismaService,
     customerId: string,
@@ -1048,8 +1086,8 @@ export class SalesService {
     }
     for (const row of payments) {
       overdue.set(
-        row.customerId,
-        (overdue.get(row.customerId) ?? 0) - (row._sum.amount ?? 0),
+        row.customerId!,
+        (overdue.get(row.customerId!) ?? 0) - (row._sum.amount ?? 0),
       );
     }
     for (const [id, amount] of overdue) {
@@ -1087,7 +1125,7 @@ export class SalesService {
       account.balance += (row._sum.totalTtc ?? 0) - (row._sum.paidAmount ?? 0);
     }
     for (const row of payments) {
-      accounts.get(row.customerId)!.balance -= row._sum.amount ?? 0;
+      accounts.get(row.customerId!)!.balance -= row._sum.amount ?? 0;
     }
     return accounts;
   }

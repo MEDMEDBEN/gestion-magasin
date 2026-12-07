@@ -36,6 +36,7 @@ import { PERMISSIONS } from '../common/permissions';
 import {
   CreateSaleDto,
   EditSaleDto,
+  SalePaymentDto,
   SaleDto,
   SaleExportQueryDto,
   SaleListDto,
@@ -265,6 +266,18 @@ export class SalesController {
       userId: user.id,
       ipAddress: ip,
     });
+  }
+
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
+  @Get(':id/payments')
+  @ApiOperation({ summary: 'Règlements d’un bon (le vendeur : ses ventes)' })
+  @ApiOkResponse({ type: [SalePaymentDto] })
+  listPayments(
+    @Param('id', CanonicalUuidPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<SalePaymentDto[]> {
+    return this.sales.payments(id, user);
   }
 
   @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)

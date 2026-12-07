@@ -108,7 +108,7 @@ class _SaleReturnDialogState extends ConsumerState<_SaleReturnDialog> {
           in ref.watch(activeProductsProvider).value ?? const <Never>[])
         p.id: p,
     };
-    final credit = widget.sale.customerId != null;
+    final credit = widget.sale.remainingAmount > 0;
     return AlertDialog(
       title: Text(
         'Retour sur ${widget.sale.invoiceNumber ?? widget.sale.number}',
@@ -162,7 +162,7 @@ class _SaleReturnDialogState extends ConsumerState<_SaleReturnDialog> {
                       RadioListTile(
                         value: 'DETTE',
                         title: Text(
-                          'Déduire de la dette du client '
+                          'Déduire de ce qui reste dû '
                           '(reste dû ${formatDA(widget.sale.remainingAmount)})',
                         ),
                       ),

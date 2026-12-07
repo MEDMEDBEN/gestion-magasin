@@ -506,3 +506,15 @@ export class EditSaleDto extends PickType(CreateSaleDto, [
   'dueDate',
   'note',
 ] as const) {}
+
+/// Un règlement fait APRÈS la vente sur un bon (historique du bon).
+export class SalePaymentDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ description: 'Centimes ; négatif = contre-passation.' })
+  amount!: number;
+  @ApiProperty() paidAt!: Date;
+  @ApiProperty({ nullable: true }) note!: string | null;
+  @ApiProperty({ description: 'Avoir d’un retour (pas des espèces).' })
+  fromReturn!: boolean;
+  @ApiProperty() userName!: string;
+}

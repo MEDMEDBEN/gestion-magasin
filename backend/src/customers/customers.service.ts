@@ -347,7 +347,7 @@ export class CustomersService {
     assertSameMutation(
       existing,
       user.id,
-      existing.customerId === dto.customerId &&
+      existing.customerId === (dto.customerId ?? null) &&
         existing.amount === dto.amount &&
         existing.saleId === (dto.saleId ?? null),
       {
@@ -362,7 +362,7 @@ export class CustomersService {
       amount: existing.amount,
       paidAt: existing.paidAt,
       reversesPaymentId: existing.reversesPaymentId,
-      balanceDue: await SalesService.customerDebt(db, existing.customerId),
+      balanceDue: await SalesService.balanceOf(db, existing),
     };
   }
 
@@ -382,30 +382,44 @@ export class CustomersService {
     if (dto.saleId) {
       await tx.$queryRaw`SELECT "id" FROM "Sale" WHERE "id" = ${dto.saleId}::uuid FOR UPDATE`;
     }
-    await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${dto.customerId}::uuid FOR UPDATE`;
+    if (dto.customerId) {
+      await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${dto.customerId}::uuid FOR UPDATE`;
+    }
     // Relu SOUS le verrou : le même règlement, envoyé en ligne (réponse perdue)
     // puis par la file, a pu se valider pendant l'attente — sans cette
     // relecture, la dette déjà réduite le ferait refuser à tort.
     const already = await this.replayPayment(tx, dto, user);
     if (already) return already;
-    const customer = await tx.customer.findUnique({
-      where: { id: dto.customerId },
-    });
-    if (!customer) throw CustomersService.notFound();
+    const customer = dto.customerId
+      ? await tx.customer.findUnique({ where: { id: dto.customerId } })
+      : null;
+    if (dto.customerId && !customer) throw CustomersService.notFound();
+    // Sans client : le règlement d'un bon de CLIENT DE PASSAGE (2026-12-07).
+    if (!customer && !dto.saleId) {
+      throw new BusinessException(
+        ErrorCode.VALIDATION_FAILED,
+        'Règlement sans client : précisez le bon à régler',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
 
-    const debt = await SalesService.customerDebt(tx, customer.id);
-    if (dto.amount > debt) {
+    const debt = customer
+      ? await SalesService.customerDebt(tx, customer.id)
+      : null;
+    if (debt !== null && dto.amount > debt) {
       throw new BusinessException(
         ErrorCode.VALIDATION_FAILED,
         `Règlement supérieur à la dette (${formatDA(debt)})`,
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
     }
+    let remaining = 0;
+    let saleNumber = '';
     if (dto.saleId) {
       const sale = await tx.sale.findUnique({ where: { id: dto.saleId } });
       if (
         !sale ||
-        sale.customerId !== customer.id ||
+        sale.customerId !== (customer?.id ?? null) ||
         sale.status !== 'VALIDEE'
       ) {
         throw new BusinessException(
@@ -414,12 +428,8 @@ export class CustomersService {
           HttpStatus.UNPROCESSABLE_ENTITY,
         );
       }
-      const paidLater = await tx.customerPayment.aggregate({
-        where: { saleId: sale.id },
-        _sum: { amount: true },
-      });
-      const remaining =
-        sale.totalTtc - sale.paidAmount - (paidLater._sum.amount ?? 0);
+      saleNumber = sale.number;
+      remaining = await SalesService.saleRemaining(tx, sale);
       if (dto.amount > remaining) {
         throw new BusinessException(
           ErrorCode.VALIDATION_FAILED,
@@ -438,7 +448,7 @@ export class CustomersService {
       data: {
         id: dto.id,
         clientMutationId: dto.clientMutationId,
-        customerId: customer.id,
+        customerId: customer?.id ?? null,
         saleId: dto.saleId ?? null,
         userId: user.id,
         amount: dto.amount,
@@ -454,7 +464,7 @@ export class CustomersService {
       amount: dto.amount,
       saleId: dto.saleId ?? undefined,
       // Rapprochement caisse ↔ règlement par l'id du règlement.
-      note: `Règlement ${payment.id} — ${customer.name}`,
+      note: `Règlement ${payment.id} — ${customer?.name ?? `passager ${saleNumber}`}`,
     });
     if (actor) {
       await writeAudit(tx, actor, {
@@ -462,7 +472,7 @@ export class CustomersService {
         entityType: 'CustomerPayment',
         entityId: payment.id,
         newValue: {
-          customerId: customer.id,
+          customerId: customer?.id ?? null,
           amount: dto.amount,
           saleId: dto.saleId ?? null,
         },
@@ -470,12 +480,12 @@ export class CustomersService {
     }
     return {
       id: payment.id,
-      customerId: customer.id,
+      customerId: customer?.id ?? null,
       saleId: payment.saleId,
       amount: payment.amount,
       paidAt: payment.paidAt,
       reversesPaymentId: null,
-      balanceDue: debt - dto.amount,
+      balanceDue: (debt ?? remaining) - dto.amount,
     };
   }
 
@@ -539,7 +549,7 @@ export class CustomersService {
       });
       return CustomersService.paymentDto(
         existing,
-        await SalesService.customerDebt(this.prisma, existing.customerId),
+        await SalesService.balanceOf(this.prisma, existing),
       );
     };
     return runOnce(replay, () =>
@@ -589,7 +599,9 @@ export class CustomersService {
         if (original.saleId) {
           await tx.$queryRaw`SELECT "id" FROM "Sale" WHERE "id" = ${original.saleId}::uuid FOR UPDATE`;
         }
-        await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${original.customerId}::uuid FOR UPDATE`;
+        if (original.customerId) {
+          await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${original.customerId}::uuid FOR UPDATE`;
+        }
         // Des articles déjà remboursés sur cette vente : contre-passer ce
         // règlement ferait sortir des espèces que la vente n'a plus (le client
         // serait remboursé deux fois).
@@ -639,7 +651,7 @@ export class CustomersService {
         });
         return CustomersService.paymentDto(
           reversal,
-          await SalesService.customerDebt(tx, original.customerId),
+          await SalesService.balanceOf(tx, original),
         );
       }),
     );
@@ -648,7 +660,7 @@ export class CustomersService {
   private static paymentDto(
     payment: {
       id: string;
-      customerId: string;
+      customerId: string | null;
       saleId: string | null;
       amount: number;
       paidAt: Date;

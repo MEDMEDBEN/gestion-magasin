@@ -227,7 +227,13 @@ export class CreateCustomerPaymentDto {
   @ClientGeneratedId()
   id?: string;
 
-  @ApiProperty() @IsCanonicalUuid() customerId!: string;
+  @ApiPropertyOptional({
+    description:
+      'Client. Absent : règlement du bon d’un client de passage (`saleId` requis).',
+  })
+  @IsCanonicalUuid()
+  @IsOptional()
+  customerId?: string;
 
   @ApiPropertyOptional({
     description: 'Vente réglée (sinon : acompte sur la dette globale).',
@@ -261,7 +267,7 @@ export class CreateCustomerPaymentDto {
 
 export class CustomerPaymentDto {
   @ApiProperty() id!: string;
-  @ApiProperty() customerId!: string;
+  @ApiProperty({ nullable: true }) customerId!: string | null;
   @ApiProperty({ nullable: true }) saleId!: string | null;
   @ApiProperty() amount!: number;
   @ApiProperty() paidAt!: Date;

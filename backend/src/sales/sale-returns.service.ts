@@ -212,10 +212,12 @@ export class SaleReturnsService {
       });
       cashSessionId = session.id;
     } else {
+      // Client de passage (dette sur son bon, 2026-12-07) : borné au reste
+      // dû du bon seul.
       const debt = sale.customerId
         ? await SalesService.customerDebt(tx, sale.customerId)
-        : 0;
-      if (!sale.customerId || totalTtc > stillDue || totalTtc > debt) {
+        : stillDue;
+      if (totalTtc > stillDue || totalTtc > debt) {
         throw new BusinessException(
           ErrorCode.VALIDATION_FAILED,
           `Déduction de la dette : au plus ${formatDA(Math.max(0, Math.min(stillDue, debt)))} ` +
@@ -266,7 +268,7 @@ export class SaleReturnsService {
     if (dto.refundMethod === 'DETTE') {
       await tx.customerPayment.create({
         data: {
-          customerId: sale.customerId!,
+          customerId: sale.customerId,
           saleId,
           userId: user.id,
           amount: totalTtc,

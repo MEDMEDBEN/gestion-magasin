@@ -31,6 +31,7 @@ abstract class SalesReportTotals with _$SalesReportTotals {
     int? costHt,
     int? marginHt,
     @Default(0) int uncostedRevenueHt,
+    @Default(0) int returnsTtc,
   }) = _SalesReportTotals;
 
   factory SalesReportTotals.fromJson(Map<String, dynamic> json) =>
@@ -62,6 +63,47 @@ abstract class SalesByCategory with _$SalesByCategory {
       _$SalesByCategoryFromJson(json);
 }
 
+/// Indicateurs détaillés du rapport (2026-12-07).
+@freezed
+abstract class SalesReportDetails with _$SalesReportDetails {
+  const factory SalesReportDetails({
+    @Default(0) int linesCount,
+    @Default('0') String itemsSold,
+    @Default(0) int averageBasketTtc,
+    @Default(0) int discountedSalesCount,
+    @Default(0) int belowTariffLines,
+    @Default(0) int belowTariffAmount,
+    @Default(0) int editedCount,
+    @Default(0) int cancelledCount,
+    @Default(0) int cancelledTtc,
+    @Default(0) int returnsCount,
+    @Default(0) int remainingTtc,
+  }) = _SalesReportDetails;
+
+  factory SalesReportDetails.fromJson(Map<String, dynamic> json) =>
+      _$SalesReportDetailsFromJson(json);
+}
+
+/// Un bon remisé ou à prix baissé, avec le détail de sa remise.
+@freezed
+abstract class SalesReportDiscount with _$SalesReportDiscount {
+  const factory SalesReportDiscount({
+    required String saleId,
+    required String number,
+    String? invoiceNumber,
+    required DateTime soldAt,
+    String? customerName,
+    @Default('') String sellerName,
+    @Default(0) int discountAmount,
+    @Default(0) int globalDiscount,
+    @Default(0) int belowTariffAmount,
+    @Default(0) int totalTtc,
+  }) = _SalesReportDiscount;
+
+  factory SalesReportDiscount.fromJson(Map<String, dynamic> json) =>
+      _$SalesReportDiscountFromJson(json);
+}
+
 @freezed
 abstract class SalesReport with _$SalesReport {
   const factory SalesReport({
@@ -69,6 +111,8 @@ abstract class SalesReport with _$SalesReport {
     required SalesReportTotals totals,
     @Default([]) List<SalesByDay> byDay,
     @Default([]) List<SalesByCategory> byCategory,
+    SalesReportDetails? details,
+    @Default([]) List<SalesReportDiscount> discounts,
   }) = _SalesReport;
 
   factory SalesReport.fromJson(Map<String, dynamic> json) =>

@@ -480,7 +480,6 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   /// « Garder le prix » vient d'être choisi.
   bool _reviewDone = false;
 
-
   /// Prix d'achat : modifiable tant qu'il est inconnu (admin), sinon affiché
   /// — c'est le coût de la marge et le plancher du prix de vente.
   Widget _costSection(AmpereColors colors, TextStyle inputStyle) {

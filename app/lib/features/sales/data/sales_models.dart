@@ -132,6 +132,9 @@ extension SaleEditing on Sale {
 
   /// Payé au total : à la vente + règlements faits ensuite.
   int get paidTotal => totalTtc - remainingAmount;
+
+  /// Remise totale du bon (lignes, remise sur facture comprise).
+  int get discountTotal => lines.fold(0, (s, l) => s + l.discountAmount);
 }
 
 @freezed

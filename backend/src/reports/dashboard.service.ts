@@ -274,12 +274,13 @@ export class DashboardService {
     const echu = { status: 'VALIDEE' as const, dueDate: { lt: today } };
     const [sales, payments, dueSales, duePayments] = await Promise.all([
       this.prisma.sale.aggregate({
-        where: { status: 'VALIDEE', customerId: { not: null } },
+        // Clients ET passagers (dette sur bon, 2026-12-07).
+        where: { status: 'VALIDEE' },
         _sum: { totalTtc: true, paidAmount: true },
       }),
       this.prisma.customerPayment.aggregate({ _sum: { amount: true } }),
       this.prisma.sale.aggregate({
-        where: { ...echu, customerId: { not: null } },
+        where: echu,
         _sum: { totalTtc: true, paidAmount: true },
       }),
       // Pour le RETARD, seuls comptent les règlements rattachés à une vente

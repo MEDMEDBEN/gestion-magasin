@@ -107,6 +107,50 @@ export class SalesByCategoryDto {
   quantity!: string;
 }
 
+/// Indicateurs détaillés du rapport (demande MEDMEDBEN du 2026-12-07).
+export class SalesReportDetailsDto {
+  @ApiProperty({ description: 'Lignes vendues (bons validés).' })
+  linesCount!: number;
+  @ApiProperty({ description: 'Articles vendus (somme des quantités).' })
+  itemsSold!: string;
+  @ApiProperty({ description: 'Panier moyen TTC (centimes, avant retours).' })
+  averageBasketTtc!: number;
+  @ApiProperty({ description: 'Bons avec une remise.' })
+  discountedSalesCount!: number;
+  @ApiProperty({ description: 'Lignes vendues sous le prix du tarif.' })
+  belowTariffLines!: number;
+  @ApiProperty({
+    description: 'Manque à gagner des prix baissés : (tarif − prix) × qté.',
+  })
+  belowTariffAmount!: number;
+  @ApiProperty({ description: 'Bons modifiés après la vente.' })
+  editedCount!: number;
+  @ApiProperty({ description: 'Bons annulés.' }) cancelledCount!: number;
+  @ApiProperty({ description: 'Annulés : montant (centimes).' })
+  cancelledTtc!: number;
+  @ApiProperty({ description: 'Retours faits dans la période.' })
+  returnsCount!: number;
+  @ApiProperty({ description: 'Reste à encaisser sur les bons.' })
+  remainingTtc!: number;
+}
+
+/// Un bon remisé (ou à prix baissé) : le détail de la remise.
+export class SalesReportDiscountDto {
+  @ApiProperty() saleId!: string;
+  @ApiProperty() number!: string;
+  @ApiProperty({ nullable: true }) invoiceNumber!: string | null;
+  @ApiProperty() soldAt!: Date;
+  @ApiProperty({ nullable: true }) customerName!: string | null;
+  @ApiProperty() sellerName!: string;
+  @ApiProperty({ description: 'Remise totale du bon (centimes).' })
+  discountAmount!: number;
+  @ApiProperty({ description: 'Remise sur facture (centimes).' })
+  globalDiscount!: number;
+  @ApiProperty({ description: 'Manque à gagner des prix baissés.' })
+  belowTariffAmount!: number;
+  @ApiProperty() totalTtc!: number;
+}
+
 export class SalesReportDto {
   @ApiProperty({ type: ReportPeriodDto }) period!: ReportPeriodDto;
   @ApiProperty({ type: SalesReportTotalsDto }) totals!: SalesReportTotalsDto;
@@ -122,6 +166,15 @@ export class SalesReportDto {
     description: 'Par catégorie, CA décroissant.',
   })
   byCategory!: SalesByCategoryDto[];
+
+  @ApiProperty({ type: SalesReportDetailsDto })
+  details!: SalesReportDetailsDto;
+
+  @ApiProperty({
+    type: [SalesReportDiscountDto],
+    description: 'Bons remisés ou à prix baissé, les plus récents (200 max).',
+  })
+  discounts!: SalesReportDiscountDto[];
 }
 
 export class StockByLocationDto {

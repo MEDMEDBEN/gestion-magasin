@@ -6,6 +6,7 @@ import '../../../ui/widgets/page_kit.dart';
 
 import '../../../core/error/api_exception.dart';
 import '../../../core/file_export.dart';
+import '../../../core/dates.dart';
 import '../../../core/money.dart';
 import '../../../core/quantity.dart';
 import '../../../ui/breakpoints.dart';
@@ -353,9 +354,19 @@ class _SalesCard extends ConsumerWidget {
                 tone: StatusTone.info,
                 label: 'Chiffre d’affaires HT',
                 value: formatDA(data.totals.revenueHt),
-                hint: '${formatDA(data.totals.revenueTtc)} TTC',
+                hint:
+                    '${formatDA(data.totals.revenueTtc)} TTC'
+                    '${data.totals.returnsTtc > 0 ? ' · retours déduits' : ''}',
                 onTap: () => _openSalesHistory(context, ref),
               ),
+              if (data.totals.returnsTtc > 0)
+                _Figure(
+                  tone: StatusTone.error,
+                  label: 'Retours',
+                  value: '−${formatDA(data.totals.returnsTtc)}',
+                  hint: '${data.details?.returnsCount ?? 0} retour(s)',
+                  onTap: () => _openSalesHistory(context, ref),
+                ),
               _Figure(
                 onTap: () => _openSalesHistory(context, ref),
                 label: 'Marge HT',
@@ -383,9 +394,116 @@ class _SalesCard extends ConsumerWidget {
                   tone: StatusTone.warn,
                   label: 'Remises',
                   value: formatDA(data.totals.discountAmount),
+                  hint:
+                      '${data.details?.discountedSalesCount ?? 0} bon(s) remisé(s)',
                 ),
             ],
           ),
+          if (data.details case final d?) ...[
+            const SizedBox(height: 4),
+            Text('Détail', style: AmpereType.meta.copyWith(color: colors.ink3)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 24,
+              children: [
+                _Figure(
+                  label: 'Lignes vendues',
+                  value: '${d.linesCount}',
+                  hint:
+                      '${formatQuantity(quantityFromJson(d.itemsSold))} articles',
+                ),
+                _Figure(
+                  label: 'Panier moyen',
+                  value: formatDA(d.averageBasketTtc),
+                ),
+                if (d.belowTariffLines > 0)
+                  _Figure(
+                    tone: StatusTone.warn,
+                    label: 'Prix baissés',
+                    value: '−${formatDA(d.belowTariffAmount)}',
+                    hint: '${d.belowTariffLines} ligne(s) sous le tarif',
+                  ),
+                if (d.editedCount > 0)
+                  _Figure(
+                    tone: StatusTone.warn,
+                    label: 'Bons modifiés',
+                    value: '${d.editedCount}',
+                    onTap: () => _openSalesHistory(context, ref),
+                  ),
+                if (d.cancelledCount > 0)
+                  _Figure(
+                    tone: StatusTone.error,
+                    label: 'Bons annulés',
+                    value: '${d.cancelledCount}',
+                    hint: '${formatDA(d.cancelledTtc)} non comptés',
+                  ),
+                if (d.remainingTtc > 0)
+                  _Figure(
+                    tone: StatusTone.warn,
+                    label: 'Reste à encaisser',
+                    value: formatDA(d.remainingTtc),
+                  ),
+              ],
+            ),
+          ],
+          if (data.discounts.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(
+                'Remises et prix baissés · ${data.discounts.length} bon(s)',
+                style: AmpereType.h4.copyWith(color: colors.warn),
+              ),
+              children: [
+                for (final r in data.discounts)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: colors.warnBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${r.invoiceNumber ?? r.number} · '
+                                '${formatDateTime(r.soldAt.toLocal())}',
+                                style: AmpereType.bodyStrong.copyWith(
+                                  color: colors.ink,
+                                ),
+                              ),
+                              Text(
+                                [
+                                  r.customerName ?? 'Client de passage',
+                                  if (r.sellerName.isNotEmpty) r.sellerName,
+                                  if (r.globalDiscount > 0)
+                                    'dont remise sur facture ${formatDA(r.globalDiscount)}',
+                                  if (r.belowTariffAmount > 0)
+                                    'prix baissés −${formatDA(r.belowTariffAmount)}',
+                                  'total ${formatDA(r.totalTtc)}',
+                                ].join(' · '),
+                                style: AmpereType.meta.copyWith(
+                                  color: colors.ink2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (r.discountAmount > 0)
+                          Text(
+                            '−${formatDA(r.discountAmount)}',
+                            style: AmpereType.bodyStrong.copyWith(
+                              color: colors.warn,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           // Sans ce rappel, une marge calculée sur une partie du CA se lirait
           // comme la marge de toute la période.
           if (data.totals.marginHt != null && data.totals.uncostedRevenueHt > 0)

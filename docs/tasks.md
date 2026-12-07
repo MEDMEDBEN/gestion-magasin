@@ -4,6 +4,21 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Dette du client de passage ; historique ventes + retours ; rapport détaillé — 2026-12-07 (MEDMEDBEN, Claude)
+
+- Client de PASSAGE : il peut garder une dette (vente et modification ; `sale.credit` exigé),
+  réglée sur SON bon : `POST /payments/customer` avec `saleId` sans `customerId`
+  (`CustomerPayment.customerId` nullable, migration `20261207100000_passer_payment`).
+  `GET /sales/:id/payments` = historique du bon. Dette du tableau de bord : passagers compris.
+- Modification : encaissé libre (0 → reste dû), remise et prix libres, bon modifié en JAUNE.
+- Historique des ventes : retours mêlés aux ventes (tuiles BLEUES, montant en moins), onglet
+  « Retours » retiré (« Nouveau retour » dans l'historique), légende des couleurs ; détail du bon :
+  prix modifié + tarif, remises, règlements, bouton « Régler ».
+- Rapport des ventes : `details` (lignes, articles, panier moyen, prix baissés sous le tarif, bons
+  modifiés / annulés, retours, reste à encaisser) et `discounts` (bon par bon : remise, remise sur
+  facture, prix baissés).
+- Preuves : e2e `sale-edit` 5/5 (dont passager), app 595 OK, unit 197 OK.
+
 ### Bon modifiable 3 jours ; tableau de bord replié ; fiche article du site — 2026-12-07 (MEDMEDBEN, Claude)
 
 - **Modification d'un bon** (`PUT /sales/:id`, ADMIN|VENDEUR + `sale.create`, vendeur = ses bons) :

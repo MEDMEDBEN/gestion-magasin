@@ -164,6 +164,14 @@ class SalesApi {
         return Sale.fromJson(response.data!);
       });
 
+  /// Règlements faits sur un bon après la vente (historique du bon).
+  Future<List<Map<String, dynamic>>> salePayments(String saleId) => guardApi(
+    () async {
+      final response = await _dio.get<List<dynamic>>('/sales/$saleId/payments');
+      return [for (final p in response.data!) p as Map<String, dynamic>];
+    },
+  );
+
   Future<Sale> cancelSale(String saleId) =>
       _post('/sales/$saleId/cancel', null, Sale.fromJson);
 

@@ -8,15 +8,11 @@ import '../../../core/money.dart';
 import '../../../core/providers.dart';
 import '../../../ui/theme/ampere_colors.dart';
 import '../../../ui/theme/ampere_typography.dart';
-import '../../../ui/widgets/page_kit.dart';
 import '../../../ui/widgets/period_filter.dart';
-import '../../../ui/widgets/screen_state.dart';
 import '../application/sales_controller.dart';
 import '../data/sales_api.dart';
 import '../data/sales_models.dart';
-import 'contact_card.dart';
 import 'sale_return_dialog.dart';
-import 'sales_screen.dart';
 
 /// Un retour de l'historique (`GET /sales/returns`). Montants en CENTIMES.
 class ReturnRecord {
@@ -83,187 +79,62 @@ final returnsHistoryProvider = FutureProvider.autoDispose
       });
     });
 
-/// Onglet « Retours » de la Vente : tous les retours, le bon de chacun à
-/// réimprimer, et « Nouveau retour » (ADMIN, comme le serveur).
-class ReturnsHistorySection extends ConsumerStatefulWidget {
-  const ReturnsHistorySection({
-    super.key,
-    required this.margin,
-    required this.rights,
-  });
-
-  final double margin;
-  final SalesRights rights;
-
-  @override
-  ConsumerState<ReturnsHistorySection> createState() =>
-      _ReturnsHistorySectionState();
+/// Réimprime le bon de retour d'une ligne de l'historique.
+Future<void> printReturnRecord(
+  BuildContext context,
+  WidgetRef ref,
+  ReturnRecord r,
+) async {
+  try {
+    await ref
+        .read(salesActionsProvider)
+        .printReturn(
+          SaleReturn(
+            id: r.id,
+            number: r.number,
+            creditNoteNumber: r.creditNoteNumber,
+            saleId: r.saleId,
+            refundMethod: r.cash ? 'ESPECES' : 'DETTE',
+            totalHt: r.totalTtc,
+            totalTtc: r.totalTtc,
+            reason: r.reason,
+            createdAt: r.createdAt,
+            lines: const [],
+          ),
+        );
+  } on ApiException catch (e) {
+    if (context.mounted) _say(context, e.userMessage);
+  } on Exception {
+    if (context.mounted) _say(context, 'Impression impossible sur ce poste.');
+  }
 }
 
-class _ReturnsHistorySectionState extends ConsumerState<ReturnsHistorySection> {
-  final _search = TextEditingController();
-  String _query = '';
-  HistoryPeriod _period = lastDays(30);
-
-  ReturnsFilter get _filter => (q: _query, period: _period);
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  Future<void> _print(ReturnRecord r) async {
-    try {
-      await ref
-          .read(salesActionsProvider)
-          .printReturn(
-            SaleReturn(
-              id: r.id,
-              number: r.number,
-              creditNoteNumber: r.creditNoteNumber,
-              saleId: r.saleId,
-              refundMethod: r.cash ? 'ESPECES' : 'DETTE',
-              totalHt: r.totalTtc,
-              totalTtc: r.totalTtc,
-              reason: r.reason,
-              createdAt: r.createdAt,
-              lines: const [],
-            ),
-          );
-    } on ApiException catch (e) {
-      _say(e.userMessage);
-    } on Exception {
-      _say('Impression impossible sur ce poste.');
-    }
-  }
-
-  void _say(String text) {
-    if (!mounted) return;
+void _say(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
 
-  Future<void> _newReturn() async {
-    final done = await startSaleReturn(context, ref);
-    if (done == null || !mounted) return;
-    ref.invalidate(returnsHistoryProvider);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Retour ${done.creditNoteNumber ?? done.number} enregistré — '
-          '${formatDA(done.totalTtc)}',
-        ),
-        action: SnackBarAction(
-          label: 'Imprimer le bon',
-          onPressed: () => ref.read(salesActionsProvider).printReturn(done),
-        ),
+/// « Nouveau retour » (ADMIN) depuis l'historique des ventes.
+Future<void> newSaleReturn(BuildContext context, WidgetRef ref) async {
+  final done = await startSaleReturn(context, ref);
+  if (done == null || !context.mounted) return;
+  ref.invalidate(returnsHistoryProvider);
+  ref.invalidate(salesHistoryProvider);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        'Retour ${done.creditNoteNumber ?? done.number} enregistré — '
+        '${formatDA(done.totalTtc)}',
       ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AmpereColors.of(context);
-    final data = ref.watch(returnsHistoryProvider(_filter));
-    final m = widget.margin;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(m, 14, m, 8),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: 320,
-                child: TextField(
-                  controller: _search,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'N° de retour, de vente ou client',
-                  ),
-                  onSubmitted: (v) => setState(() => _query = v),
-                ),
-              ),
-              PeriodFilter(
-                value: _period,
-                onChanged: (p) => setState(() => _period = p),
-              ),
-              if (widget.rights.canCancelSales)
-                FilledButton.icon(
-                  onPressed: _newReturn,
-                  icon: const Icon(LucideIcons.undo2, size: 18),
-                  label: const Text('Nouveau retour'),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: data.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ScreenStateView(
-              status: e is ApiException && e.isOffline
-                  ? ScreenStatus.offline
-                  : ScreenStatus.error,
-              message: e is ApiException ? e.userMessage : '$e',
-              onRetry: () => ref.invalidate(returnsHistoryProvider(_filter)),
-            ),
-            data: (rows) => rows.isEmpty
-                ? ScreenStateView(
-                    status: ScreenStatus.empty,
-                    title: 'Aucun retour',
-                    message: _query.isEmpty
-                        ? 'Aucun retour sur cette période.'
-                        : 'Aucun retour ne correspond à « $_query ».',
-                  )
-                : ListView(
-                    padding: withNavBar(
-                      context,
-                      EdgeInsets.fromLTRB(m, 0, m, 24),
-                    ),
-                    children: [
-                      SummaryStrip(
-                        items: [
-                          ('Retours', '${rows.length}', colors.accentHi),
-                          (
-                            'Remboursé en espèces',
-                            formatDA(
-                              rows
-                                  .where((r) => r.cash)
-                                  .fold(0, (s, r) => s + r.totalTtc),
-                            ),
-                            colors.warn,
-                          ),
-                          (
-                            'Déduit des dettes',
-                            formatDA(
-                              rows
-                                  .where((r) => !r.cash)
-                                  .fold(0, (s, r) => s + r.totalTtc),
-                            ),
-                            colors.ok,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      for (final r in rows)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _ReturnTile(r: r, onPrint: () => _print(r)),
-                        ),
-                    ],
-                  ),
-          ),
-        ),
-      ],
-    );
-  }
+      action: SnackBarAction(
+        label: 'Imprimer le bon',
+        onPressed: () => ref.read(salesActionsProvider).printReturn(done),
+      ),
+    ),
+  );
 }
 
-class _ReturnTile extends StatelessWidget {
-  const _ReturnTile({required this.r, required this.onPrint});
+/// Un RETOUR dans l'historique des ventes : en BLEU, montant en moins.
+class ReturnTile extends StatelessWidget {
+  const ReturnTile({super.key, required this.r, required this.onPrint});
 
   final ReturnRecord r;
   final VoidCallback onPrint;
@@ -271,18 +142,13 @@ class _ReturnTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AmpereColors.of(context);
-    final tone = r.cash ? colors.warn : colors.ok;
+    final tone = colors.info;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border(
-          left: BorderSide(color: tone, width: 3),
-          top: BorderSide(color: colors.line),
-          right: BorderSide(color: colors.line),
-          bottom: BorderSide(color: colors.line),
-        ),
+        color: colors.infoBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tone, width: 1.5),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,7 +161,7 @@ class _ReturnTile extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        '${r.label} · vente ${r.saleRef}',
+                        'RETOUR ${r.label} · vente ${r.saleRef}',
                         overflow: TextOverflow.ellipsis,
                         style: AmpereType.bodyStrong.copyWith(
                           color: colors.ink,

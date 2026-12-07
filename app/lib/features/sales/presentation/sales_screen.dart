@@ -46,7 +46,6 @@ import 'contact_card.dart';
 import '../../stock/application/stock_controller.dart';
 import 'customer_form.dart';
 import 'payment_dialog.dart';
-import 'returns_history.dart';
 import 'sales_history.dart';
 import 'product_info_panel.dart';
 
@@ -117,7 +116,7 @@ class SalesRights {
   final bool canSeeProfit;
 }
 
-enum _Section { sale, history, returns, customers, confreres, cashSessions }
+enum _Section { sale, history, customers, confreres, cashSessions }
 
 void _snack(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -181,7 +180,6 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           // Miroir de `GET /sales` : ADMIN|VENDEUR + sale.create.
           if (rights.canSell)
             (_Section.history, LucideIcons.history, 'Historique'),
-          if (rights.canSell) (_Section.returns, LucideIcons.undo2, 'Retours'),
           (_Section.customers, LucideIcons.users, 'Clients'),
           if (rights.canSeeConfreres)
             (_Section.confreres, LucideIcons.handshake, 'Confrères'),
@@ -248,10 +246,6 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               },
             ),
             _Section.cashSessions => _CashSessionsSection(margin: margin),
-            _Section.returns => ReturnsHistorySection(
-              margin: margin,
-              rights: rights,
-            ),
           },
         ),
       ],
@@ -3620,12 +3614,9 @@ class _EditPaymentDialogState extends State<_EditPaymentDialog> {
     final due = _due;
     final extra = _extraValue;
     final tooLow = _paidLater > widget.newTotal;
-    // Sans client, pas de crédit : tout le reste est encaissé.
-    final invalid =
-        extra == null ||
-        extra < 0 ||
-        extra > (due > 0 ? due : 0) ||
-        (due > 0 && !widget.hasCustomer && extra != due);
+    // Main libre (2026-12-07) : de 0 au reste dû, client ou passager ; le
+    // reste devient une dette réglée ensuite sur le bon.
+    final invalid = extra == null || extra < 0 || extra > (due > 0 ? due : 0);
     Widget row(String label, String value, {Color? color, bool bold = false}) =>
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -3680,7 +3671,7 @@ class _EditPaymentDialogState extends State<_EditPaymentDialog> {
                   labelText: 'Encaissé maintenant (espèces)',
                   helperText: widget.hasCustomer
                       ? 'Le reste part en crédit du client.'
-                      : 'Client de passage : tout est encaissé.',
+                      : 'Le reste reste dû sur le bon (client de passage).',
                 ),
                 onChanged: (_) => setState(() {}),
               ),

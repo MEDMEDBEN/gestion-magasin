@@ -101,6 +101,110 @@ export class BusinessReportService {
       totals,
       byDay: BusinessReportService.netByDay(byDay, returnByDay),
       byCategory,
+      ...(await this.salesDetails(period, totals.count)),
+    };
+  }
+
+  /// Le DÉTAIL du rapport : lignes, articles, panier moyen, remises bon par
+  /// bon, prix baissés sous le tarif, bons modifiés / annulés, retours.
+  private async salesDetails(period: Period, count: number) {
+    const inPeriod = { gte: period.from, lt: period.toExclusive };
+    const valid = { status: 'VALIDEE' as const, soldAt: inPeriod };
+    const [lines, ttc, edited, cancelled, returnsCount, paid, later, below] =
+      await Promise.all([
+        this.prisma.saleLine.aggregate({
+          where: { sale: valid },
+          _count: true,
+          _sum: { quantity: true },
+        }),
+        this.prisma.sale.aggregate({
+          where: valid,
+          _sum: { totalTtc: true },
+        }),
+        this.prisma.sale.count({
+          where: { ...valid, editedAt: { not: null } },
+        }),
+        this.prisma.sale.aggregate({
+          where: { status: 'ANNULEE', soldAt: inPeriod },
+          _count: true,
+          _sum: { totalTtc: true },
+        }),
+        this.prisma.saleReturn.count({ where: { createdAt: inPeriod } }),
+        this.prisma.sale.aggregate({
+          where: valid,
+          _sum: { paidAmount: true },
+        }),
+        this.prisma.customerPayment.aggregate({
+          where: { sale: valid },
+          _sum: { amount: true },
+        }),
+        // Prix baissés sous le tarif, par bon (colonnes comparées : SQL).
+        this.prisma.$queryRaw<
+          { saleId: string; lines: bigint; amount: bigint }[]
+        >`
+          SELECT l."saleId",
+                 COUNT(*) AS "lines",
+                 COALESCE(SUM(ROUND((l."tariffPriceHt" - l."unitPriceHt") * l."quantity")), 0) AS "amount"
+          FROM "SaleLine" l JOIN "Sale" s ON s."id" = l."saleId"
+          WHERE s."status"::text = 'VALIDEE'
+            AND s."soldAt" >= ${period.from} AND s."soldAt" < ${period.toExclusive}
+            AND l."tariffPriceHt" IS NOT NULL
+            AND l."unitPriceHt" < l."tariffPriceHt"
+          GROUP BY l."saleId"
+        `,
+      ]);
+    const discountBySale = await this.prisma.saleLine.groupBy({
+      by: ['saleId'],
+      where: { sale: valid, discountAmount: { gt: 0 } },
+      _sum: { discountAmount: true },
+    });
+    const belowBySale = new Map(below.map((b) => [b.saleId, Number(b.amount)]));
+    const ids = [
+      ...new Set([
+        ...discountBySale.map((d) => d.saleId),
+        ...belowBySale.keys(),
+      ]),
+    ];
+    const discountOf = new Map(
+      discountBySale.map((d) => [d.saleId, d._sum.discountAmount ?? 0]),
+    );
+    const sales = await this.prisma.sale.findMany({
+      where: { id: { in: ids } },
+      include: {
+        customer: { select: { name: true } },
+        user: { select: { fullName: true } },
+      },
+      orderBy: { soldAt: 'desc' },
+      take: 200,
+    });
+    const totalTtc = ttc._sum.totalTtc ?? 0;
+    return {
+      details: {
+        linesCount: lines._count,
+        itemsSold: formatQuantity(lines._sum.quantity ?? new Prisma.Decimal(0)),
+        averageBasketTtc: count ? Math.round(totalTtc / count) : 0,
+        discountedSalesCount: discountBySale.length,
+        belowTariffLines: below.reduce((n, b) => n + Number(b.lines), 0),
+        belowTariffAmount: below.reduce((n, b) => n + Number(b.amount), 0),
+        editedCount: edited,
+        cancelledCount: cancelled._count,
+        cancelledTtc: cancelled._sum.totalTtc ?? 0,
+        returnsCount,
+        remainingTtc:
+          totalTtc - (paid._sum.paidAmount ?? 0) - (later._sum.amount ?? 0),
+      },
+      discounts: sales.map((sale) => ({
+        saleId: sale.id,
+        number: sale.number,
+        invoiceNumber: sale.invoiceNumber,
+        soldAt: sale.soldAt,
+        customerName: sale.customer?.name ?? null,
+        sellerName: sale.user.fullName,
+        discountAmount: discountOf.get(sale.id) ?? 0,
+        globalDiscount: sale.discountAmount,
+        belowTariffAmount: belowBySale.get(sale.id) ?? 0,
+        totalTtc: sale.totalTtc,
+      })),
     };
   }
 
