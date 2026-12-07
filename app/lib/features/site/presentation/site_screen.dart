@@ -54,7 +54,7 @@ class SiteScreen extends ConsumerWidget {
 }
 
 /// Adresse publique du site.
-final siteUri = Uri.parse('https://lookmanelec.mohamedbennabi.tech');
+final siteUri = Uri.parse(siteBaseUrl);
 
 enum _Tab { fiches, commandes, vitrine, indicateurs, reglages }
 

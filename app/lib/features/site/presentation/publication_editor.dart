@@ -333,6 +333,11 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () => copySiteLink(context, _p),
+            icon: const Icon(LucideIcons.link, size: 17),
+            label: const Text('Copier le lien'),
+          ),
           IconButton(
             tooltip: 'Supprimer la fiche',
             onPressed: _busy ? null : _delete,

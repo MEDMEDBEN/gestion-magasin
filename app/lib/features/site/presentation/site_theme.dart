@@ -5,6 +5,11 @@ import 'package:flutter/material.dart';
 /// clairs — et non le thème sombre du logiciel. Couleurs reprises du site.
 const siteDestinationLabel = 'Boutique en ligne';
 
+/// Adresse publique du site, et lien partageable d'une fiche (réseaux).
+const siteBaseUrl = 'https://lookmanelec.mohamedbennabi.tech';
+String siteProductUrl(String slug) =>
+    '$siteBaseUrl/produit/${Uri.encodeComponent(slug)}';
+
 abstract final class SiteColors {
   static const sage = Color(0xFF74967F);
   static const sageDeep = Color(0xFF4E6C58);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArticlePage } from './components/ArticlePage';
 import { CartDrawer, CartItem } from './components/CartDrawer';
@@ -11,10 +11,32 @@ import { TrendingCarousel } from './components/TrendingCarousel';
 import { Product } from './data/catalog';
 import { trackVisit, useCatalog } from './data/storefront';
 
+/// Adresses partageables (2026-12-07) : chaque article a son lien
+/// `/produit/<slug>`, à poster sur les réseaux ; Nginx renvoie index.html.
+const HOME_TITLE = document.title;
+const VIEWS: RouteView[] = ['home', 'boutique', 'journal', 'produit'];
+function readUrl(): { view: RouteView; slug: string | null } {
+  const [, first = '', second] = window.location.pathname.split('/');
+  if (first === 'produit' && second) {
+    return { view: 'produit', slug: decodeURIComponent(second) };
+  }
+  const view = VIEWS.includes(first as RouteView) ? (first as RouteView) : 'home';
+  return { view: view === 'produit' ? 'home' : view, slug: null };
+}
+const urlFor = (view: RouteView, slug?: string) =>
+  view === 'home'
+    ? '/'
+    : view === 'produit' && slug
+      ? `/produit/${encodeURIComponent(slug)}`
+      : `/${view}`;
+
 export default function App() {
-  const [view, setView] = useState<RouteView>('home');
-  const { products, settings } = useCatalog();
+  const [view, setView] = useState<RouteView>(() => readUrl().view);
+  const { products, settings, status } = useCatalog();
   const [chosenProduct, setActiveProduct] = useState<Product | null>(null);
+  const [pendingSlug, setPendingSlug] = useState<string | null>(
+    () => readUrl().slug,
+  );
   // Le catalogue arrive du logiciel : sans choix, le premier produit.
   const activeProduct = chosenProduct ?? products[0] ?? null;
   const [cartOpen, setCartOpen] = useState(false);
@@ -22,10 +44,46 @@ export default function App() {
 
   const totalItems = cart.reduce((acc, it) => acc + it.qty, 0);
 
-  const navigate = (next: RouteView) => {
+  const navigate = (next: RouteView, slug?: string) => {
     setView(next);
+    const url = urlFor(next, slug);
+    if (window.location.pathname !== url) window.history.pushState(null, '', url);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Lien d'un article ouvert directement : on l'affiche dès le catalogue reçu.
+  useEffect(() => {
+    if (!pendingSlug || status === 'loading') return;
+    const found = products.find((p) => p.id === pendingSlug);
+    setPendingSlug(null);
+    if (found) {
+      setActiveProduct(found);
+      setView('produit');
+      trackVisit(found.id);
+    } else {
+      setView('boutique');
+      window.history.replaceState(null, '', '/boutique');
+    }
+  }, [pendingSlug, products, status]);
+
+  // Précédent / Suivant du navigateur.
+  useEffect(() => {
+    const onPop = () => {
+      const { view: v, slug } = readUrl();
+      if (slug) setPendingSlug(slug);
+      else setView(v);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Titre de l'onglet : le nom de l'article ouvert.
+  useEffect(() => {
+    document.title =
+      view === 'produit' && activeProduct
+        ? `${activeProduct.name} · LOOKMAN ELEC`
+        : HOME_TITLE;
+  }, [view, activeProduct]);
 
   const scrollToSection = (id: string, fallbackRoute: RouteView) => {
     const el = document.getElementById(id);
@@ -66,7 +124,7 @@ export default function App() {
   const openProduct = (product: Product) => {
     setActiveProduct(product);
     trackVisit(product.id);
-    navigate('produit');
+    navigate('produit', product.id);
   };
 
   return (

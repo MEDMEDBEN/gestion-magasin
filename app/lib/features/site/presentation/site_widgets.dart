@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -258,6 +259,20 @@ class PublicationCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  // Lien de la page, à poster sur les réseaux.
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: IconButton.filled(
+                      tooltip: 'Copier le lien de la page',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.92),
+                        foregroundColor: SiteColors.sageDeep,
+                      ),
+                      onPressed: () => copySiteLink(context, p),
+                      icon: const Icon(LucideIcons.link, size: 17),
+                    ),
+                  ),
                   if (!p.productActive)
                     Positioned(
                       left: 10,
@@ -392,6 +407,21 @@ class SiteEmpty extends StatelessWidget {
             if (action != null) ...[const SizedBox(height: 18), action!],
           ],
         ),
+      ),
+    ),
+  );
+}
+
+/// Copie le lien de la page de l'article (à poster sur les réseaux).
+Future<void> copySiteLink(BuildContext context, SitePublication p) async {
+  await Clipboard.setData(ClipboardData(text: siteProductUrl(p.slug)));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        p.status == SiteStatus.published
+            ? 'Lien copié : ${siteProductUrl(p.slug)}'
+            : 'Lien copié — publiez la fiche pour qu’il s’ouvre sur le site.',
       ),
     ),
   );
