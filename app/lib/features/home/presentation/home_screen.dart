@@ -879,79 +879,114 @@ class _AttentionPanelState extends ConsumerState<_AttentionPanel> {
   }
 }
 
-/// « À réapprovisionner » en tableau (le tableau « Leads » de la maquette).
-class _LowStockTable extends ConsumerWidget {
+/// « À réapprovisionner » en tableau, REPLIÉ par défaut (demande MEDMEDBEN
+/// du 2026-12-07) : la liste devenait trop longue, elle s'ouvre d'un clic.
+class _LowStockTable extends ConsumerStatefulWidget {
   const _LowStockTable({required this.rows, required this.destination});
 
   final List<DashboardLowStock> rows;
   final String? destination;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_LowStockTable> createState() => _LowStockTableState();
+}
+
+class _LowStockTableState extends ConsumerState<_LowStockTable> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = AmpereColors.of(context);
-    final target = destination;
+    final rows = widget.rows;
+    final target = widget.destination;
     return SurfaceCard(
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'À réapprovisionner',
-                  style: AmpereType.h4.copyWith(color: colors.ink),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Produits épuisés ou sous leur seuil',
-                  style: AmpereType.meta.copyWith(color: colors.ink3),
-                ),
-              ],
-            ),
-          ),
-          for (final row in rows) ...[
-            Divider(height: 1, color: colors.line),
-            InkWell(
-              onTap: target == null ? null : () => goToDestination(ref, target),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            row.name,
-                            style: AmpereType.bodyStrong.copyWith(
-                              color: colors.ink,
-                            ),
-                          ),
-                          Text(
-                            'Reste ${row.quantity} · seuil ${row.minThreshold}',
-                            style: AmpereType.meta.copyWith(color: colors.ink3),
-                          ),
-                        ],
-                      ),
+          InkWell(
+            onTap: rows.isEmpty ? null : () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'À réapprovisionner · ${rows.length} produit'
+                          '${rows.length > 1 ? 's' : ''}',
+                          style: AmpereType.h4.copyWith(color: colors.ink),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _open
+                              ? 'Produits épuisés ou sous leur seuil'
+                              : 'Cliquez pour voir la liste.',
+                          style: AmpereType.meta.copyWith(color: colors.ink3),
+                        ),
+                      ],
                     ),
-                    if ((double.tryParse(row.quantity) ?? 0) <= 0)
-                      const AmpereBadge(label: 'Épuisé', tone: StatusTone.error)
-                    else
-                      const AmpereBadge(
-                        label: 'Sous le seuil',
-                        tone: StatusTone.warn,
-                      ),
-                  ],
-                ),
+                  ),
+                  if (rows.isNotEmpty)
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(LucideIcons.chevronDown, color: colors.ink3),
+                    ),
+                ],
               ),
             ),
-          ],
+          ),
+          if (_open)
+            for (final row in rows) ...[
+              Divider(height: 1, color: colors.line),
+              InkWell(
+                onTap: target == null
+                    ? null
+                    : () => goToDestination(ref, target),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              row.name,
+                              style: AmpereType.bodyStrong.copyWith(
+                                color: colors.ink,
+                              ),
+                            ),
+                            Text(
+                              'Reste ${row.quantity} · seuil ${row.minThreshold}',
+                              style: AmpereType.meta.copyWith(
+                                color: colors.ink3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if ((double.tryParse(row.quantity) ?? 0) <= 0)
+                        const AmpereBadge(
+                          label: 'Épuisé',
+                          tone: StatusTone.error,
+                        )
+                      else
+                        const AmpereBadge(
+                          label: 'Sous le seuil',
+                          tone: StatusTone.warn,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
         ],
       ),
     );

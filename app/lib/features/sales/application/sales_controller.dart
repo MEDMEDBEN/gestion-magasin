@@ -14,6 +14,7 @@ import '../../../core/quantity.dart';
 import '../../../data/sync/sync_coordinator.dart';
 import '../../catalog/application/catalog_controller.dart';
 import '../../catalog/data/catalog_models.dart';
+import '../../catalog/data/catalog_repository.dart';
 import '../../stock/application/stock_controller.dart';
 import '../../payments/data/payment_models.dart';
 import '../data/confrere.dart';
@@ -211,9 +212,14 @@ class CartState {
     this.quote,
     this.buyer,
     this.discountHt = 0,
+    this.editing,
   });
 
   final String saleId;
+
+  /// Bon de l'historique en cours de MODIFICATION (décision du 2026-12-07) :
+  /// le panier le remplace au lieu de faire une nouvelle vente.
+  final Sale? editing;
   final List<CartLine> lines;
   final Customer? customer;
 
@@ -241,6 +247,7 @@ class CartState {
     quote: quote,
     buyer: buyer != null ? buyer() : this.buyer,
     discountHt: discountHt ?? this.discountHt,
+    editing: editing,
   );
 }
 
@@ -339,6 +346,20 @@ class CartController extends Notifier<CartState> {
     quote: quote,
     buyer: customer == null ? null : BuyerKind.client,
   );
+
+  /// Panier rempli par un bon de l'historique à MODIFIER (remplace le panier).
+  void loadSale(Sale sale, List<CartLine> lines, Customer? customer) =>
+      state = CartState(
+        saleId: ref.read(uuidProvider).v7(),
+        lines: lines,
+        customer: customer,
+        editing: sale,
+        buyer: customer == null
+            ? BuyerKind.passager
+            : customer.isConfrere
+            ? BuyerKind.confrere
+            : BuyerKind.client,
+      );
 }
 
 final cartProvider = NotifierProvider<CartController, CartState>(
@@ -694,6 +715,74 @@ class SalesActions {
     _ref.invalidate(currentCashSessionProvider);
     _ref.invalidate(mySalesProvider);
     return outcome;
+  }
+
+  /// Bon de l'historique → panier, en mode MODIFICATION (décision du
+  /// 2026-12-07). Prix appliqués repris tels quels ; la remise sur facture,
+  /// déjà répartie sur les lignes à la vente, y reste.
+  Future<void> startEdit(Sale sale) async {
+    ApiException cannot(String why) => ApiException(
+      statusCode: 422,
+      code: 'VALIDATION_FAILED',
+      message: 'Ce bon ne se modifie pas : $why.',
+    );
+    final products = {
+      for (final p
+          in await _ref.read(catalogRepositoryProvider).watchProducts().first)
+        p.id: p,
+    };
+    Customer? customer;
+    if (sale.customerId != null) {
+      // ponytail: retrouvé par son nom (comme le devis) ; plus de 50
+      // homonymes → introuvable. Ajouter une lecture par id si cela arrive.
+      final page = await _api.customers(query: sale.customerName);
+      customer = page.data.where((c) => c.id == sale.customerId).firstOrNull;
+      if (customer == null) throw cannot('son client est introuvable');
+    }
+    final lines = <CartLine>[];
+    for (final line in sale.lines) {
+      final product = products[line.productId];
+      if (product == null) {
+        throw cannot('un de ses produits n’est plus au catalogue');
+      }
+      lines.add(
+        CartLine(
+          product,
+          line.quantity,
+          unitPriceHt: line.unitPriceHt,
+          discountHt: line.discountAmount,
+        ),
+      );
+    }
+    _ref.read(cartProvider.notifier).loadSale(sale, lines, customer);
+  }
+
+  /// Enregistre le bon modifié. `paidAmount` : espèces encaissées AU TOTAL à
+  /// la vente (l'écart avec l'ancien passe par la caisse ouverte). En ligne
+  /// seulement : le serveur vérifie délai, stock, caisse et dette.
+  Future<Sale> saveEdit(int paidAmount) async {
+    final cart = _ref.read(cartProvider);
+    final sale = cart.editing!;
+    final unitPrices = _ref.read(cartEstimateProvider).unitPricesHt;
+    final updated = await _api.editSale(sale.id, {
+      'customerId': ?cart.customer?.id,
+      'lines': [
+        for (final line in cart.lines)
+          {
+            'productId': line.product.id,
+            'quantity': quantityToJson(line.quantity),
+            'unitPriceHt': unitPrices[line.product.id],
+            'discountAmount': line.discountHt,
+          },
+      ],
+      'paidAmount': paidAmount,
+      'discountAmount': cart.discountHt,
+    });
+    _ref.read(cartProvider.notifier).clear();
+    _ref.invalidate(currentCashSessionProvider);
+    _ref.invalidate(mySalesProvider);
+    _ref.invalidate(stockByProductProvider);
+    return updated;
   }
 
   Future<Sale> invoice(String saleId) async {

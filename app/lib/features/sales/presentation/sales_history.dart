@@ -17,6 +17,8 @@ import '../application/sales_controller.dart';
 import '../data/sales_api.dart';
 import '../data/sales_models.dart';
 import '../../../ui/widgets/period_filter.dart';
+import '../../../ui/navigation.dart';
+import '../../../ui/widgets/ampere_controls.dart';
 import 'contact_card.dart';
 import 'sale_return_dialog.dart';
 import 'sales_screen.dart';
@@ -312,6 +314,7 @@ class _SaleTile extends StatelessWidget {
                         formatTime(sale.soldAt),
                         sale.customerName ?? 'Client de passage',
                         ?seller,
+                        if (sale.editedAt != null) 'modifié',
                       ].join(' · '),
                       overflow: TextOverflow.ellipsis,
                       style: AmpereType.meta.copyWith(color: colors.ink2),
@@ -447,6 +450,27 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
     }
   }
 
+  Future<void> _edit() async {
+    final cart = ref.read(cartProvider);
+    if (!cart.isEmpty &&
+        !await showAmpereConfirmDialog(
+          context,
+          title: 'Remplacer le panier ?',
+          body:
+              'Le panier contient une vente en cours : il sera remplacé par '
+              'les lignes de ${_sale.number}.',
+          confirmLabel: 'Remplacer',
+        )) {
+      return;
+    }
+    await _run(() async {
+      await ref.read(salesActionsProvider).startEdit(_sale);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      goToDestination(ref, 'Vente');
+    });
+  }
+
   Future<void> _cancel() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -508,6 +532,25 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
                     'Annulée${sale.cancelledAt == null ? '' : ' le ${formatDateTime(sale.cancelledAt!)}'}',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              if (!cancelled)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    [
+                      if (sale.editedAt case final at?)
+                        'Modifié le ${formatDateTime(at.toLocal())}',
+                      if (sale.canEdit)
+                        'modifiable jusqu’au ${formatDateTime(sale.editableUntil!.toLocal())}'
+                      else
+                        'bon définitif',
+                    ].join(' · '),
+                    style: AmpereType.meta.copyWith(
+                      color: sale.canEdit
+                          ? AmpereColors.of(context).warn
+                          : AmpereColors.of(context).ink3,
                     ),
                   ),
                 ),
@@ -628,6 +671,14 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
           TextButton(
             onPressed: _busy ? null : _cancel,
             child: const Text('Annuler la vente'),
+          ),
+        // Modification du bon (3 jours, décision du 2026-12-07) : il repart
+        // dans le panier, en mode modification.
+        if (widget.rights.canSell && sale.canEdit && !_hasReturns)
+          FilledButton.tonalIcon(
+            onPressed: _busy ? null : _edit,
+            icon: const Icon(LucideIcons.pencilLine, size: 18),
+            label: const Text('Modifier le bon'),
           ),
         OutlinedButton.icon(
           onPressed: _busy

@@ -725,6 +725,9 @@ model Sale {
   dueDate          DateTime?
   soldAt           DateTime       @default(now())
   cancelledAt      DateTime?
+  /// Dernière MODIFICATION du bon (possible 3 jours après la vente, décision
+  /// MEDMEDBEN du 2026-12-07). Null : jamais modifié.
+  editedAt         DateTime?
   note             String?
   /// Idempotence sync (docs/context.md §3).
   clientMutationId String?        @unique @db.Uuid

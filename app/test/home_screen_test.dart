@@ -239,6 +239,11 @@ void main() {
 
     expect(find.text('Alertes de stock'), findsOneWidget);
     expect(find.text('2 en rupture'), findsOneWidget);
+    // Liste repliée par défaut (2026-12-07) : elle s'ouvre d'un clic.
+    expect(find.text('Câble 2,5 mm²'), findsNothing);
+    await tester.ensureVisible(find.text('À réapprovisionner · 1 produit'));
+    await tester.tap(find.text('À réapprovisionner · 1 produit'));
+    await tester.pumpAndSettle();
     expect(find.text('Câble 2,5 mm²'), findsOneWidget);
     expect(find.text('Reste 3.000 · seuil 10.000'), findsOneWidget);
   });

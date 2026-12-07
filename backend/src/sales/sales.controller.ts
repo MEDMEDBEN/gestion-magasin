@@ -7,6 +7,7 @@ import {
   Ip,
   Param,
   Post,
+  Put,
   Query,
   StreamableFile,
 } from '@nestjs/common';
@@ -34,6 +35,7 @@ import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { PERMISSIONS } from '../common/permissions';
 import {
   CreateSaleDto,
+  EditSaleDto,
   SaleDto,
   SaleExportQueryDto,
   SaleListDto,
@@ -195,6 +197,28 @@ export class SalesController {
       userId: user.id,
       ipAddress: ip,
     });
+  }
+
+  /// Modification d'un bon, 3 jours après la vente (décision MEDMEDBEN du
+  /// 2026-12-07). Vendeur : ses propres bons ; admin : tous. En ligne seulement.
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
+  @Put(':id')
+  @ApiOperation({
+    summary: 'Modifie un bon (3 jours après la vente)',
+    description:
+      'État final voulu : seuls les écarts bougent (stock, espèces de la caisse ' +
+      'ouverte, dette). Refus après 3 jours, si annulé ou si des retours existent.',
+  })
+  @ApiOkResponse({ type: SaleDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  edit(
+    @Param('id', CanonicalUuidPipe) id: string,
+    @Body() dto: EditSaleDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ): Promise<SaleDto> {
+    return this.sales.edit(id, dto, user, { userId: user.id, ipAddress: ip });
   }
 
   @Roles(RoleCode.ADMIN)

@@ -161,6 +161,12 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
   @override
   Widget build(BuildContext context) {
     final rights = SalesRights(widget.user);
+    // Un bon ouvert en MODIFICATION (historique) : on passe au panier.
+    ref.listen(cartProvider.select((c) => c.editing?.id), (prev, next) {
+      if (next != null && next != prev) {
+        setState(() => _section = _Section.sale);
+      }
+    });
     final isDesktop = isDesktopWidth(MediaQuery.sizeOf(context).width);
     // Marges réduites (2026-10-12) : la place va aux produits et au ticket.
     final margin = isDesktop ? 8.0 : AmpereGeometry.screenMarginMobile;
@@ -977,6 +983,46 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
     }
   }
 
+  /// Modification d'un bon : on montre l'ÉCART (à encaisser ou à rendre)
+  /// avant d'enregistrer ; le serveur fait le reste dans une transaction.
+  Future<void> _confirmEdit(CartEstimate estimate) async {
+    final cart = ref.read(cartProvider);
+    final sale = cart.editing!;
+    final paidAmount = await showDialog<int>(
+      context: context,
+      builder: (_) => _EditPaymentDialog(
+        sale: sale,
+        newTotal: estimate.totalTtc,
+        hasCustomer: cart.customer != null,
+      ),
+    );
+    if (paidAmount == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final updated = await ref.read(salesActionsProvider).saveEdit(paidAmount);
+      if (!mounted) return;
+      showFeedbackBurst(
+        context,
+        FeedbackKind.success,
+        'Bon modifié',
+        detail: '${updated.number} · ${formatDA(updated.totalTtc)}',
+      );
+      await _showTicket(updated, change: 0);
+    } on ApiException catch (error) {
+      if (mounted) {
+        showFeedbackBurst(
+          context,
+          FeedbackKind.error,
+          'Modification refusée',
+          detail: error.userMessage,
+        );
+        _snack(context, error.userMessage);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _checkout(CartEstimate estimate) async {
     final cart = ref.read(cartProvider);
     // Caisse fermée : la vente passe quand même, le serveur ouvre LA caisse
@@ -1201,6 +1247,7 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
           final estimate = ref.read(cartEstimateProvider);
           if (!cart.isEmpty &&
               cart.quote == null &&
+              cart.editing == null &&
               !_busy &&
               !estimate.blocked) {
             _makeQuote();
@@ -1239,6 +1286,10 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
     final estimate = ref.read(cartEstimateProvider);
     final cart = ref.read(cartProvider);
     if (_busy || estimate.blocked || cart.isEmpty || cart.quote != null) {
+      return;
+    }
+    if (cart.editing != null) {
+      _confirmEdit(estimate);
       return;
     }
     if (cart.buyer == null) {
@@ -1379,6 +1430,10 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
                               widget.rights.canSeeConfreres &&
                               widget.rights.canWriteCustomers,
                         ),
+                        if (cart.editing case final sale?) ...[
+                          const SizedBox(height: 8),
+                          _EditBanner(sale: sale),
+                        ],
                         if (cart.quote case final quote?) ...[
                           const SizedBox(height: 8),
                           AmpereInlineAlert(
@@ -1473,14 +1528,24 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
       for (final line in cart.lines)
         _AppearIn(
           key: ValueKey('ligne-${line.product.id}'),
-          child: _CartLineRow(
+          child: _EditedLine(
+            sale: cart.editing,
             line: line,
-            missingPrice: estimate.missingPrices.contains(line.product),
-            invalidDiscount: estimate.invalidDiscounts.contains(line.product),
-            totalHt: estimate.lineTotalsHt[line.product.id],
-            unitPriceHt: estimate.unitPricesHt[line.product.id],
-            tariffPriceHt: estimate.tariffPricesHt[line.product.id],
-            canDiscount: widget.rights.canDiscount,
+            child: _EditedLine(
+              sale: cart.editing,
+              line: line,
+              child: _CartLineRow(
+                line: line,
+                missingPrice: estimate.missingPrices.contains(line.product),
+                invalidDiscount: estimate.invalidDiscounts.contains(
+                  line.product,
+                ),
+                totalHt: estimate.lineTotalsHt[line.product.id],
+                unitPriceHt: estimate.unitPricesHt[line.product.id],
+                tariffPriceHt: estimate.tariffPricesHt[line.product.id],
+                canDiscount: widget.rights.canDiscount,
+              ),
+            ),
           ),
         ),
     ];
@@ -1606,7 +1671,7 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
           ),
           PopupMenuItem(
             value: 'devis',
-            enabled: !blocked,
+            enabled: !blocked && cart.editing == null,
             child: _menuRow(LucideIcons.fileText, 'Devis', colors.info),
           ),
         ],
@@ -1696,6 +1761,10 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
         withSuppliers:
             widget.rights.canSeeConfreres && widget.rights.canWriteCustomers,
       ),
+      if (cart.editing case final sale?) ...[
+        const SizedBox(height: 10),
+        _EditBanner(sale: sale),
+      ],
       if (cart.quote case final quote?) ...[
         const SizedBox(height: 10),
         AmpereInlineAlert(
@@ -1732,14 +1801,20 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
           // ne bougent pas (clé par produit).
           _AppearIn(
             key: ValueKey('ligne-${line.product.id}'),
-            child: _CartLineRow(
+            child: _EditedLine(
+              sale: cart.editing,
               line: line,
-              missingPrice: estimate.missingPrices.contains(line.product),
-              invalidDiscount: estimate.invalidDiscounts.contains(line.product),
-              totalHt: estimate.lineTotalsHt[line.product.id],
-              unitPriceHt: estimate.unitPricesHt[line.product.id],
-              tariffPriceHt: estimate.tariffPricesHt[line.product.id],
-              canDiscount: widget.rights.canDiscount,
+              child: _CartLineRow(
+                line: line,
+                missingPrice: estimate.missingPrices.contains(line.product),
+                invalidDiscount: estimate.invalidDiscounts.contains(
+                  line.product,
+                ),
+                totalHt: estimate.lineTotalsHt[line.product.id],
+                unitPriceHt: estimate.unitPricesHt[line.product.id],
+                tariffPriceHt: estimate.tariffPricesHt[line.product.id],
+                canDiscount: widget.rights.canDiscount,
+              ),
             ),
           ),
     ];
@@ -1888,7 +1963,9 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
                       label: 'Devis',
                       shortcut: 'F7',
                       color: AmpereColors.of(context).info,
-                      onPressed: blocked ? null : _makeQuote,
+                      onPressed: blocked || cart.editing != null
+                          ? null
+                          : _makeQuote,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -1936,6 +2013,19 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
                         height: compact ? 42 : 52,
                         tone: AmpereColors.of(context).accent,
                         onPressed: cart.isEmpty ? null : _chooseBuyer,
+                      )
+                    : cart.editing != null
+                    ? _PayButton(
+                        icon: LucideIcons.pencilLine,
+                        label:
+                            'Valider la modification · '
+                            '${formatDA(estimate.totalTtc)}',
+                        shortcut: compact ? null : 'F9',
+                        height: compact ? 42 : 52,
+                        tone: AmpereColors.of(context).warn,
+                        onPressed: blocked
+                            ? null
+                            : () => _confirmEdit(estimate),
                       )
                     : cart.quote != null
                     ?
@@ -3376,6 +3466,265 @@ class _NoticeSign extends StatelessWidget {
           color: tone,
         ),
       ),
+    );
+  }
+}
+
+/// Bandeau du mode MODIFICATION d'un bon (décision du 2026-12-07) : on voit
+/// tout de suite qu'on corrige un ancien bon, pas une nouvelle vente.
+class _EditBanner extends ConsumerWidget {
+  const _EditBanner({required this.sale});
+
+  final Sale sale;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AmpereColors.of(context);
+    final until = sale.editableUntil;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: colors.warnBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.warn, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Icon(LucideIcons.pencilLine, color: colors.warn),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Modification du bon ${sale.invoiceNumber ?? sale.number}',
+                  style: AmpereType.h4.copyWith(color: colors.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Vendu le ${formatDateTime(sale.soldAt.toLocal())} · '
+                  '${formatDA(sale.totalTtc)}, payé ${formatDA(sale.paidTotal)}'
+                  '${until == null ? '' : ' · modifiable jusqu’au ${formatDateTime(until.toLocal())}'}',
+                  style: AmpereType.meta.copyWith(color: colors.ink2),
+                ),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () => ref.read(cartProvider.notifier).clear(),
+            icon: const Icon(LucideIcons.x, size: 16),
+            label: const Text('Quitter sans modifier'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ligne du panier en mode modification : teinte du mode, et ce qui a changé
+/// par rapport au bon d'origine (ajoutée, ancienne quantité).
+class _EditedLine extends StatelessWidget {
+  const _EditedLine({
+    required this.sale,
+    required this.line,
+    required this.child,
+  });
+
+  final Sale? sale;
+  final CartLine line;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final sale = this.sale;
+    if (sale == null) return child;
+    final colors = AmpereColors.of(context);
+    final before = sale.lines
+        .where((l) => l.productId == line.product.id)
+        .map((l) => l.quantity)
+        .fold<Quantity?>(null, (sum, q) => (sum ?? Quantity.zero) + q);
+    final tag = before == null
+        ? 'Ajouté'
+        : before != line.quantity
+        ? 'Avant : ${formatQuantity(before)}'
+        : null;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(left: 8),
+      decoration: BoxDecoration(
+        color: colors.warnBg.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(10),
+        border: Border(left: BorderSide(color: colors.warn, width: 3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (tag != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: AmpereBadge(
+                label: tag,
+                tone: before == null ? StatusTone.info : StatusTone.warn,
+              ),
+            ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Confirmation d'une modification : ancien et nouveau total, déjà payé, et
+/// l'ÉCART — à encaisser (saisi), ou à rendre au client (sortie de caisse).
+/// Rend les espèces encaissées AU TOTAL à la vente (`paidAmount` du serveur).
+class _EditPaymentDialog extends StatefulWidget {
+  const _EditPaymentDialog({
+    required this.sale,
+    required this.newTotal,
+    required this.hasCustomer,
+  });
+
+  final Sale sale;
+  final int newTotal;
+  final bool hasCustomer;
+
+  @override
+  State<_EditPaymentDialog> createState() => _EditPaymentDialogState();
+}
+
+class _EditPaymentDialogState extends State<_EditPaymentDialog> {
+  late final _extra = TextEditingController(
+    text: _due > 0 ? formatDA(_due, withSymbol: false) : '',
+  );
+
+  /// Payé après la vente (règlements) : acquis, ne revient pas par ici.
+  int get _paidLater => widget.sale.paidTotal - widget.sale.paidAmount;
+  int get _due => widget.newTotal - widget.sale.paidTotal;
+
+  int? get _extraValue {
+    final raw = _extra.text.trim();
+    if (raw.isEmpty) return 0;
+    return parseDA(raw);
+  }
+
+  @override
+  void dispose() {
+    _extra.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AmpereColors.of(context);
+    final sale = widget.sale;
+    final due = _due;
+    final extra = _extraValue;
+    final tooLow = _paidLater > widget.newTotal;
+    // Sans client, pas de crédit : tout le reste est encaissé.
+    final invalid =
+        extra == null ||
+        extra < 0 ||
+        extra > (due > 0 ? due : 0) ||
+        (due > 0 && !widget.hasCustomer && extra != due);
+    Widget row(String label, String value, {Color? color, bool bold = false}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(label, style: TextStyle(color: colors.ink2)),
+              ),
+              Text(
+                value,
+                style: TextStyle(
+                  color: color ?? colors.ink,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        );
+    return AlertDialog(
+      title: Text('Modifier le bon ${sale.invoiceNumber ?? sale.number} ?'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row('Ancien total', formatDA(sale.totalTtc)),
+            row('Nouveau total', formatDA(widget.newTotal), bold: true),
+            row('Déjà payé', formatDA(sale.paidTotal)),
+            const Divider(),
+            if (tooLow)
+              Text(
+                'Le client a déjà réglé ${formatDA(_paidLater)} sur ce bon après '
+                'la vente : le nouveau total ne peut pas être plus bas.',
+                style: TextStyle(color: colors.error),
+              )
+            else if (due > 0) ...[
+              row(
+                'Reste à payer',
+                formatDA(due),
+                color: colors.warn,
+                bold: true,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _extra,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Encaissé maintenant (espèces)',
+                  helperText: widget.hasCustomer
+                      ? 'Le reste part en crédit du client.'
+                      : 'Client de passage : tout est encaissé.',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ] else if (due < 0)
+              row(
+                'À rendre au client',
+                formatDA(-due),
+                color: colors.error,
+                bold: true,
+              )
+            else
+              Text(
+                'Rien à encaisser ni à rendre.',
+                style: TextStyle(color: colors.ink2),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              due < 0 && !tooLow
+                  ? 'La somme rendue sort de la caisse ouverte. Le stock suit '
+                        'les quantités modifiées.'
+                  : 'Le stock suit les quantités modifiées. Le numéro du bon '
+                        'ne change pas.',
+              style: AmpereType.meta.copyWith(color: colors.ink3),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Retour au panier'),
+        ),
+        FilledButton(
+          onPressed: tooLow || (due > 0 && invalid)
+              ? null
+              : () => Navigator.of(context).pop(
+                  // Espèces encaissées au total à la vente.
+                  due >= 0
+                      ? sale.paidAmount + (due > 0 ? extra! : 0)
+                      : widget.newTotal - _paidLater,
+                ),
+          child: const Text('Confirmer la modification'),
+        ),
+      ],
     );
   }
 }

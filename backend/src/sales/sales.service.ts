@@ -23,6 +23,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StockLedgerService } from '../stock/stock-ledger.service';
 import {
   CreateSaleDto,
+  EditSaleDto,
   SaleDto,
   SaleListDto,
   SaleExportQueryDto,
@@ -52,6 +53,10 @@ const SALE_INCLUDE = {
 
 /// Tris autorisés (liste blanche, CONVENTIONS.md).
 const SALE_SORT_FIELDS = ['soldAt', 'totalTtc', 'number'] as const;
+
+/// Un bon reste modifiable 3 jours après la vente, puis il est DÉFINITIF
+/// (décision MEDMEDBEN du 2026-12-07).
+export const SALE_EDIT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class SalesService {
@@ -544,6 +549,255 @@ export class SalesService {
       newValue: { number: invoiced.number, invoiceNumber },
     });
     return this.toDto(tx, invoiced);
+  }
+
+  /// MODIFICATION d'un bon (décision MEDMEDBEN du 2026-12-07), dans les 3 jours
+  /// après la vente : le panier est remplacé par l'état final voulu, et seuls
+  /// les ÉCARTS bougent — stock (mouvements tracés), espèces (entrée ou rendu
+  /// dans la caisse ouverte), dette client. Une transaction, tout ou rien. Le
+  /// numéro de ticket et de facture ne changent pas ; l'ancien contenu reste
+  /// dans le journal d'audit.
+  async edit(
+    id: string,
+    dto: EditSaleDto,
+    user: AuthenticatedUser,
+    actor: ActorContext,
+  ): Promise<SaleDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const sale = await SalesService.lockSale(tx, id);
+      SalesService.assertCanSee(sale, user);
+      const old = sale!;
+      const refuse = (message: string): never => {
+        throw new BusinessException(
+          ErrorCode.INVALID_STATE_TRANSITION,
+          message,
+          HttpStatus.CONFLICT,
+        );
+      };
+      if (old.status !== 'VALIDEE')
+        refuse('Vente annulée : bon non modifiable');
+      if (Date.now() > old.soldAt.getTime() + SALE_EDIT_WINDOW_MS) {
+        refuse('Plus de 3 jours après la vente : le bon est définitif');
+      }
+      if (await tx.saleReturn.count({ where: { saleId: id } })) {
+        refuse('Des retours existent sur ce bon : il n’est plus modifiable');
+      }
+
+      // Verrous clients (ancien et nouveau), toujours dans le même ordre.
+      const newCustomerId = dto.customerId ?? null;
+      const customerIds = [
+        ...new Set([old.customerId, newCustomerId].filter((c) => c !== null)),
+      ].sort() as string[];
+      for (const cid of customerIds) {
+        await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${cid}::uuid FOR UPDATE`;
+      }
+      const debtBefore = await SalesService.customerDebts(tx, customerIds);
+      const customer = newCustomerId
+        ? await SalesService.lockCustomer(tx, newCustomerId)
+        : null;
+
+      // Règlements faits APRÈS la vente sur ce bon : ils restent acquis.
+      const paidLater =
+        (
+          await tx.customerPayment.aggregate({
+            where: { saleId: id },
+            _sum: { amount: true },
+          })
+        )._sum.amount ?? 0;
+      if (paidLater !== 0 && newCustomerId !== old.customerId) {
+        refuse(
+          'Des règlements sont faits sur ce bon : le client ne change pas',
+        );
+      }
+
+      const priced = await SalesService.priceCart(
+        tx,
+        customer,
+        dto.lines,
+        true,
+        false,
+        dto.discountAmount ?? 0,
+      );
+      const { totalHt, totalTax, totalTtc } = priced;
+      // Le coût figé à la vente reste celui d'origine (profit stable).
+      const oldCost = new Map(old.lines.map((l) => [l.productId, l.costHt]));
+      const lines = priced.lines.map((l) =>
+        oldCost.has(l.productId)
+          ? { ...l, costHt: oldCost.get(l.productId)! }
+          : l,
+      );
+      if (paidLater > totalTtc) {
+        refuse(
+          `Le client a déjà réglé ${formatDA(paidLater)} sur ce bon : ` +
+            'le nouveau total ne peut pas être plus bas',
+        );
+      }
+      const paid = Math.min(dto.paidAmount, totalTtc - paidLater);
+      const credit = totalTtc - paid - paidLater;
+      if (credit > 0) {
+        if (!customer) {
+          throw new BusinessException(
+            ErrorCode.CREDIT_LIMIT_EXCEEDED,
+            'Bon non soldé : choisissez le client à qui accorder le crédit',
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
+        }
+        if (!user.permissions.includes(PERMISSIONS.SALE_CREDIT)) {
+          throw new BusinessException(
+            ErrorCode.FORBIDDEN_PERMISSION,
+            'Permission requise pour vendre à crédit : sale.credit',
+            HttpStatus.FORBIDDEN,
+          );
+        }
+      }
+      const dueDate = SalesService.dueDate(
+        dto.dueDate ?? (old.dueDate ? localDate(old.dueDate) : undefined),
+        credit,
+        old.soldAt,
+      );
+
+      // Espèces : seul l'ÉCART passe par la caisse ouverte (caisse unique).
+      const cashDelta = paid - old.paidAmount;
+      // BAISSER un bon (total, quantité rendue au stock, espèces rendues)
+      // vaut un retour : réservé à l'admin (`sale.cancel`), comme le retour
+      // et l'annulation — sinon un vendeur viderait la caisse (audit sécu).
+      const fewer = old.lines.some((o) => {
+        const now = lines
+          .filter((l) => l.productId === o.productId)
+          .reduce((sum, l) => sum.add(l.quantity), new Prisma.Decimal(0));
+        const was = old.lines
+          .filter((l) => l.productId === o.productId)
+          .reduce((sum, l) => sum.add(l.quantity), new Prisma.Decimal(0));
+        return now.lessThan(was);
+      });
+      if (
+        (cashDelta < 0 || fewer || totalTtc < old.totalTtc) &&
+        !user.permissions.includes(PERMISSIONS.SALE_CANCEL)
+      ) {
+        throw new BusinessException(
+          ErrorCode.FORBIDDEN_PERMISSION,
+          'Baisser un bon (moins d’articles, prix plus bas, argent rendu) : ' +
+            'réservé à l’administrateur',
+          HttpStatus.FORBIDDEN,
+        );
+      }
+      let session: { id: string } | null = null;
+      if (cashDelta !== 0) {
+        const open = await CashSessionsService.ensureOpenSession(tx, user.id);
+        session = open;
+        if (cashDelta > 0) {
+          await CashSessionsService.recordCashSale(tx, open, {
+            userId: user.id,
+            saleId: id,
+            amount: cashDelta,
+          });
+        } else {
+          await CashSessionsService.withdraw(tx, open, {
+            userId: user.id,
+            amount: -cashDelta,
+            saleId: id,
+            note: `Modification ${old.number} : rendu au client`,
+          });
+        }
+      }
+
+      // Stock : l'écart de quantité par produit, en mouvements tracés.
+      const qty = (rows: { productId: string; quantity: Prisma.Decimal }[]) => {
+        const m = new Map<string, Prisma.Decimal>();
+        for (const r of rows) {
+          m.set(
+            r.productId,
+            (m.get(r.productId) ?? new Prisma.Decimal(0)).add(r.quantity),
+          );
+        }
+        return m;
+      };
+      const before = qty(old.lines);
+      const after = qty(lines);
+      for (const productId of [
+        ...new Set([...before.keys(), ...after.keys()]),
+      ].sort()) {
+        const delta = (after.get(productId) ?? new Prisma.Decimal(0)).sub(
+          before.get(productId) ?? new Prisma.Decimal(0),
+        );
+        if (delta.isZero()) continue;
+        await this.ledger.applyMovement(tx, {
+          productId,
+          locationId: old.locationId,
+          quantity: delta.negated(),
+          type: delta.isPositive() ? 'VENTE' : 'RETOUR_CLIENT',
+          operationType: 'SALE',
+          operationId: id,
+          userId: user.id,
+          comment: `Modification ${old.number}`,
+        });
+      }
+
+      await tx.saleLine.deleteMany({ where: { saleId: id } });
+      const updated = await tx.sale.update({
+        where: { id },
+        data: {
+          customerId: newCustomerId,
+          cashSessionId: old.cashSessionId ?? session?.id ?? null,
+          totalHt,
+          totalTax,
+          totalTtc,
+          paidAmount: paid,
+          // La monnaie rendue d'origine ne vaut plus pour le nouveau montant.
+          receivedAmount: paid === old.paidAmount ? old.receivedAmount : null,
+          discountAmount: dto.discountAmount ?? 0,
+          paymentMethod: paid > 0 ? 'ESPECES' : null,
+          dueDate,
+          note: dto.note ?? old.note,
+          editedAt: new Date(),
+          lines: { create: lines },
+        },
+        include: SALE_INCLUDE,
+      });
+
+      // Un acompte général du client a pu solder ce bon : le baisser rendrait
+      // sa dette négative sans argent rendu.
+      const debtAfter = await SalesService.customerDebts(tx, customerIds);
+      for (const cid of customerIds) {
+        const after = debtAfter.get(cid)!;
+        if (after < 0 && after < debtBefore.get(cid)!) {
+          refuse(
+            'Le client a déjà réglé ce bon par un acompte : ' +
+              'le nouveau total le mettrait en avance',
+          );
+        }
+      }
+
+      const snapshot = (s: {
+        totalTtc: number;
+        paidAmount: number;
+        customerId: string | null;
+        lines: {
+          productId: string;
+          quantity: Prisma.Decimal;
+          unitPriceHt: number;
+          discountAmount: number;
+        }[];
+      }) => ({
+        totalTtc: s.totalTtc,
+        paidAmount: s.paidAmount,
+        customerId: s.customerId,
+        lines: s.lines.map((l) => ({
+          productId: l.productId,
+          quantity: formatQuantity(l.quantity),
+          unitPriceHt: l.unitPriceHt,
+          discountAmount: l.discountAmount,
+        })),
+      });
+      await writeAudit(tx, actor, {
+        action: 'UPDATE',
+        entityType: 'Sale',
+        entityId: id,
+        oldValue: { number: old.number, ...snapshot(old) },
+        newValue: { number: old.number, ...snapshot(updated) },
+      });
+      return this.toDto(tx, updated);
+    });
   }
 
   /// Annulation ADMIN (règle 7) : jamais de suppression — mouvements inverses,
@@ -1108,6 +1362,8 @@ export class SalesService {
       soldAt: sale.soldAt,
       dueDate: sale.dueDate,
       cancelledAt: sale.cancelledAt,
+      editedAt: sale.editedAt,
+      editableUntil: new Date(sale.soldAt.getTime() + SALE_EDIT_WINDOW_MS),
     };
   }
 }

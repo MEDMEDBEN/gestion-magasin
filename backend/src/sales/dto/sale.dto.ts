@@ -3,6 +3,7 @@ import {
   ApiProperty,
   ApiPropertyOptional,
   IntersectionType,
+  PickType,
 } from '@nestjs/swagger';
 import { DayPeriodQueryDto } from '../../common/dto/day-period.dto';
 import { ExportFormatQueryDto } from '../../common/export/export';
@@ -283,6 +284,12 @@ export class SaleDto {
   })
   dueDate!: Date | null;
   @ApiProperty({ nullable: true }) cancelledAt!: Date | null;
+  @ApiProperty({ nullable: true, description: 'Dernière modification du bon.' })
+  editedAt!: Date | null;
+  @ApiProperty({
+    description: 'Fin du délai de modification (vente + 3 jours).',
+  })
+  editableUntil!: Date;
 }
 
 export class SaleListQueryDto extends IntersectionType(
@@ -466,3 +473,15 @@ export class CashSessionListDto {
   @ApiProperty({ type: [CashSessionDto] }) data!: CashSessionDto[];
   @ApiProperty({ type: PaginationMetaDto }) meta!: PaginationMetaDto;
 }
+
+/// Modification d'un bon (3 jours après la vente) : l'ÉTAT FINAL voulu —
+/// lignes, client, espèces encaissées au total. Rejouer la même requête ne
+/// change rien (les écarts sont alors nuls).
+export class EditSaleDto extends PickType(CreateSaleDto, [
+  'customerId',
+  'lines',
+  'paidAmount',
+  'discountAmount',
+  'dueDate',
+  'note',
+] as const) {}

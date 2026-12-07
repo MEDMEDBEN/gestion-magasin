@@ -109,9 +109,26 @@ abstract class Sale with _$Sale {
 
     /// Échéance d'une vente à crédit.
     DateTime? dueDate,
+
+    /// Dernière modification du bon, et fin du délai pour le modifier (vente
+    /// + 3 jours, décision du 2026-12-07) — après, le bon est définitif.
+    DateTime? editedAt,
+    DateTime? editableUntil,
   }) = _Sale;
 
   factory Sale.fromJson(Map<String, dynamic> json) => _$SaleFromJson(json);
+}
+
+extension SaleEditing on Sale {
+  /// Encore modifiable : validé, dans les 3 jours, sans retour (le serveur
+  /// revérifie et fait foi).
+  bool get canEdit =>
+      status == 'VALIDEE' &&
+      editableUntil != null &&
+      DateTime.now().isBefore(editableUntil!);
+
+  /// Payé au total : à la vente + règlements faits ensuite.
+  int get paidTotal => totalTtc - remainingAmount;
 }
 
 @freezed

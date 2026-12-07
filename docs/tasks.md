@@ -4,6 +4,27 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Bon modifiable 3 jours ; tableau de bord replié ; fiche article du site — 2026-12-07 (MEDMEDBEN, Claude)
+
+- **Modification d'un bon** (`PUT /sales/:id`, ADMIN|VENDEUR + `sale.create`, vendeur = ses bons) :
+  possible 3 jours après la vente (`SALE_EDIT_WINDOW_MS`), puis le bon est DÉFINITIF. État final
+  envoyé ; seuls les ÉCARTS bougent dans UNE transaction : stock (mouvements VENTE / RETOUR_CLIENT
+  « Modification TK-… »), espèces (entrée ou rendu dans la caisse ouverte), dette. Numéro TK/FA
+  gardé, ancien contenu dans l'audit (`UPDATE`), `Sale.editedAt` (migration
+  `20261207090000_sale_edited_at`). Refus : annulé, retours existants, règlements ultérieurs >
+  nouveau total, changement de client avec règlements, acompte général qui mettrait le client en
+  avance. Coût figé d’origine gardé. BAISSER un bon (moins d’articles, prix plus bas, argent rendu)
+  = réservé à l’admin (`sale.cancel`, audit sécu) ; le vendeur peut seulement ajouter.
+- App : historique → « Modifier le bon » → panier en mode modification (bandeau orange, lignes
+  teintées « Ajouté » / « Avant : N », Devis masqué, bouton « Valider la modification ») →
+  dialogue ancien / nouveau total, déjà payé, reste à encaisser ou à rendre.
+- Tableau de bord : « À réapprovisionner » replié par défaut (clic pour ouvrir).
+- Site : bouton Retour + fil d'Ariane sur la fiche, fiche 100 % logiciel, nav allégée.
+- Preuves : e2e `sale-edit` 3/3, `sale-returns` 9/9, app 595 OK, unit backend OK.
+- Dette connue : e2e `sales`, `sync-sales`, `customers`, `cash-sessions` testent des règles
+  abandonnées (refus sous le coût, caisse obligatoire, plafond) — à réécrire.
+- **Prochaine étape** : déployer (migration à appliquer : `prisma migrate deploy`).
+
 ### Site LOOKMAN ELEC géré depuis le logiciel — 2026-12-06 (MEDMEDBEN, Claude)
 
 - Backend (`src/site/`) : fiches (`site.publish`), commandes du site (`site.orders` : statuts À appeler →

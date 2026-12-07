@@ -154,6 +154,16 @@ class SalesApi {
   });
 
   /// Annulation d'une vente (ADMIN) : retours en stock, sortie de caisse.
+  /// Modification d'un bon (3 jours après la vente) : l'état final voulu.
+  Future<Sale> editSale(String saleId, Map<String, Object?> body) =>
+      guardApi(() async {
+        final response = await _dio.put<Map<String, dynamic>>(
+          '/sales/$saleId',
+          data: body,
+        );
+        return Sale.fromJson(response.data!);
+      });
+
   Future<Sale> cancelSale(String saleId) =>
       _post('/sales/$saleId/cancel', null, Sale.fromJson);
 
