@@ -575,6 +575,15 @@ export class CustomersService {
             HttpStatus.CONFLICT,
           );
         }
+        // Neutralisation d'un bon supprimé (montant ≤ 0) : jamais contre-passée,
+        // l'argent a déjà été rendu (audit 2026-12-08).
+        if (original.amount <= 0) {
+          throw new BusinessException(
+            ErrorCode.INVALID_STATE_TRANSITION,
+            'Ce mouvement ne se contre-passe pas',
+            HttpStatus.CONFLICT,
+          );
+        }
         if (original.reversesPaymentId || original.reversedBy) {
           throw new BusinessException(
             ErrorCode.INVALID_STATE_TRANSITION,

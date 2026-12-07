@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HERO_MEDIA, KIT_PIECES, KitPiece } from '../data/catalog';
 import { buildContourDataUri } from '../utils/contours';
+import LOGO_URL from '../assets/images/logo_lokman.jpg';
 
 interface HeroUnmaskProps {
   onExploreShop: () => void;
@@ -121,8 +122,6 @@ void main() {
   vec3 brassGold = vec3(0.761, 0.608, 0.322);
   vec3 champagne = vec3(1.0, 0.965, 0.875);
 
-  // Sous la souris / le doigt : les luminaires s'effacent et laissent voir
-  // la suite du nom LOOKMAN ELEC placé derrière eux (demande du 2026-12-07).
   vec3 col = colA;
   col = mix(col, brassGold, glow * 0.82);
   col = mix(col, champagne, line * 0.88);
@@ -317,14 +316,6 @@ function hitTestPiece(fx: number, fy: number): KitPiece | null {
   return null;
 }
 
-const SLICE_CLIPS = [
-  'inset(0% 0 84% 0)',
-  'inset(15% 0 68% 0)',
-  'inset(31% 0 51% 0)',
-  'inset(48% 0 34% 0)',
-  'inset(65% 0 17% 0)',
-  'inset(82% 0 0% 0)',
-];
 
 export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
   onExploreShop,
@@ -579,19 +570,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
     let rafId = 0;
     let lastTs = performance.now();
 
-    const stampBlob = (x: number, y: number, r: number) => {
-      if (!tCtx) return;
-      const g = tCtx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(255,255,255,0.94)');
-      g.addColorStop(0.58, 'rgba(255,255,255,0.56)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      tCtx.globalCompositeOperation = 'lighter';
-      tCtx.fillStyle = g;
-      tCtx.beginPath();
-      tCtx.arc(x, y, r, 0, Math.PI * 2);
-      tCtx.fill();
-    };
-
     const applyParallax = (cx: number, cy: number) => {
       const kScale = scaleMetricsRef.current.k;
       const shift = (el: Element | null, d: number, mult = 1) => {
@@ -661,34 +639,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
       }
     };
 
-    const stampFromClient = (clientX: number, clientY: number, radius = 16) => {
-      const cRect = canvas.getBoundingClientRect();
-      if (cRect.width <= 0 || cRect.height <= 0) return;
-      const tx = ((clientX - cRect.left) / cRect.width) * trailCanvas.width;
-      const ty = ((clientY - cRect.top) / cRect.height) * trailCanvas.height;
-      if (lastPt) {
-        const dx = tx - lastPt.x;
-        const dy = ty - lastPt.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 70) {
-          stampBlob(tx, ty, radius);
-        } else {
-          const r = radius + 6 * Math.min(1, dist / 18);
-          const step = Math.max(2, r * 0.25);
-          const count = Math.max(1, Math.ceil(dist / step));
-          for (let i = 1; i <= count; i++) {
-            const p = i / count;
-            stampBlob(lastPt.x + dx * p, lastPt.y + dy * p, r);
-          }
-        }
-      } else {
-        stampBlob(tx, ty, radius + 2);
-      }
-      lastPt = { x: tx, y: ty };
-      energy = 1;
-      startLoop();
-    };
-
     const handleMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
       const rect = stage.getBoundingClientRect();
@@ -710,20 +660,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
         setTip(null);
       }
 
-      stampFromClient(e.clientX, e.clientY, 15);
-    };
-
-    const handleTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      lastPt = null;
-      const t = e.touches[0];
-      stampFromClient(t.clientX, t.clientY, 21);
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      const t = e.touches[0];
-      stampFromClient(t.clientX, t.clientY, 19);
     };
 
     const handleLeave = () => {
@@ -736,8 +672,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
 
     stage.addEventListener('pointermove', handleMove);
     stage.addEventListener('pointerleave', handleLeave);
-    stage.addEventListener('touchstart', handleTouchStart, { passive: true });
-    stage.addEventListener('touchmove', handleTouchMove, { passive: true });
     stage.addEventListener('touchend', handleLeave, { passive: true });
     stage.addEventListener('touchcancel', handleLeave, { passive: true });
 
@@ -746,8 +680,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
       if (rafId) cancelAnimationFrame(rafId);
       stage.removeEventListener('pointermove', handleMove);
       stage.removeEventListener('pointerleave', handleLeave);
-      stage.removeEventListener('touchstart', handleTouchStart);
-      stage.removeEventListener('touchmove', handleTouchMove);
       stage.removeEventListener('touchend', handleLeave);
       stage.removeEventListener('touchcancel', handleLeave);
     };
@@ -833,17 +765,11 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
           ))}
           {!introDone && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 anim-flicker px-4 text-center">
-              <div className="relative">
-                <span
-                  className="font-display font-extrabold text-[clamp(30px,7vw,68px)] tracking-[0.06em] text-[#C29B52] absolute inset-0 translate-x-[4px] opacity-40 whitespace-nowrap"
-                  aria-hidden="true"
-                >
-                  LOOKMAN ELEC
-                </span>
-                <span className="font-display font-extrabold text-[clamp(30px,7vw,68px)] tracking-[0.06em] text-[#EEF1ED] relative whitespace-nowrap">
-                  LOOKMAN ELEC
-                </span>
-              </div>
+              <img
+                src={LOGO_URL}
+                alt=""
+                className="w-[clamp(120px,22vw,180px)] aspect-square rounded-full object-cover shadow-[0_0_60px_rgba(194,155,82,0.35)]"
+              />
               <span className="mono-soft text-[11px] tracking-[0.22em] text-[#74967F]">
                 SYSTEME LUMIERE · ORAN
               </span>
@@ -877,8 +803,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
         </svg>
 
         <div className="hero-wordmark-mobile">
-          <span className="wm-mob-primary">LOOKMAN</span>
-          <span className="wm-mob-secondary">ELEC</span>
+          <img src={LOGO_URL} alt="" className="hero-logo-mobile" />
           <div className="mt-2 h-[22px] px-3 rounded-full border border-[#1B231E]/12 bg-[#F7F8F6]/70 backdrop-blur-md flex items-center justify-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[#4E6C58]" />
             <span className="mono-soft text-[10px] text-[#536058]">
@@ -943,40 +868,15 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
 
         {/* Background Wordmark LOOKMAN ELEC Desktop (Kinetic Split Font + Glass Panes) */}
         <div ref={wmRef} className="hidden md:block hero-wordmark" aria-hidden="true">
-          <div
-            className={`wm-text-block transition-opacity duration-150 ${
+          {/* Logo LOKMAN à la place du nom (demande du 2026-12-07), dans
+              l'espace libre entre la suspension et la colonne. */}
+          <img
+            src={LOGO_URL}
+            alt=""
+            className={`hero-logo transition-opacity duration-300 ${
               sliceDone ? 'opacity-100' : 'opacity-0'
             }`}
-          >
-            <span className="wm-primary">LOOKMAN</span>
-            <div className="wm-secondary-row">
-              <span className="wm-secondary">ELEC</span>
-              <span className="wm-accent-bar" />
-            </div>
-          </div>
-
-          {!sliceDone && introDone && (
-            <div className="absolute inset-0">
-              {SLICE_CLIPS.map((clip, i) => (
-                <div
-                  key={i}
-                  style={{
-                    clipPath: clip,
-                    animationDelay: `${i * 38}ms`,
-                  }}
-                  className={`wm-text-block absolute inset-0 ${
-                    i % 2 === 0 ? 'anim-slice-l' : 'anim-slice-r'
-                  }`}
-                >
-                  <span className="wm-primary">LOOKMAN</span>
-                  <div className="wm-secondary-row">
-                    <span className="wm-secondary">ELEC</span>
-                    <span className="wm-accent-bar" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          />
 
           <div ref={g1Ref} className="wm-glass-1" />
           <div ref={g2Ref} className="wm-glass-2">
@@ -1191,7 +1091,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
           48 V
         </span>
         <div className="text-[12px] leading-[1.4] text-[#536058]">
-          <div className="font-medium text-[#1B231E]">Survolez pour révéler LOOKMAN ELEC</div>
+          <div className="font-medium text-[#1B231E]">Survolez une pièce pour la découvrir</div>
           <div>Cliquez une pièce · Faites défiler</div>
         </div>
       </div>

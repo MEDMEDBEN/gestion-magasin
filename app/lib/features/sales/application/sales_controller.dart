@@ -826,6 +826,54 @@ class SalesActions {
     }
   }
 
+  /// Retour LIBRE (ADMIN, 2026-12-08) : rien à retrouver, les produits
+  /// reviennent, l'argent sort de la caisse, le CA baisse au jour d'achat.
+  Future<SaleReturn> freeReturn({
+    required List<({String productId, Quantity quantity, int unitPrice})> lines,
+    required String purchasedAt,
+    required String reason,
+  }) async {
+    final id = _ref.read(uuidProvider).v7();
+    try {
+      return await runMoneyMutation(
+        _ref,
+        'free-return:$id',
+        (key) => _api.createFreeReturn({
+          'id': id,
+          'clientMutationId': key,
+          'purchasedAt': purchasedAt,
+          'lines': [
+            for (final l in lines)
+              {
+                'productId': l.productId,
+                'quantity': quantityToJson(l.quantity),
+                'unitPrice': l.unitPrice,
+              },
+          ],
+          'reason': reason,
+        }),
+      );
+    } finally {
+      _ref
+        ..invalidate(salesHistoryProvider)
+        ..invalidate(currentCashSessionProvider)
+        ..invalidate(stockByProductProvider);
+    }
+  }
+
+  /// Suppression d'un bon (ADMIN, toute date) : tout est contre-passé.
+  Future<int> deleteSale(String saleId) async {
+    try {
+      return await _api.deleteSale(saleId);
+    } finally {
+      _ref
+        ..invalidate(salesHistoryProvider)
+        ..invalidate(currentCashSessionProvider)
+        ..invalidate(stockByProductProvider)
+        ..invalidate(customerSearchProvider);
+    }
+  }
+
   /// Imprime la facture d'avoir / le bon de retour.
   Future<void> printReturn(SaleReturn ret) async {
     final bytes = await _api.returnDocument(ret.id);

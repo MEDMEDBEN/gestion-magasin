@@ -9,6 +9,10 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsIn,
+  IsInt,
+  Matches,
+  Max,
+  Min,
   IsString,
   MaxLength,
   ValidateNested,
@@ -17,6 +21,7 @@ import {
 import { DayPeriodQueryDto } from '../../common/dto/day-period.dto';
 import { ClientMutationId } from '../../common/idempotency';
 import { ClientGeneratedId, IsCanonicalUuid } from '../../common/validation';
+import { MAX_MONEY } from './sale.dto';
 
 /// Retour client (P1 bis n°21l) : des lignes d'UNE vente reviennent.
 /// `ESPECES` : l'argent sort de la caisse ouverte de celui qui enregistre ;
@@ -63,8 +68,56 @@ export class CreateSaleReturnDto {
   reason?: string;
 }
 
+/// Ligne d'un RETOUR LIBRE : produit, quantité, prix unitaire rendu.
+export class FreeReturnLineInputDto {
+  @ApiProperty() @IsCanonicalUuid() productId!: string;
+
+  @ApiProperty({ example: '2.500' })
+  @IsString()
+  @MaxLength(20)
+  quantity!: string;
+
+  @ApiProperty({ description: 'Prix unitaire rendu, en centimes.' })
+  @IsInt()
+  @Min(0)
+  @Max(MAX_MONEY)
+  unitPrice!: number;
+}
+
+/// RETOUR LIBRE, sans bon (2026-12-08) : remboursé en espèces, compté dans le
+/// CA au jour d'achat déclaré.
+export class CreateFreeReturnDto {
+  @ApiProperty({ description: 'UUID généré par le client.' })
+  @ClientGeneratedId()
+  id!: string;
+
+  @ClientMutationId()
+  clientMutationId!: string;
+
+  @ApiProperty({ example: '2026-12-01', description: 'Jour d’achat (AAAA-MM-JJ).' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  purchasedAt!: string;
+
+  @ApiProperty({ type: [FreeReturnLineInputDto] })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => FreeReturnLineInputDto)
+  lines!: FreeReturnLineInputDto[];
+
+  @ApiPropertyOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(300)
+  @IsOptional()
+  reason?: string;
+}
+
 export class SaleReturnLineDto {
-  @ApiProperty() saleLineId!: string;
+  @ApiProperty({ nullable: true }) saleLineId!: string | null;
   @ApiProperty() productId!: string;
   @ApiProperty({ example: '1.000' }) quantity!: string;
   @ApiProperty() lineTotalHt!: number;
@@ -81,13 +134,15 @@ export class SaleReturnDto {
     description: 'Facture d’avoir : seulement si la vente est facturée.',
   })
   creditNoteNumber!: string | null;
-  @ApiProperty() saleId!: string;
+  @ApiProperty({ nullable: true, description: 'Null : retour libre.' })
+  saleId!: string | null;
   @ApiProperty({ enum: REFUND_METHODS }) refundMethod!: string;
   @ApiProperty() totalHt!: number;
   @ApiProperty() totalTax!: number;
   @ApiProperty() totalTtc!: number;
   @ApiProperty() reason!: string;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ description: 'Jour où il baisse le CA.' }) revenueAt!: Date;
   @ApiProperty({ type: [SaleReturnLineDto] }) lines!: SaleReturnLineDto[];
 }
 
@@ -113,8 +168,8 @@ export class SaleReturnHistoryDto {
   @ApiProperty() id!: string;
   @ApiProperty() number!: string;
   @ApiProperty({ nullable: true }) creditNoteNumber!: string | null;
-  @ApiProperty() saleId!: string;
-  @ApiProperty() saleNumber!: string;
+  @ApiProperty({ nullable: true }) saleId!: string | null;
+  @ApiProperty({ nullable: true }) saleNumber!: string | null;
   @ApiProperty({ nullable: true }) saleInvoiceNumber!: string | null;
   @ApiProperty({ nullable: true }) customerName!: string | null;
   @ApiProperty() userName!: string;
@@ -122,6 +177,7 @@ export class SaleReturnHistoryDto {
   @ApiProperty() totalTtc!: number;
   @ApiProperty() reason!: string;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty() revenueAt!: Date;
   @ApiProperty({ type: [SaleReturnHistoryLineDto] })
   lines!: SaleReturnHistoryLineDto[];
 }

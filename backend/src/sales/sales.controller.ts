@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -54,6 +55,7 @@ import {
   CreateSaleReturnDto,
   SaleReturnDto,
   SaleReturnHistoryDto,
+  CreateFreeReturnDto,
   SaleReturnHistoryQueryDto,
 } from './dto/sale-return.dto';
 
@@ -141,6 +143,24 @@ export class SalesController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<SaleReturnHistoryDto[]> {
     return this.returns.history(query, user);
+  }
+
+  /// RETOUR LIBRE, sans bon (ADMIN, comme tout retour) : stock, remboursement
+  /// en espèces, CA baissé au jour d'achat déclaré.
+  @Roles(RoleCode.ADMIN)
+  @RequirePermissions(PERMISSIONS.SALE_CANCEL)
+  @Post('returns')
+  @ApiOperation({ summary: 'Retour libre (sans bon)' })
+  @ApiCreatedResponse({ type: SaleReturnDto })
+  createFreeReturn(
+    @Body() dto: CreateFreeReturnDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ): Promise<SaleReturnDto> {
+    return this.returns.createFree(dto, user, {
+      userId: user.id,
+      ipAddress: ip,
+    });
   }
 
   @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
@@ -240,6 +260,23 @@ export class SalesController {
     @Ip() ip: string,
   ): Promise<SaleDto> {
     return this.sales.cancel(id, user, { userId: user.id, ipAddress: ip });
+  }
+
+  /// Suppression d'un bon (ADMIN, toute date) : tout est contre-passé, le bon
+  /// disparaît de l'historique et des chiffres (voir `SalesService.remove`).
+  @Roles(RoleCode.ADMIN)
+  @RequirePermissions(PERMISSIONS.SALE_CANCEL)
+  @Delete(':id')
+  @ApiOperation({
+    summary: 'Supprime un bon (admin) : stock, argent et dette contre-passés',
+  })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  remove(
+    @Param('id', CanonicalUuidPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ): Promise<{ refunded: number }> {
+    return this.sales.remove(id, user, { userId: user.id, ipAddress: ip });
   }
 
   // ── Retours client et avoirs (P1 bis n°21l) ────────────────────────────────

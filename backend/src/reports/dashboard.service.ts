@@ -129,6 +129,10 @@ export class DashboardService {
     const mineSql = admin
       ? Prisma.empty
       : Prisma.sql`AND s."userId" = ${user.id}::uuid`;
+    // Retour libre : à celui qui l'a enregistré.
+    const returnMineSql = admin
+      ? Prisma.empty
+      : Prisma.sql`AND COALESCE(s."userId", r."userId") = ${user.id}::uuid`;
     const [totals, returns, soldByDay, returnedByDay, top] = await Promise.all([
       this.prisma.sale.aggregate({
         where: { status: 'VALIDEE', soldAt: { gte: startOfDay }, ...mine },
@@ -136,7 +140,11 @@ export class DashboardService {
         _sum: { totalTtc: true },
       }),
       this.prisma.saleReturn.aggregate({
-        where: { createdAt: { gte: startOfDay }, sale: mine },
+        where: BusinessReportService.returnsWhere(
+          { gte: startOfDay },
+          mine,
+          mine,
+        ),
         _sum: { totalTtc: true },
       }),
       this.prisma.$queryRaw<{ day: string; revenue: bigint }[]>`
@@ -146,10 +154,11 @@ export class DashboardService {
         WHERE s."status"::text = 'VALIDEE' AND s."soldAt" >= ${since} ${mineSql}
         GROUP BY 1`,
       this.prisma.$queryRaw<{ day: string; revenue: bigint }[]>`
-        SELECT to_char((r."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
+        SELECT to_char((r."revenueAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
                COALESCE(SUM(r."totalTtc"), 0) AS "revenue"
-        FROM "SaleReturn" r JOIN "Sale" s ON s."id" = r."saleId"
-        WHERE r."createdAt" >= ${since} ${mineSql}
+        FROM "SaleReturn" r LEFT JOIN "Sale" s ON s."id" = r."saleId"
+        WHERE r."revenueAt" >= ${since}
+          AND (r."saleId" IS NULL OR s."status"::text = 'VALIDEE') ${returnMineSql}
         GROUP BY 1`,
       // Produits les plus vendus (CA des ventes validées ; les retours ne sont
       // pas déduits — c'est un classement, pas un chiffre comptable).

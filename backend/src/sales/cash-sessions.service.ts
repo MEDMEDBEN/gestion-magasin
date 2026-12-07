@@ -518,6 +518,13 @@ export class CashSessionsService {
     },
     type: 'SORTIE' | 'PRELEVEMENT' = 'SORTIE',
   ): Promise<void> {
+    if (movement.amount <= 0) {
+      throw new BusinessException(
+        ErrorCode.VALIDATION_FAILED,
+        'Sortie de caisse : montant invalide',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
     const inDrawer = await CashSessionsService.drawerAmount(tx, session);
     if (movement.amount > inDrawer) {
       throw new BusinessException(

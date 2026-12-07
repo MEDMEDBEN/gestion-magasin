@@ -563,3 +563,29 @@
 /* Retour à l'accueil : fondu court, sans remonter l'animation. */
 .anim-fade-in { animation: fade-in 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Logo LOKMAN de la hero (2026-12-07) : médaillon or sur fond noir, posé
+   dans l'espace libre entre la suspension et la colonne. */
+.hero-logo {
+  position: absolute;
+  left: 372px;
+  top: 64px;
+  width: 300px;
+  height: 300px;
+  border-radius: 9999px;
+  object-fit: cover;
+  box-shadow:
+    0 28px 70px rgba(13, 17, 15, 0.38),
+    0 0 0 1px rgba(194, 155, 82, 0.45),
+    0 0 90px rgba(194, 155, 82, 0.28);
+}
+
+.hero-logo-mobile {
+  width: clamp(150px, 46vw, 220px);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  object-fit: cover;
+  box-shadow:
+    0 18px 44px rgba(13, 17, 15, 0.35),
+    0 0 60px rgba(194, 155, 82, 0.3);
+}

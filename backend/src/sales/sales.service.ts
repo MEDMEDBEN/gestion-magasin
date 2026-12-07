@@ -33,6 +33,8 @@ import {
   SalePaymentDto,
 } from './dto/sale.dto';
 import { CashSessionsService } from './cash-sessions.service';
+// Appel statique à l'exécution seulement : l'import circulaire est sans risque.
+import { SaleReturnsService } from './sale-returns.service';
 import { renderSaleDocument } from './sale-document';
 import {
   StoreIdentity,
@@ -333,6 +335,7 @@ export class SalesService {
   ): Promise<SaleListDto> {
     const soldAt = localDayRange(query.from, query.to);
     const scope: Prisma.SaleWhereInput = {
+      deletedAt: null,
       ...(query.customerId && { customerId: query.customerId }),
       // Retrouver un ticket, une facture ou les ventes d'un client par son nom.
       ...(query.q?.trim() && {
@@ -372,7 +375,18 @@ export class SalesService {
         ],
       }),
       this.prisma.sale.count({ where }),
-      this.summary(where, scope, soldAt),
+      // Retours libres : seulement sans recherche ni client (ils n'en ont
+      // pas) ; le vendeur, les siens.
+      this.summary(
+        where,
+        scope,
+        soldAt,
+        query.customerId || query.q?.trim()
+          ? null
+          : user.roles.includes(RoleCode.ADMIN)
+            ? {}
+            : { userId: user.id },
+      ),
     ]);
     // Règlements ultérieurs de TOUTE la page en une requête (pas une par vente).
     const later = await this.prisma.customerPayment.groupBy({
@@ -411,13 +425,15 @@ export class SalesService {
     where: Prisma.SaleWhereInput,
     scope: Prisma.SaleWhereInput,
     soldAt: { gte?: Date; lt?: Date } | undefined,
+    free: Prisma.SaleReturnWhereInput | null,
   ) {
     const valid = { ...where, status: 'VALIDEE' as const };
     const [{ totals }, cancelledCount, sales, later] = await Promise.all([
-      BusinessReportService.salesTotals(this.prisma, where, {
-        ...(soldAt && { createdAt: soldAt }),
-        sale: scope,
-      }),
+      BusinessReportService.salesTotals(
+        this.prisma,
+        where,
+        BusinessReportService.returnsWhere(soldAt, scope, free),
+      ),
       this.prisma.sale.count({ where: { ...where, status: 'ANNULEE' } }),
       this.prisma.sale.aggregate({
         where: valid,
@@ -987,6 +1003,117 @@ export class SalesService {
         newValue: { status: 'ANNULEE' },
       });
       return this.toDto(tx, cancelled);
+    });
+  }
+
+  /// SUPPRESSION d'un bon par l'admin, à n'importe quelle date (demande
+  /// MEDMEDBEN du 2026-12-07). Tout est contre-passé dans UNE transaction :
+  /// les articles encore chez le client reviennent en stock, l'argent encore
+  /// gardé est rendu par la caisse ouverte, les règlements du bon sont
+  /// neutralisés (dette inchangée). Le bon disparaît de l'historique et des
+  /// chiffres ; la ligne reste (numéro sans trou, audit — règles 7 et 11).
+  async remove(
+    id: string,
+    user: AuthenticatedUser,
+    actor: ActorContext,
+  ): Promise<{ refunded: number }> {
+    return this.prisma.$transaction(async (tx) => {
+      const sale = await SalesService.lockSale(tx, id);
+      if (!sale || sale.deletedAt) {
+        throw new BusinessException(
+          ErrorCode.NOT_FOUND,
+          'Vente introuvable',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      if (sale.customerId) {
+        await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${sale.customerId}::uuid FOR UPDATE`;
+      }
+      let refunded = 0;
+      // Déjà annulée : l'annulation a tout contre-passé, on la masque.
+      if (sale.status === 'VALIDEE') {
+        const [returnLines, payments, kept] = await Promise.all([
+          tx.saleReturnLine.groupBy({
+            by: ['saleLineId'],
+            where: { saleReturn: { saleId: id } },
+            _sum: { quantity: true },
+          }),
+          tx.customerPayment.findMany({ where: { saleId: id } }),
+          // Argent réellement gardé : MÊME règle que les retours (chèques en
+          // attente exclus, déjà rendu retiré).
+          SaleReturnsService.cashKept(tx, sale),
+        ]);
+        refunded = Math.max(0, kept.reallyPaid);
+        if (refunded > 0) {
+          const session = await CashSessionsService.ensureOpenSession(
+            tx,
+            user.id,
+          );
+          await CashSessionsService.withdraw(tx, session, {
+            userId: user.id,
+            amount: refunded,
+            saleId: id,
+            note: `Suppression ${sale.invoiceNumber ?? sale.number}`,
+          });
+        }
+        // Règlements du bon neutralisés : sans cela, ils baisseraient la dette
+        // du client alors que le bon ne compte plus.
+        const net = payments.reduce((sum, p) => sum + p.amount, 0);
+        if (net !== 0) {
+          await tx.customerPayment.create({
+            data: {
+              customerId: sale.customerId,
+              saleId: id,
+              userId: user.id,
+              amount: -net,
+              // Pas un encaissement : jamais lu comme des espèces.
+              method: 'AUTRE',
+              note: `Suppression ${sale.invoiceNumber ?? sale.number}`,
+            },
+          });
+        }
+        const back = new Map(
+          returnLines.map((r) => [r.saleLineId, r._sum.quantity]),
+        );
+        for (const line of [...sale.lines].sort((a, b) =>
+          a.productId.localeCompare(b.productId),
+        )) {
+          const left = line.quantity.sub(back.get(line.id) ?? 0);
+          if (left.lte(0)) continue;
+          await this.ledger.applyMovement(tx, {
+            productId: line.productId,
+            locationId: sale.locationId,
+            quantity: left,
+            type: 'RETOUR_CLIENT',
+            operationType: 'SALE',
+            operationId: id,
+            userId: user.id,
+            comment: `Suppression ${sale.number}`,
+          });
+        }
+      }
+      await tx.sale.update({
+        where: { id },
+        data: {
+          status: 'ANNULEE',
+          cancelledAt: sale.cancelledAt ?? new Date(),
+          deletedAt: new Date(),
+        },
+      });
+      await writeAudit(tx, actor, {
+        action: 'CANCEL',
+        entityType: 'Sale',
+        entityId: id,
+        oldValue: {
+          number: sale.number,
+          invoiceNumber: sale.invoiceNumber,
+          status: sale.status,
+          totalTtc: sale.totalTtc,
+          soldAt: sale.soldAt,
+        },
+        newValue: { deleted: true, refunded },
+      });
+      return { refunded };
     });
   }
 

@@ -12,6 +12,7 @@ import '../../../ui/widgets/period_filter.dart';
 import '../application/sales_controller.dart';
 import '../data/sales_api.dart';
 import '../data/sales_models.dart';
+import 'free_return_dialog.dart';
 import 'sale_return_dialog.dart';
 
 /// Un retour de l'historique (`GET /sales/returns`). Montants en CENTIMES.
@@ -20,15 +21,18 @@ class ReturnRecord {
     : id = j['id'] as String,
       number = j['number'] as String,
       creditNoteNumber = j['creditNoteNumber'] as String?,
-      saleId = j['saleId'] as String,
+      saleId = j['saleId'] as String?,
       saleRef =
-          (j['saleInvoiceNumber'] as String?) ?? (j['saleNumber'] as String),
+          (j['saleInvoiceNumber'] as String?) ?? (j['saleNumber'] as String?),
       customerName = j['customerName'] as String?,
       userName = j['userName'] as String,
       cash = j['refundMethod'] == 'ESPECES',
       totalTtc = j['totalTtc'] as int,
       reason = j['reason'] as String? ?? '',
       createdAt = DateTime.parse(j['createdAt'] as String),
+      revenueAt = DateTime.parse(
+        (j['revenueAt'] ?? j['createdAt']) as String,
+      ),
       lines = [
         for (final l in j['lines'] as List)
           (
@@ -41,8 +45,9 @@ class ReturnRecord {
   final String id;
   final String number;
   final String? creditNoteNumber;
-  final String saleId;
-  final String saleRef;
+  /// Null : retour LIBRE, sans bon.
+  final String? saleId;
+  final String? saleRef;
   final String? customerName;
   final String userName;
 
@@ -51,6 +56,9 @@ class ReturnRecord {
   final int totalTtc;
   final String reason;
   final DateTime createdAt;
+
+  /// Jour où il baisse le CA (date d'achat d'un retour libre).
+  final DateTime revenueAt;
   final List<({String name, String quantity, int total})> lines;
 
   String get label => creditNoteNumber ?? number;
@@ -161,7 +169,10 @@ class ReturnTile extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        'RETOUR ${r.label} · vente ${r.saleRef}',
+                        r.saleRef == null
+                            ? 'RETOUR LIBRE ${r.label} · achat du '
+                                  '${formatDate(r.revenueAt.toLocal())}'
+                            : 'RETOUR ${r.label} · vente ${r.saleRef}',
                         overflow: TextOverflow.ellipsis,
                         style: AmpereType.bodyStrong.copyWith(
                           color: colors.ink,
@@ -214,11 +225,15 @@ class ReturnTile extends StatelessWidget {
 /// « Nouveau retour » : retrouver la vente (n° ou client), puis le retour
 /// habituel (quantités au plus ce qui reste, remboursement ou dette).
 Future<SaleReturn?> startSaleReturn(BuildContext context, WidgetRef ref) async {
-  final sale = await showDialog<Sale>(
+  // `false` : « Retour sans bon » choisi dans la recherche.
+  final picked = await showDialog<Object>(
     context: context,
     builder: (_) => const _FindSale(),
   );
-  if (sale == null || !context.mounted) return null;
+  if (!context.mounted) return null;
+  if (picked == false) return showFreeReturnDialog(context);
+  if (picked is! Sale) return null;
+  final sale = picked;
   final api = ref.read(salesApiProvider);
   final previous = await api
       .saleReturns(sale.id)
@@ -346,6 +361,12 @@ class _FindSaleState extends ConsumerState<_FindSale> {
         ),
       ),
       actions: [
+        // Rien à retrouver : retour libre (2026-12-08).
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).pop(false),
+          icon: const Icon(LucideIcons.packageOpen, size: 18),
+          label: const Text('Retour sans bon'),
+        ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Annuler'),

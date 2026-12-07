@@ -270,7 +270,7 @@ List<(String, List<Object>)> _byDay(
 
   final items = <(DateTime, Object)>[
     for (final s in sales) (s.soldAt, s),
-    for (final r in returns) (r.createdAt, r),
+    for (final r in returns) (r.revenueAt, r),
   ]..sort((a, b) => b.$1.compareTo(a.$1));
   final groups = <(String, List<Object>)>[];
   for (final (at, item) in items) {
@@ -621,6 +621,37 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
     });
   }
 
+  /// SUPPRESSION du bon (ADMIN, toute date, 2026-12-08) : stock, argent et
+  /// dette contre-passés ; il quitte l'historique et les chiffres.
+  Future<void> _delete() async {
+    final ok = await showAmpereConfirmDialog(
+      context,
+      title: 'Supprimer ${saleTitle(_sale)} ?',
+      body:
+          'Les articles encore chez le client reviennent en stock, l’argent '
+          'encore gardé sort de la caisse (rendu au client), la dette éventuelle '
+          'disparaît. Le bon quitte l’historique et le chiffre d’affaires de '
+          'son jour est recalculé. Le journal d’audit en garde la trace.',
+      confirmLabel: 'Supprimer le bon',
+    );
+    if (!ok || !mounted) return;
+    await _run(() async {
+      final refunded = await ref.read(salesActionsProvider).deleteSale(_sale.id);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            refunded > 0
+                ? 'Bon supprimé — ${formatDA(refunded)} à rendre au client.'
+                : 'Bon supprimé.',
+          ),
+        ),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final sale = _sale;
@@ -867,6 +898,13 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
             icon: LucideIcons.pencilLine,
             label: 'Modifier le bon',
             onPressed: _busy ? null : _edit,
+          ),
+        if (widget.rights.canCancelSales)
+          _ColoredAction(
+            color: colors.error,
+            icon: LucideIcons.trash2,
+            label: 'Supprimer le bon',
+            onPressed: _busy ? null : _delete,
           ),
         _ColoredAction(
           color: colors.accent,

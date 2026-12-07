@@ -728,6 +728,10 @@ model Sale {
   /// Dernière MODIFICATION du bon (possible 3 jours après la vente, décision
   /// MEDMEDBEN du 2026-12-07). Null : jamais modifié.
   editedAt         DateTime?
+  /// Bon SUPPRIMÉ par l'admin (demande MEDMEDBEN du 2026-12-07) : tout est
+  /// contre-passé (stock, argent, dette), il disparaît de l'historique et des
+  /// chiffres. La ligne reste (numéro de facture sans trou, audit).
+  deletedAt        DateTime?
   note             String?
   /// Idempotence sync (docs/context.md §3).
   clientMutationId String?        @unique @db.Uuid
@@ -1486,7 +1490,9 @@ model SaleReturn {
   number           String       @unique
   /// AV-AAAA-NNNNNN, séquentiel sans trou, serveur — seulement si la vente est facturée.
   creditNoteNumber String?      @unique
-  saleId           String       @db.Uuid
+  /// Null : RETOUR LIBRE, sans bon (demande MEDMEDBEN du 2026-12-08) — le
+  /// produit revient, l'argent sort de la caisse.
+  saleId           String?      @db.Uuid
   userId           String       @db.Uuid
   locationId       String       @db.Uuid
   cashSessionId    String?      @db.Uuid
@@ -1499,8 +1505,11 @@ model SaleReturn {
   issuerSnapshot   Json?
   clientMutationId String       @unique @db.Uuid
   createdAt        DateTime     @default(now())
+  /// Jour où le retour BAISSE le chiffre d'affaires : celui du retour, ou,
+  /// pour un retour libre, la date d'achat déclarée.
+  revenueAt        DateTime     @default(now())
 
-  sale          Sale             @relation(fields: [saleId], references: [id])
+  sale          Sale?            @relation(fields: [saleId], references: [id])
   user          User             @relation(fields: [userId], references: [id])
   location      Location         @relation(fields: [locationId], references: [id])
   cashSession   CashSession?     @relation(fields: [cashSessionId], references: [id])
@@ -1509,12 +1518,14 @@ model SaleReturn {
 
   @@index([saleId])
   @@index([createdAt])
+  @@index([revenueAt])
 }
 
 model SaleReturnLine {
   id            String  @id @default(uuid(7)) @db.Uuid
   saleReturnId  String  @db.Uuid
-  saleLineId    String  @db.Uuid
+  /// Null : ligne d'un retour libre.
+  saleLineId    String? @db.Uuid
   productId     String  @db.Uuid
   quantity      Decimal @db.Decimal(14, 3)
   lineTotalHt   Int
@@ -1522,7 +1533,7 @@ model SaleReturnLine {
   lineTotalTtc  Int
 
   saleReturn SaleReturn @relation(fields: [saleReturnId], references: [id], onDelete: Cascade)
-  saleLine   SaleLine   @relation(fields: [saleLineId], references: [id])
+  saleLine   SaleLine?  @relation(fields: [saleLineId], references: [id])
   product    Product    @relation(fields: [productId], references: [id])
 
   @@index([saleReturnId])

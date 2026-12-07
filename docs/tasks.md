@@ -4,6 +4,13 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Suppression d'un bon ; retour sans bon ; logo LOKMAN dans la hero — 2026-12-08 (MEDMEDBEN, Claude)
+- **Supprimer un bon** (ADMIN + `sale.cancel`, toute date) : `DELETE /sales/:id` → `SalesService.remove`. Une transaction : stock net (vendu − déjà retourné) remis, argent encore gardé rendu par la caisse ouverte, règlements du bon neutralisés (dette client inchangée), `status ANNULEE` + `deletedAt` (migration `20261207110000_sale_deleted_at`). Masqué de l'historique, des retours et des chiffres ; la ligne reste (numéro de facture sans trou, audit). App : bouton rouge « Supprimer le bon » dans le détail.
+- **Retour sans bon** (ADMIN) : `POST /sales/returns` → `SaleReturnsService.createFree` : produits + quantités + prix rendu + date d'achat ; stock remonte, espèces sortent de la caisse, le CA baisse AU JOUR D'ACHAT. `SaleReturn.saleId`/`SaleReturnLine.saleLineId` nullables, nouvelle colonne `SaleReturn.revenueAt` (jour où un retour baisse le CA ; = date du retour pour les anciens) — migration `20261208090000_free_return`. Tous les calculs de retours passent par `BusinessReportService.returnsWhere` (rapport, tableau de bord, résumé de l'historique). App : « Nouveau retour » → « Retour sans bon » (`free_return_dialog.dart`).
+- **Site** : logo LOKMAN (médaillon or) à la place du nom dans la hero (desktop, mobile, écran d'ouverture) ; effet « effaceur » retiré (le parallaxe reste).
+- Tests : e2e `sale-edit` + `sale-returns` 18/18 (suppression, crédit, retour libre).
+- Rappel : la fusion ventes + retours de l'historique (commit 22e08a8) n'apparaît qu'après déploiement (`docker compose up -d --build web backend`).
+
 ### Dette du client de passage ; historique ventes + retours ; rapport détaillé — 2026-12-07 (MEDMEDBEN, Claude)
 
 - Client de PASSAGE : il peut garder une dette (vente et modification ; `sale.credit` exigé),

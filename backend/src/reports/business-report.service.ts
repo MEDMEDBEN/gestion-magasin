@@ -69,17 +69,19 @@ export class BusinessReportService {
       soldAt: { gte: period.from, lt: period.toExclusive },
     };
 
-    const returned = {
-      createdAt: { gte: period.from, lt: period.toExclusive },
-    };
+    const returned = BusinessReportService.returnsWhere({
+      gte: period.from,
+      lt: period.toExclusive,
+    });
     const [{ totals, byCategory }, returnByDay, byDay] = await Promise.all([
       BusinessReportService.salesTotals(this.prisma, where, returned),
       this.prisma.$queryRaw<{ day: string; revenue: bigint }[]>`
-        SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
+        SELECT to_char(("revenueAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
                COALESCE(SUM("totalHt"), 0) AS "revenue"
-        FROM "SaleReturn"
-        WHERE "createdAt" >= ${period.from}
-          AND "createdAt" < ${period.toExclusive}
+        FROM "SaleReturn" r
+        WHERE "revenueAt" >= ${period.from}
+          AND "revenueAt" < ${period.toExclusive}
+          AND (r."saleId" IS NULL OR EXISTS (SELECT 1 FROM "Sale" s WHERE s."id" = r."saleId" AND s."status"::text = 'VALIDEE'))
         GROUP BY 1
       `,
       // `soldAt` est un TIMESTAMP SANS fuseau qui contient de l'UTC : il faut
@@ -125,11 +127,13 @@ export class BusinessReportService {
           where: { ...valid, editedAt: { not: null } },
         }),
         this.prisma.sale.aggregate({
-          where: { status: 'ANNULEE', soldAt: inPeriod },
+          where: { status: 'ANNULEE', deletedAt: null, soldAt: inPeriod },
           _count: true,
           _sum: { totalTtc: true },
         }),
-        this.prisma.saleReturn.count({ where: { createdAt: inPeriod } }),
+        this.prisma.saleReturn.count({
+          where: BusinessReportService.returnsWhere(inPeriod),
+        }),
         this.prisma.sale.aggregate({
           where: valid,
           _sum: { paidAmount: true },
@@ -213,6 +217,24 @@ export class BusinessReportService {
   /// chiffres aux deux endroits). Ventes VALIDÉES de `where` MOINS les retours
   /// de `returned` (datés du jour du retour) ; un bon modifié compte pour son
   /// montant actuel, au jour de sa vente.
+  /// Les retours qui BAISSENT le CA d'une période : comptés au jour
+  /// `revenueAt` (celui du retour, ou la date d'achat d'un retour libre). Ceux
+  /// d'un bon supprimé ne comptent plus. `free` : filtre des retours libres
+  /// (null : aucun — recherche par client ou par bon).
+  static returnsWhere(
+    range: { gte?: Date; lt?: Date } | undefined,
+    scope: Prisma.SaleWhereInput = {},
+    free: Prisma.SaleReturnWhereInput | null = {},
+  ): Prisma.SaleReturnWhereInput {
+    return {
+      ...(range && { revenueAt: range }),
+      OR: [
+        { sale: { ...scope, status: 'VALIDEE' } },
+        ...(free ? [{ saleId: null, ...free }] : []),
+      ],
+    };
+  }
+
   static async salesTotals(
     db: PrismaService,
     where: Prisma.SaleWhereInput,

@@ -35,6 +35,8 @@ describe('Modification de bon (e2e)', () => {
       request(server).post(url).set('Authorization', `Bearer ${token}`),
     put: (url: string) =>
       request(server).put(url).set('Authorization', `Bearer ${token}`),
+    delete: (url: string) =>
+      request(server).delete(url).set('Authorization', `Bearer ${token}`),
   });
 
   const product = async () => {
@@ -168,7 +170,11 @@ describe('Modification de bon (e2e)', () => {
     await prisma.customerPayment.deleteMany({
       where: { saleId: { in: saleIds } },
     });
-    await prisma.saleReturn.deleteMany({ where: { saleId: { in: saleIds } } });
+    await prisma.saleReturn.deleteMany({
+      where: {
+        OR: [{ saleId: { in: saleIds } }, { userId: { in: userIds } }],
+      },
+    });
     await prisma.cashMovement.deleteMany({
       where: { userId: { in: userIds } },
     });
@@ -394,5 +400,110 @@ describe('Modification de bon (e2e)', () => {
     ).body;
     expect(after.remainingAmount).toBe(145000);
     expect(await stockOf(p)).toBe('9.000');
+  });
+
+  /// Rapport d'un jour : CA net et retours.
+  const reportOf = async (day: string) =>
+    (
+      await as(tokens.admin)
+        .get('/api/reports/sales')
+        .query({ from: day, to: day })
+        .expect(200)
+    ).body.totals as { revenueTtc: number; returnsTtc: number };
+  const today = () =>
+    new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+
+  it('suppression : retour partiel puis bon supprimé — tout revient, plus rien ne compte', async () => {
+    const day = today();
+    const start = await reportOf(day);
+    const { sale, productId, lineId } = await sell();
+    await giveBack(sale.id, lineId, '1', 'ESPECES').expect(201);
+    const before = await drawer();
+    // Le vendeur ne supprime pas.
+    await as(tokens.vendeur).delete(`/api/sales/${sale.id}`).expect(403);
+    const res = await as(tokens.admin)
+      .delete(`/api/sales/${sale.id}`)
+      .expect(200);
+    // 4 350 payés − 1 450 déjà rendus par le retour.
+    expect(res.body.refunded).toBe(290000);
+    expect(await drawer()).toBe(before - 290000);
+    expect(await stockOf(productId)).toBe('10.000');
+    expect(await reportOf(day)).toEqual(start);
+    const list = await as(tokens.admin)
+      .get('/api/sales')
+      .query({ from: day, to: day })
+      .expect(200);
+    expect(list.body.data.map((s: { id: string }) => s.id)).not.toContain(
+      sale.id,
+    );
+    await as(tokens.admin).delete(`/api/sales/${sale.id}`).expect(404);
+  });
+
+  it('suppression d’un bon à crédit : la dette du client disparaît', async () => {
+    const { sale, customerId } = await sell(true);
+    await as(tokens.admin)
+      .post('/api/payments/customer')
+      .send({
+        clientMutationId: randomUUID(),
+        customerId,
+        saleId: sale.id,
+        amount: 100000,
+      })
+      .expect(201);
+    const before = await drawer();
+    const res = await as(tokens.admin)
+      .delete(`/api/sales/${sale.id}`)
+      .expect(200);
+    expect(res.body.refunded).toBe(100000);
+    expect(await drawer()).toBe(before - 100000);
+    const customer = (
+      await as(tokens.admin).get(`/api/customers/${customerId}`).expect(200)
+    ).body;
+    expect(customer.balanceDue).toBe(0);
+  });
+
+  it('retour libre : stock rentré, caisse remboursée, CA baissé au jour d’achat', async () => {
+    const p = await product();
+    const day = '2026-11-02';
+    const start = await reportOf(day);
+    const before = await drawer();
+    const body = {
+      id: randomUUID(),
+      clientMutationId: randomUUID(),
+      purchasedAt: day,
+      lines: [{ productId: p, quantity: '2', unitPrice: 145000 }],
+      reason: 'Sans ticket',
+    };
+    await as(tokens.vendeur).post('/api/sales/returns').send(body).expect(403);
+    const res = await as(tokens.admin)
+      .post('/api/sales/returns')
+      .send(body)
+      .expect(201);
+    expect(res.body).toMatchObject({ saleId: null, totalTtc: 290000 });
+    // Rejoué : aucun double effet.
+    await as(tokens.admin).post('/api/sales/returns').send(body).expect(201);
+    expect(await stockOf(p)).toBe('12.000');
+    expect(await drawer()).toBe(before - 290000);
+    const after = await reportOf(day);
+    expect(after.returnsTtc).toBe(start.returnsTtc + 290000);
+    expect(after.revenueTtc).toBe(start.revenueTtc - 290000);
+    const list = await as(tokens.admin)
+      .get('/api/sales/returns')
+      .query({ from: day, to: day })
+      .expect(200);
+    expect(list.body.map((r: { id: string }) => r.id)).toContain(body.id);
+    await as(tokens.admin)
+      .get(`/api/sales/returns/${body.id}/pdf`)
+      .expect(200);
+    // Date d'achat future : refusée.
+    await as(tokens.admin)
+      .post('/api/sales/returns')
+      .send({
+        ...body,
+        id: randomUUID(),
+        clientMutationId: randomUUID(),
+        purchasedAt: '2099-01-01',
+      })
+      .expect(422);
   });
 });

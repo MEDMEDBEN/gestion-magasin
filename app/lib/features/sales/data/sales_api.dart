@@ -144,6 +144,16 @@ class SalesApi {
   Future<SaleReturn> createReturn(String saleId, Map<String, dynamic> body) =>
       _post('/sales/$saleId/returns', body, SaleReturn.fromJson);
 
+  /// Retour LIBRE, sans bon (ADMIN) : produits, prix rendu, date d'achat.
+  Future<SaleReturn> createFreeReturn(Map<String, dynamic> body) =>
+      _post('/sales/returns', body, SaleReturn.fromJson);
+
+  /// Suppression d'un bon (ADMIN) : renvoie l'argent rendu, en centimes.
+  Future<int> deleteSale(String saleId) => guardApi(() async {
+    final response = await _dio.delete<Map<String, dynamic>>('/sales/$saleId');
+    return response.data!['refunded'] as int;
+  });
+
   /// Facture d'avoir (vente facturée) ou bon de retour.
   Future<Uint8List> returnDocument(String returnId) => guardApi(() async {
     final response = await _dio.get<List<int>>(

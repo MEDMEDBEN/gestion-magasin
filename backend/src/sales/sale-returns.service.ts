@@ -3,10 +3,15 @@ import { ConfigService } from '@nestjs/config';
 import { ActorContext, writeAudit } from '../audit/audit-writer';
 import { AuthenticatedUser, RoleCode } from '../common/auth.decorators';
 import { BusinessException } from '../common/business.exception';
-import { localYear, nextDocumentNumber } from '../common/document-number';
+import {
+  localDate,
+  localYear,
+  nextDocumentNumber,
+} from '../common/document-number';
 import { ErrorCode } from '../common/error-codes';
 import { assertSameMutation, runOnce } from '../common/idempotency';
 import { roundMoney } from '../common/money';
+import { parseApiDate } from '../common/api-date';
 import { formatDA, formatDateTime } from '../common/pdf/pdf';
 import { formatQuantity, parseQuantity } from '../common/quantity';
 import { Prisma, SaleReturn, SaleReturnLine } from '../generated/prisma/client';
@@ -18,7 +23,9 @@ import {
 } from '../settings/store-settings';
 import { StockLedgerService } from '../stock/stock-ledger.service';
 import { CashSessionsService } from './cash-sessions.service';
+import { MAX_MONEY } from './dto/sale.dto';
 import {
+  CreateFreeReturnDto,
   CreateSaleReturnDto,
   SaleReturnDto,
   SaleReturnHistoryDto,
@@ -252,6 +259,7 @@ export class SaleReturnsService {
         issuerSnapshot: issuer ? { ...issuer } : Prisma.JsonNull,
         clientMutationId: dto.clientMutationId,
         createdAt,
+        revenueAt: createdAt,
         lines: {
           create: lines.map((l) => ({
             saleLineId: l.line.id,
@@ -316,6 +324,184 @@ export class SaleReturnsService {
     return SaleReturnsService.toDto(created);
   }
 
+  /// RETOUR LIBRE, sans bon (demande MEDMEDBEN du 2026-12-08) : des produits
+  /// reviennent en stock, le prix rendu sort de la caisse ouverte, et le CA
+  /// baisse au jour d'ACHAT déclaré. Une transaction (règle 3), idempotent.
+  async createFree(
+    dto: CreateFreeReturnDto,
+    user: AuthenticatedUser,
+    actor: ActorContext,
+  ): Promise<SaleReturnDto> {
+    const replay = async () => {
+      const done = await this.prisma.saleReturn.findUnique({
+        where: { clientMutationId: dto.clientMutationId },
+        include: { lines: true },
+      });
+      if (!done) return null;
+      const asked = dto.lines
+        .map(
+          (l) => `${l.productId}|${formatQuantity(parseQuantity(l.quantity))}`,
+        )
+        .sort()
+        .join(',');
+      const kept = done.lines
+        .map((l) => `${l.productId}|${formatQuantity(l.quantity)}`)
+        .sort()
+        .join(',');
+      assertSameMutation(
+        done,
+        user.id,
+        done.saleId === null &&
+          localDate(done.revenueAt) === dto.purchasedAt &&
+          done.reason === (dto.reason ?? '') &&
+          asked === kept,
+        {
+          code: ErrorCode.CONFLICT,
+          message: 'Ce retour a déjà été enregistré avec un autre contenu',
+        },
+      );
+      return SaleReturnsService.toDto(done);
+    };
+    return runOnce(replay, () =>
+      this.prisma.$transaction(async (tx) => {
+        const createdAt = new Date();
+        const purchasedAt = parseApiDate(dto.purchasedAt, 'purchasedAt');
+        const yearAgo = new Date(createdAt);
+        yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
+        if (
+          dto.purchasedAt > localDate(createdAt) ||
+          dto.purchasedAt < localDate(yearAgo)
+        ) {
+          throw new BusinessException(
+            ErrorCode.VALIDATION_FAILED,
+            'Date d’achat : entre il y a un an et aujourd’hui',
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
+        }
+        const ids = dto.lines.map((l) => l.productId);
+        if (new Set(ids).size !== ids.length) {
+          throw new BusinessException(
+            ErrorCode.VALIDATION_FAILED,
+            'lines : produit en double',
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
+        }
+        const found = await tx.product.count({ where: { id: { in: ids } } });
+        if (found !== ids.length) {
+          throw new BusinessException(
+            ErrorCode.VALIDATION_FAILED,
+            'lines : produit introuvable',
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
+        }
+        const lines = dto.lines.map((l) => {
+          const quantity = parseQuantity(l.quantity, 'lines.quantity');
+          if (quantity.lessThanOrEqualTo(0)) {
+            throw new BusinessException(
+              ErrorCode.VALIDATION_FAILED,
+              'Quantité rendue invalide',
+              HttpStatus.UNPROCESSABLE_ENTITY,
+            );
+          }
+          const total = roundMoney(quantity.mul(l.unitPrice));
+          return { productId: l.productId, quantity, total };
+        });
+        const totalTtc = lines.reduce((sum, l) => sum + l.total, 0);
+        if (totalTtc > MAX_MONEY) {
+          throw new BusinessException(
+            ErrorCode.VALIDATION_FAILED,
+            `Retour trop élevé (au plus ${formatDA(MAX_MONEY)})`,
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
+        }
+        const { id: locationId } = await tx.location.findFirstOrThrow({
+          where: { type: 'MAGASIN', isActive: true },
+          select: { id: true },
+        });
+        const number = await nextDocumentNumber(
+          tx,
+          'RETOUR_CLIENT',
+          'RC',
+          5,
+          localYear(createdAt),
+        );
+        let cashSessionId: string | null = null;
+        if (totalTtc > 0) {
+          const session = await CashSessionsService.ensureOpenSession(
+            tx,
+            user.id,
+          );
+          await CashSessionsService.withdraw(tx, session, {
+            userId: user.id,
+            amount: totalTtc,
+            note: `Retour libre ${number}`,
+          });
+          cashSessionId = session.id;
+        }
+        const created = await tx.saleReturn.create({
+          data: {
+            id: dto.id,
+            number,
+            saleId: null,
+            userId: user.id,
+            locationId,
+            cashSessionId,
+            refundMethod: 'ESPECES',
+            totalHt: totalTtc,
+            totalTax: 0,
+            totalTtc,
+            reason: dto.reason ?? '',
+            clientMutationId: dto.clientMutationId,
+            createdAt,
+            revenueAt: purchasedAt,
+            lines: {
+              create: lines.map((l) => ({
+                productId: l.productId,
+                quantity: l.quantity,
+                lineTotalHt: l.total,
+                lineTaxAmount: 0,
+                lineTotalTtc: l.total,
+              })),
+            },
+          },
+          include: { lines: true },
+        });
+        for (const l of [...lines].sort((a, b) =>
+          a.productId.localeCompare(b.productId),
+        )) {
+          await this.ledger.applyMovement(tx, {
+            productId: l.productId,
+            locationId,
+            quantity: l.quantity,
+            type: 'RETOUR_CLIENT',
+            operationType: 'SALE_RETURN',
+            operationId: created.id,
+            userId: user.id,
+            comment: `Retour libre ${number}`,
+          });
+        }
+        await writeAudit(tx, actor, {
+          action: 'CREATE',
+          entityType: 'SaleReturn',
+          entityId: created.id,
+          newValue: {
+            number,
+            free: true,
+            purchasedAt: dto.purchasedAt,
+            lines: lines.map((l) => ({
+              productId: l.productId,
+              quantity: formatQuantity(l.quantity),
+              lineTotalTtc: l.total,
+            })),
+            totalTtc,
+            reason: dto.reason,
+          },
+        });
+        return SaleReturnsService.toDto(created);
+      }),
+    );
+  }
+
   /// Ce que la vente a réellement encaissé et garde (payé − remboursé), et ce
   /// qu'elle doit encore — mêmes composantes que partout. Les avoirs DETTE sont
   /// des règlements : retirés de l'encaissé réel. Sous le verrou de la vente.
@@ -360,24 +546,37 @@ export class SaleReturnsService {
     query: SaleReturnHistoryQueryDto,
     user: AuthenticatedUser,
   ): Promise<SaleReturnHistoryDto[]> {
-    const createdAt = localDayRange(query.from, query.to);
+    // Classé au jour où il compte dans le CA (date d'achat d'un retour libre).
+    const revenueAt = localDayRange(query.from, query.to);
     const q = query.q?.trim();
     const like = q ? { contains: q, mode: 'insensitive' as const } : undefined;
+    const mine = !user.roles.includes(RoleCode.ADMIN);
     const rows = await this.prisma.saleReturn.findMany({
       where: {
-        ...(createdAt && { createdAt }),
-        ...(!user.roles.includes(RoleCode.ADMIN) && {
-          sale: { userId: user.id },
-        }),
-        ...(like && {
-          OR: [
-            { number: like },
-            { creditNoteNumber: like },
-            { sale: { number: like } },
-            { sale: { invoiceNumber: like } },
-            { sale: { customer: { name: like } } },
-          ],
-        }),
+        ...(revenueAt && { revenueAt }),
+        AND: [
+          {
+            OR: [
+              // Retours d'un bon supprimé : masqués avec lui.
+              { sale: { deletedAt: null, ...(mine && { userId: user.id }) } },
+              { saleId: null, ...(mine && { userId: user.id }) },
+            ],
+          },
+          ...(like
+            ? [
+                {
+                  OR: [
+                    { number: like },
+                    { creditNoteNumber: like },
+                    { reason: like },
+                    { sale: { number: like } },
+                    { sale: { invoiceNumber: like } },
+                    { sale: { customer: { name: like } } },
+                  ],
+                },
+              ]
+            : []),
+        ],
       },
       include: {
         lines: { include: { product: { select: { name: true, unit: true } } } },
@@ -390,7 +589,7 @@ export class SaleReturnsService {
         },
         user: { select: { fullName: true } },
       },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      orderBy: [{ revenueAt: 'desc' }, { id: 'desc' }],
       take: 300,
     });
     return rows.map((r) => ({
@@ -398,14 +597,15 @@ export class SaleReturnsService {
       number: r.number,
       creditNoteNumber: r.creditNoteNumber,
       saleId: r.saleId,
-      saleNumber: r.sale.number,
-      saleInvoiceNumber: r.sale.invoiceNumber,
-      customerName: r.sale.customer?.name ?? null,
+      saleNumber: r.sale?.number ?? null,
+      saleInvoiceNumber: r.sale?.invoiceNumber ?? null,
+      customerName: r.sale?.customer?.name ?? null,
       userName: r.user.fullName,
       refundMethod: r.refundMethod,
       totalTtc: r.totalTtc,
       reason: r.reason,
       createdAt: r.createdAt,
+      revenueAt: r.revenueAt,
       lines: r.lines.map((l) => ({
         saleLineId: l.saleLineId,
         productId: l.productId,
@@ -454,7 +654,8 @@ export class SaleReturnsService {
     });
     if (
       !row ||
-      (row.sale.userId !== user.id && !user.roles.includes(RoleCode.ADMIN))
+      ((row.sale?.userId ?? row.userId) !== user.id &&
+        !user.roles.includes(RoleCode.ADMIN))
     ) {
       throw new BusinessException(
         ErrorCode.NOT_FOUND,
@@ -467,7 +668,7 @@ export class SaleReturnsService {
         where: { id: { in: row.lines.map((l) => l.productId) } },
         select: { id: true, name: true, sku: true, unit: true },
       }),
-      row.sale.customerId
+      row.sale?.customerId
         ? this.prisma.customer.findUnique({
             where: { id: row.sale.customerId },
             select: { name: true, address: true, phone: true },
@@ -484,9 +685,11 @@ export class SaleReturnsService {
         ['Date', formatDateTime(row.createdAt)],
         [
           'Sur',
-          row.sale.invoiceNumber
-            ? `facture ${row.sale.invoiceNumber}`
-            : `vente ${row.sale.number}`,
+          !row.sale
+            ? `retour libre (achat du ${formatDateTime(row.revenueAt).slice(0, 10)})`
+            : row.sale.invoiceNumber
+              ? `facture ${row.sale.invoiceNumber}`
+              : `vente ${row.sale.number}`,
         ],
       ],
       // Identité FIGÉE à l'émission (règle 11) ; le format d'impression,
@@ -501,12 +704,15 @@ export class SaleReturnsService {
       customer,
       products: new Map(products.map((p) => [p.id, p])),
       lines: row.lines.map((l) => {
-        const sold = row.sale.lines.find((s) => s.id === l.saleLineId)!;
+        const sold = row.sale?.lines.find((s) => s.id === l.saleLineId);
         return {
           productId: l.productId,
           quantity: formatQuantity(l.quantity),
-          unitPriceHt: sold.unitPriceHt,
-          taxRate: sold.taxRate.toFixed(2),
+          // Retour libre : prix unitaire = total de la ligne / quantité.
+          unitPriceHt:
+            sold?.unitPriceHt ??
+            roundMoney(new Prisma.Decimal(l.lineTotalHt).div(l.quantity)),
+          taxRate: sold?.taxRate.toFixed(2) ?? '0.00',
           lineTotalHt: l.lineTotalHt,
           lineTaxAmount: l.lineTaxAmount,
         };
@@ -538,6 +744,7 @@ export class SaleReturnsService {
       totalTtc: row.totalTtc,
       reason: row.reason,
       createdAt: row.createdAt,
+      revenueAt: row.revenueAt,
       lines: row.lines.map((l) => ({
         saleLineId: l.saleLineId,
         productId: l.productId,

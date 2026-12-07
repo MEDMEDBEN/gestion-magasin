@@ -228,7 +228,8 @@ abstract class SaleReturn with _$SaleReturn {
     required String id,
     required String number,
     String? creditNoteNumber,
-    required String saleId,
+    // Null : retour libre, sans bon (2026-12-08).
+    String? saleId,
     required String refundMethod,
     required int totalHt,
     required int totalTtc,
@@ -244,7 +245,7 @@ abstract class SaleReturn with _$SaleReturn {
 @freezed
 abstract class SaleReturnLine with _$SaleReturnLine {
   const factory SaleReturnLine({
-    required String saleLineId,
+    String? saleLineId,
     required String productId,
     @JsonKey(fromJson: quantityFromJson, toJson: quantityToJson)
     required Quantity quantity,
