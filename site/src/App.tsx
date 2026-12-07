@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 import { ArticlePage } from './components/ArticlePage';
 import { CartDrawer, CartItem } from './components/CartDrawer';
 import { ConceptPreviewSection } from './components/ConceptPreviewSection';
@@ -44,11 +43,14 @@ export default function App() {
 
   const totalItems = cart.reduce((acc, it) => acc + it.qty, 0);
 
+  // Vrai dès qu'on a navigué dans le site : « Retour » remonte l'historique.
+  const navigatedInApp = useRef(false);
   const navigate = (next: RouteView, slug?: string) => {
+    navigatedInApp.current = true;
     setView(next);
     const url = urlFor(next, slug);
     if (window.location.pathname !== url) window.history.pushState(null, '', url);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   };
 
   // Lien d'un article ouvert directement : on l'affiche dès le catalogue reçu.
@@ -94,7 +96,11 @@ export default function App() {
     }
   };
 
-  const addToCart = (product: Product, qty = 1, finish = 'Laiton brossé') => {
+  const addToCart = (
+    product: Product,
+    qty = 1,
+    finish = product.variants?.[0]?.name ?? '',
+  ) => {
     setCart((prev) => {
       const idx = prev.findIndex(
         (it) => it.product.id === product.id && it.finish === finish
@@ -160,7 +166,7 @@ export default function App() {
             />
             <TrendingCarousel onOpenProduct={openProduct} />
             <ShopSection
-              onAddToCart={(p) => addToCart(p, 1, 'Laiton brossé')}
+              onAddToCart={(p) => addToCart(p)}
               onOpenProduct={openProduct}
             />
             <ConceptPreviewSection
@@ -168,58 +174,46 @@ export default function App() {
               onExploreShop={() => scrollToSection('boutique', 'boutique')}
             />
         </div>
-        <AnimatePresence mode="wait">
           {view === 'boutique' && (
-            <motion.div
-              key="boutique"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="pt-16 w-full max-w-full overflow-x-clip"
+            <div
+              className="anim-fade-in pt-16 w-full max-w-full overflow-x-clip"
             >
               <ShopSection
-                onAddToCart={(p) => addToCart(p, 1, 'Laiton brossé')}
+                onAddToCart={(p) => addToCart(p)}
                 onOpenProduct={openProduct}
               />
-            </motion.div>
+            </div>
           )}
 
           {view === 'journal' && (
-            <motion.div
-              key="journal"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="pt-16 w-full max-w-full overflow-x-clip"
+            <div
+              className="anim-fade-in pt-16 w-full max-w-full overflow-x-clip"
             >
               <ConceptPreviewSection
                 onOpenProduct={openProduct}
                 onExploreShop={() => navigate('boutique')}
               />
               <ArticlePage onGoShop={() => navigate('boutique')} />
-            </motion.div>
+            </div>
           )}
 
           {view === 'produit' && activeProduct && (
-            <motion.div
-              key={`produit-${activeProduct.id}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-full overflow-x-clip"
+            <div
+              className="anim-fade-in w-full max-w-full overflow-x-clip"
             >
               <ProductDetailPage
+                key={activeProduct.id}
                 product={activeProduct}
-                onSelectProduct={setActiveProduct}
+                onSelectProduct={openProduct}
                 onAddToCart={addToCart}
                 onBackToShop={() => navigate('boutique')}
+                onHome={() => navigate('home')}
+                onBack={() =>
+                  navigatedInApp.current ? window.history.back() : navigate('boutique')
+                }
               />
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
       </main>
 
       <footer className="border-t border-[#1B231E]/10 bg-[#212B25] text-[#F4F6F4] px-5 sm:px-10 py-10 sm:py-12">

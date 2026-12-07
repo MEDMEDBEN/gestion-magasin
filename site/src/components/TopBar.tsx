@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, Menu, ShoppingBag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useCatalog } from '../data/storefront';
 
 export type RouteView = 'home' | 'boutique' | 'journal' | 'produit';
 
@@ -18,12 +19,12 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCart,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { settings } = useCatalog();
 
   const navItems: { id: RouteView; num: string; label: string }[] = [
     { id: 'home', num: '01', label: 'Accueil' },
     { id: 'boutique', num: '02', label: 'Boutique' },
     { id: 'journal', num: '03', label: 'En place' },
-    { id: 'produit', num: '04', label: 'Fiches' },
   ];
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={() => setMenuOpen(true)}
               aria-label="Ouvrir le menu de navigation"
               aria-expanded={menuOpen}
-              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#F7F8F6]/92 backdrop-blur-md text-[#1B231E] border border-[#1B231E]/12 shadow-[0_8px_20px_-10px_rgba(27,35,30,0.2)] active:scale-95 transition-transform cursor-pointer shrink-0"
+              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#F7F8F6]/97 text-[#1B231E] border border-[#1B231E]/12 shadow-[0_8px_20px_-10px_rgba(27,35,30,0.2)] active:scale-95 transition-transform cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -71,7 +72,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 handleNav('home');
               }}
               aria-label="LOOKMAN ELEC Accueil"
-              className="inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[44px] md:min-h-[40px] bg-[#F7F8F6]/92 backdrop-blur-md border border-[#1B231E]/12 rounded-full shadow-[0_8px_20px_-10px_rgba(27,35,30,0.16)] whitespace-nowrap shrink-0 transition-all duration-150 hover:border-[#4E6C58]/50 focus-visible:outline-2 focus-visible:outline-[#C29B52]"
+              className="inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[44px] md:min-h-[40px] bg-[#F7F8F6]/97 border border-[#1B231E]/12 rounded-full shadow-[0_8px_20px_-10px_rgba(27,35,30,0.16)] whitespace-nowrap shrink-0 transition-all duration-150 hover:border-[#4E6C58]/50 focus-visible:outline-2 focus-visible:outline-[#C29B52]"
             >
               <span className="inline-flex items-center gap-1" aria-hidden="true">
                 <span className="w-2 h-2 rounded-full bg-[#74967F]" />
@@ -86,7 +87,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {/* Zone 2 : Navigation épurée desktop */}
           <nav
             aria-label="Navigation principale"
-            className="pointer-events-auto hidden md:flex items-center gap-7 lg:gap-9 px-6 h-10 rounded-full border border-[#1B231E]/10 bg-[#F7F8F6]/90 backdrop-blur-md shadow-[0_8px_24px_-12px_rgba(27,35,30,0.16)]"
+            className="pointer-events-auto hidden md:flex items-center gap-7 lg:gap-9 px-6 h-10 rounded-full border border-[#1B231E]/10 bg-[#F7F8F6]/97 shadow-[0_8px_24px_-12px_rgba(27,35,30,0.16)]"
           >
             {navItems.map((item) => {
               const active = activeView === item.id;
@@ -106,9 +107,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 >
                   {item.label}
                   {active && (
-                    <motion.span
-                      layoutId="nav-underline"
-                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    <span
                       aria-hidden="true"
                       className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-[#4E6C58]"
                     />
@@ -150,7 +149,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setMenuOpen(false)}
-              className="absolute inset-0 bg-[#1B231E]/40 backdrop-blur-xs"
+              className="absolute inset-0 bg-[#1B231E]/40 "
             />
 
             <motion.aside
@@ -182,15 +181,12 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </div>
 
                 <nav className="mt-5 flex flex-col gap-1.5">
-                  {navItems.map((item, idx) => {
+                  {navItems.map((item) => {
                     const active = activeView === item.id;
                     return (
-                      <motion.button
+                      <button
                         key={item.id}
                         type="button"
-                        initial={{ opacity: 0, x: -14 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.04 + idx * 0.04, duration: 0.24 }}
                         onClick={() => handleNav(item.id)}
                         className={`flex items-center justify-between py-3.5 px-3.5 rounded-2xl text-left cursor-pointer transition-colors ${
                           active
@@ -211,16 +207,16 @@ export const TopBar: React.FC<TopBarProps> = ({
                             active ? 'text-[#4E6C58]' : 'text-[#536058]/50'
                           }`}
                         />
-                      </motion.button>
+                      </button>
                     );
                   })}
                 </nav>
               </div>
 
               <div className="pt-4 border-t border-[#1B231E]/10 space-y-3">
-                <p className="text-[12px] text-[#536058]">
-                  Showroom Oran · 12 rue des Fondeurs
-                </p>
+                {settings.address && (
+                  <p className="text-[12px] text-[#536058]">{settings.address}</p>
+                )}
                 <button
                   type="button"
                   onClick={() => {
