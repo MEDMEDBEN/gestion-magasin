@@ -620,6 +620,10 @@ class _CountSuggestionsCardState extends ConsumerState<CountSuggestionsCard> {
   /// ceux qu'on compte.
   final _skipped = <String>{};
 
+  /// Barre repliée par défaut (demande MEDMEDBEN du 2026-12-07) : la liste
+  /// s'ouvre d'un clic, comme une liste déroulante.
+  bool _open = false;
+
   @override
   Widget build(BuildContext context) {
     final rights = widget.rights;
@@ -631,45 +635,63 @@ class _CountSuggestionsCardState extends ConsumerState<CountSuggestionsCard> {
         if (!_skipped.contains(x.productId)) x.productId,
     ];
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: colors.infoBg,
-                    borderRadius: BorderRadius.circular(10),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: items.isEmpty
+                  ? null
+                  : () => setState(() => _open = !_open),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: colors.infoBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(LucideIcons.listChecks, color: colors.info),
                   ),
-                  child: Icon(LucideIcons.listChecks, color: colors.info),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'À compter aujourd’hui',
-                        style: AmpereType.h3.copyWith(color: colors.ink),
-                      ),
-                      Text(
-                        items.isEmpty
-                            ? 'Rien d’urgent : aucun produit n’a beaucoup bougé '
-                                  'cette semaine.'
-                            : 'Les produits qui bougent le plus cette semaine. '
-                                  'Conseillé, pas obligatoire.',
-                        style: AmpereType.body.copyWith(color: colors.ink3),
-                      ),
-                    ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          items.isEmpty
+                              ? 'À compter aujourd’hui'
+                              : 'À compter aujourd’hui · ${items.length} produit'
+                                    '${items.length > 1 ? 's' : ''}',
+                          style: AmpereType.h4.copyWith(color: colors.ink),
+                        ),
+                        Text(
+                          items.isEmpty
+                              ? 'Rien d’urgent : aucun produit n’a beaucoup bougé '
+                                    'cette semaine.'
+                              : _open
+                              ? 'Les produits qui bougent le plus cette semaine. '
+                                    'Conseillé, pas obligatoire.'
+                              : 'Cliquez pour voir la liste.',
+                          style: AmpereType.meta.copyWith(color: colors.ink3),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  if (items.isNotEmpty)
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(LucideIcons.chevronDown, color: colors.ink3),
+                    ),
+                ],
+              ),
             ),
-            if (items.isNotEmpty) ...[
+            if (items.isNotEmpty && _open) ...[
               const SizedBox(height: 12),
               for (final s in items)
                 Container(
