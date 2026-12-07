@@ -6,12 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../purchases/application/purchase_cart.dart';
-import '../../auth/application/auth_controller.dart';
-import '../../auth/data/auth_models.dart';
 import '../../../core/error/api_exception.dart';
 import '../../../core/money.dart';
 import '../../../core/photos.dart';
-import '../../../core/providers.dart';
 import '../../../core/quantity.dart';
 import '../../../ui/theme/ampere_colors.dart';
 import '../../../ui/theme/ampere_typography.dart';
@@ -86,7 +83,6 @@ class ProductForm extends ConsumerStatefulWidget {
 }
 
 /// Stock de départ : réglé au fournisseur ?
-enum _Paid { all, part, none }
 
 class _ProductFormState extends ConsumerState<ProductForm> {
   final _formKey = GlobalKey<FormState>();
@@ -174,7 +170,6 @@ class _ProductFormState extends ConsumerState<ProductForm> {
       _storeStock,
       _depotStock,
       _supplierName,
-      _paidPart,
       ..._prices.values,
     ]) {
       c.dispose();
@@ -320,10 +315,10 @@ class _ProductFormState extends ConsumerState<ProductForm> {
       payload = {
         for (final e in values.entries)
           if (e.value != null) e.key: e.value,
-        // Stock de départ avec fournisseur et prix = un ACHAT (2026-11-19) :
-        // il entre par l'achat (dette ou réglé), pas en « stock initial ».
-        if (initialStock.isNotEmpty && !_viaPurchase)
-          'initialStock': initialStock,
+        // Stock de départ = STOCK INITIAL, jamais un achat (demande MEDMEDBEN
+        // du 2026-12-07 : le fournisseur de la fiche n'est pas un achat ;
+        // un achat passe par « Ajouter au panier d'achat » ou Achats).
+        if (initialStock.isNotEmpty) 'initialStock': initialStock,
       };
     } else {
       // Un code-barres ne se retire pas : vidé, il reste inchangé.
@@ -352,7 +347,6 @@ class _ProductFormState extends ConsumerState<ProductForm> {
             removePhoto: _removePhoto,
             prices: _changedPrices(),
           );
-      if (existing == null && _viaPurchase) await _purchaseStock(saved);
       if (mounted) Navigator.of(context).pop(saved);
       if (withLabel) widget.onPrintLabel?.call(saved);
     } on PhotoNotSaved catch (partial) {
@@ -422,13 +416,6 @@ class _ProductFormState extends ConsumerState<ProductForm> {
     };
   }
 
-  /// Le stock saisi passe par un achat : fournisseur connu, prix > 0.
-  bool get _viaPurchase =>
-      !widget.forPurchase &&
-      widget.canReadSuppliers &&
-      _stockTotal > Quantity.zero &&
-      (parseDA(_cost.text) ?? 0) > 0;
-
   /// Ligne d'achat de ce produit : le stock saisi, par lieu.
   PurchaseCartLine _lineFor(Product product) => PurchaseCartLine(
     product: product,
@@ -436,41 +423,6 @@ class _ProductFormState extends ConsumerState<ProductForm> {
     store: parseQuantity(_storeStock.text),
     depot: parseQuantity(_depotStock.text),
   );
-
-  /// Achat du stock de départ, réglé / en partie / pas encore.
-  Future<void> _purchaseStock(Product product) async {
-    final amount = _stockAmount;
-    final paid = !_canPay
-        ? 0
-        : switch (_paid) {
-            _Paid.all => amount,
-            _Paid.none => 0,
-            _Paid.part => parseDA(_paidPart.text) ?? 0,
-          };
-    try {
-      await ref.read(purchaseSubmitProvider)(
-        cart: PurchaseCart(
-          id: ref.read(uuidProvider).v7(),
-          supplierId: _mainSupplierId,
-          supplierName: _supplierName.text.trim(),
-          lines: [_lineFor(product)],
-        ),
-        paidAmount: paid,
-        clearCart: false,
-      );
-    } on ApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Produit créé, mais son achat n’est pas passé : '
-              '${error.userMessage}',
-            ),
-          ),
-        );
-      }
-    }
-  }
 
   /// « Ajouter au panier d'achat » : le produit est créé (sans stock), puis
   /// posé dans le brouillon d'achat avec les quantités saisies.
@@ -525,92 +477,9 @@ class _ProductFormState extends ConsumerState<ProductForm> {
     }
   }
 
-  /// Stock saisi à la création = un ACHAT (2026-11-19) : prix d'achat ×
-  /// quantité (magasin + dépôt). Est-il réglé au fournisseur ?
-  _Paid _paid = _Paid.all;
-
   /// « Garder le prix » vient d'être choisi.
   bool _reviewDone = false;
-  final _paidPart = TextEditingController();
 
-  Quantity get _stockTotal =>
-      (parseQuantity(_storeStock.text) ?? Quantity.zero) +
-      (parseQuantity(_depotStock.text) ?? Quantity.zero);
-
-  int get _stockAmount {
-    final cost = parseDA(_cost.text) ?? 0;
-    final total = _stockTotal;
-    if (cost <= 0 || total <= Quantity.zero) return 0;
-    return (total * Quantity.fromInt(cost)).round().toBigInt().toInt();
-  }
-
-  bool get _canPay => switch (ref.read(authControllerProvider).value) {
-    AuthSignedIn(:final user) =>
-      user.hasRole('ADMIN') && user.can('supplier.payment.create'),
-    _ => false,
-  };
-
-  Widget _paidSection(AmpereColors colors) {
-    final amount = _stockAmount;
-    if (amount == 0 || !widget.canReadSuppliers) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Material(
-        color: colors.surface2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: colors.line),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Achat : ${formatDA(amount)} (prix d’achat × quantité)',
-                style: AmpereType.bodyStrong.copyWith(color: colors.ink),
-              ),
-              if (_canPay) ...[
-                const SizedBox(height: 8),
-                SegmentedButton<_Paid>(
-                  segments: const [
-                    ButtonSegment(value: _Paid.all, label: Text('Réglé')),
-                    ButtonSegment(value: _Paid.part, label: Text('En partie')),
-                    ButtonSegment(value: _Paid.none, label: Text('Pas encore')),
-                  ],
-                  selected: {_paid},
-                  onSelectionChanged: (s) => setState(() => _paid = s.first),
-                ),
-                if (_paid == _Paid.part) ...[
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _paidPart,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Somme donnée au fournisseur',
-                      suffixText: 'DA',
-                    ),
-                    validator: (v) {
-                      final a = parseDA(v ?? '');
-                      return a == null || a <= 0 || a > amount
-                          ? 'Entre 1 et ${formatDA(amount)}'
-                          : null;
-                    },
-                  ),
-                ],
-              ] else
-                Text(
-                  'Le montant va en dette chez le fournisseur.',
-                  style: AmpereType.meta.copyWith(color: colors.ink3),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   /// Prix d'achat : modifiable tant qu'il est inconnu (admin), sinon affiché
   /// — c'est le coût de la marge et le plancher du prix de vente.
@@ -1022,7 +891,6 @@ class _ProductFormState extends ConsumerState<ProductForm> {
           ],
         ),
         formFieldGap,
-        _paidSection(colors),
       ] else if (existingStock != null)
         field(
           'Stock actuel',

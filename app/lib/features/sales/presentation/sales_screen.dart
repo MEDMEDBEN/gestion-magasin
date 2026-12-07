@@ -46,6 +46,7 @@ import 'contact_card.dart';
 import '../../stock/application/stock_controller.dart';
 import 'customer_form.dart';
 import 'payment_dialog.dart';
+import 'returns_history.dart';
 import 'sales_history.dart';
 import 'product_info_panel.dart';
 
@@ -116,7 +117,7 @@ class SalesRights {
   final bool canSeeProfit;
 }
 
-enum _Section { sale, history, customers, confreres, cashSessions }
+enum _Section { sale, history, returns, customers, confreres, cashSessions }
 
 void _snack(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -174,6 +175,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           // Miroir de `GET /sales` : ADMIN|VENDEUR + sale.create.
           if (rights.canSell)
             (_Section.history, LucideIcons.history, 'Historique'),
+          if (rights.canSell) (_Section.returns, LucideIcons.undo2, 'Retours'),
           (_Section.customers, LucideIcons.users, 'Clients'),
           if (rights.canSeeConfreres)
             (_Section.confreres, LucideIcons.handshake, 'Confrères'),
@@ -240,6 +242,10 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               },
             ),
             _Section.cashSessions => _CashSessionsSection(margin: margin),
+            _Section.returns => ReturnsHistorySection(
+              margin: margin,
+              rights: rights,
+            ),
           },
         ),
       ],
@@ -612,8 +618,20 @@ Future<void> _showZReport(BuildContext context, CashSession report) {
             'Ventes espèces : ${formatDA(report.cashSalesAmount)} '
             '(${report.cashSalesCount})',
           ),
-          Text('Entrées totales : ${formatDA(report.cashInAmount)}'),
-          Text('Sorties : ${formatDA(report.cashOutAmount)}'),
+          Text(
+            'Autres entrées : '
+            '${formatDA(report.cashInAmount - report.cashSalesAmount)}',
+          ),
+          // Argent rendu aux clients (retours, annulations), à part des
+          // autres sorties : rien n'est compté deux fois.
+          Text(
+            'Remboursements clients : −${formatDA(report.refundsAmount)} '
+            '(${report.refundsCount})',
+          ),
+          Text(
+            'Autres sorties : '
+            '−${formatDA(report.cashOutAmount - report.refundsAmount)}',
+          ),
           Text('Attendu : ${formatDA(report.expectedAmount ?? 0)}'),
           // Clôture automatique (changement de jour) : rien n'a été compté —
           // ni « 0 compté » ni écart inventé.

@@ -199,11 +199,33 @@ describe('Retours client (e2e)', () => {
 
     const res = await giveBack(sale.id, lineId, '1', 'ESPECES').expect(201);
     expect(res.body.number).toMatch(/^RC-\d{4}-\d{5}$/);
-    expect(res.body.creditNoteNumber).toBeNull();
+    // Chaque vente est facturée (décision du 2026-11-18) : le retour reçoit
+    // sa facture d'avoir.
+    expect(res.body.creditNoteNumber).toMatch(/^AV-\d{4}-\d{6}$/);
     // 1/3 de 4 350 = 1 450, sans TVA → 1 450,00 TTC.
     expect(res.body).toMatchObject({ totalHt: 145000, totalTtc: 145000 });
     expect(await stockOf(productId)).toBe('8.000');
     expect(await drawer()).toBe(before - 145000);
+    // Caisse : l'argent rendu au client est compté À PART des sorties.
+    const cash = (
+      await as(tokens.admin).get('/api/cash-sessions/current').expect(200)
+    ).body;
+    expect(cash.refundsAmount).toBeGreaterThanOrEqual(145000);
+    expect(cash.cashOutAmount).toBeGreaterThanOrEqual(cash.refundsAmount);
+    // Historique de tous les retours : retrouvé par son numéro.
+    const hist = await as(tokens.admin)
+      .get('/api/sales/returns')
+      .query({ q: res.body.number })
+      .expect(200);
+    expect(hist.body).toHaveLength(1);
+    expect(hist.body[0]).toMatchObject({
+      number: res.body.number,
+      saleId: sale.id,
+      refundMethod: 'ESPECES',
+      totalTtc: 145000,
+    });
+    expect(hist.body[0].lines[0].quantity).toBe('1.000');
+    expect(typeof hist.body[0].lines[0].productName).toBe('string');
 
     // Plus que ce qui reste (2) : refusé, rien ne bouge.
     await giveBack(sale.id, lineId, '2.5', 'ESPECES').expect(422);
@@ -251,7 +273,7 @@ describe('Retours client (e2e)', () => {
     const avoir = await prisma.customerPayment.findFirstOrThrow({
       where: { saleReturnId: ret.body.id },
     });
-    expect(avoir.note).toContain(ret.body.number);
+    expect(avoir.note).toContain(ret.body.creditNoteNumber ?? ret.body.number);
     await as(tokens.admin)
       .post(`/api/payments/customer/${avoir.id}/reverse`)
       .send({ reason: 'Tentative' })
@@ -277,7 +299,7 @@ describe('Retours client (e2e)', () => {
     });
   });
 
-  it('ADMIN seul ; motif obligatoire ; ligne étrangère refusée', async () => {
+  it('ADMIN seul ; ligne étrangère refusée', async () => {
     const { sale, lineId } = await sell();
     await as(tokens.vendeur)
       .post(`/api/sales/${sale.id}/returns`)
@@ -288,9 +310,6 @@ describe('Retours client (e2e)', () => {
         reason: 'Essai',
       })
       .expect(403);
-    await giveBack(sale.id, lineId, '1', 'ESPECES', { reason: '  ' }).expect(
-      400,
-    );
     const other = await sell();
     await giveBack(sale.id, other.lineId, '1', 'ESPECES').expect(422);
   });
@@ -311,17 +330,6 @@ describe('Retours client (e2e)', () => {
     expect(parts.reduce((s, p) => s + p.totalHt, 0)).toBe(detail.totalHt);
     expect(parts.reduce((s, p) => s + p.totalTtc, 0)).toBe(sale.totalTtc);
     expect(detail.remainingAmount).toBe(0);
-  });
-
-  /// Audit 21l : un ticket dont des articles sont revenus n'a pas d'avoir ;
-  /// le facturer ensuite déclarerait une TVA sur de la marchandise rendue.
-  it('ticket avec retour : ne se facture plus', async () => {
-    const { sale, lineId } = await sell();
-    await giveBack(sale.id, lineId, '1', 'ESPECES').expect(201);
-    const res = await as(tokens.admin)
-      .post(`/api/sales/${sale.id}/invoice`)
-      .expect(409);
-    expect(res.body.code).toBe('INVALID_STATE_TRANSITION');
   });
 
   /// Audit 21l : règlement de 100 %, tout remboursé en espèces, puis

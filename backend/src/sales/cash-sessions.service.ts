@@ -31,6 +31,9 @@ const CASH_SESSION_SORT_FIELDS = ['openedAt', 'closedAt', 'status'] as const;
 
 /// Caisse (CLAUDE.md règle 12) : un encaissement espèces se rattache à une
 /// session OUVERTE ; la clôture compare le compté à l'attendu (rapport Z).
+/// Argent RENDU à un client (retour, annulation) : une sortie liée à une vente.
+const REFUND_WHERE = { type: 'SORTIE' as const, saleId: { not: null } };
+
 @Injectable()
 export class CashSessionsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -150,19 +153,30 @@ export class CashSessionsService {
       }),
       this.prisma.cashSession.count({ where }),
     ]);
-    const grouped = await this.prisma.cashMovement.groupBy({
-      by: ['cashSessionId', 'type'],
-      where: { cashSessionId: { in: rows.map((r) => r.id) } },
-      _sum: { amount: true },
-      _count: true,
-    });
+    const ids = rows.map((r) => r.id);
+    const [grouped, refunds] = await Promise.all([
+      this.prisma.cashMovement.groupBy({
+        by: ['cashSessionId', 'type'],
+        where: { cashSessionId: { in: ids } },
+        _sum: { amount: true },
+        _count: true,
+      }),
+      this.prisma.cashMovement.groupBy({
+        by: ['cashSessionId'],
+        where: { cashSessionId: { in: ids }, ...REFUND_WHERE },
+        _sum: { amount: true },
+        _count: true,
+      }),
+    ]);
     const data = rows.map((row) => ({
-      ...CashSessionsService.toDtoWith(
-        row,
-        CashSessionsService.sumTotals(
+      ...CashSessionsService.toDtoWith(row, {
+        ...CashSessionsService.sumTotals(
           grouped.filter((g) => g.cashSessionId === row.id),
         ),
-      ),
+        ...CashSessionsService.refundsOf(
+          refunds.find((g) => g.cashSessionId === row.id),
+        ),
+      }),
       userFullName: row.user.fullName,
     }));
     return { data, meta: { page: query.page, limit: query.limit, total } };
@@ -578,15 +592,32 @@ export class CashSessionsService {
     });
   }
 
-  /// Entrées (ventes espèces + apports) et sorties (retraits + prélèvements).
+  /// Entrées (ventes espèces + apports) et sorties (retraits + prélèvements),
+  /// dont l'argent RENDU aux clients (retours, annulations) à part.
   static async totals(db: Db | PrismaService, cashSessionId: string) {
-    const grouped = await db.cashMovement.groupBy({
-      by: ['type'],
-      where: { cashSessionId },
-      _sum: { amount: true },
-      _count: true,
-    });
-    return CashSessionsService.sumTotals(grouped);
+    const [grouped, refunds] = await Promise.all([
+      db.cashMovement.groupBy({
+        by: ['type'],
+        where: { cashSessionId },
+        _sum: { amount: true },
+        _count: true,
+      }),
+      db.cashMovement.aggregate({
+        where: { cashSessionId, ...REFUND_WHERE },
+        _sum: { amount: true },
+        _count: true,
+      }),
+    ]);
+    return {
+      ...CashSessionsService.sumTotals(grouped),
+      ...CashSessionsService.refundsOf(refunds),
+    };
+  }
+
+  private static refundsOf(
+    g: { _sum: { amount: number | null }; _count: number } | undefined,
+  ) {
+    return { refunds: g?._sum.amount ?? 0, refundsCount: g?._count ?? 0 };
   }
 
   private static sumTotals(
@@ -619,7 +650,10 @@ export class CashSessionsService {
 
   private static toDtoWith(
     session: CashSession,
-    totals: ReturnType<typeof CashSessionsService.sumTotals>,
+    totals: ReturnType<typeof CashSessionsService.sumTotals> & {
+      refunds: number;
+      refundsCount: number;
+    },
   ): CashSessionDto {
     return {
       id: session.id,
@@ -632,6 +666,8 @@ export class CashSessionsService {
       currentAmount: session.openingFloat + totals.cashIn - totals.cashOut,
       cashInAmount: totals.cashIn,
       cashOutAmount: totals.cashOut,
+      refundsAmount: totals.refunds,
+      refundsCount: totals.refundsCount,
       expectedAmount: session.expectedAmount,
       countedAmount: session.countedAmount,
       difference: session.difference,

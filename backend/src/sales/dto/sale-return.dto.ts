@@ -1,4 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -10,6 +14,7 @@ import {
   ValidateNested,
   IsOptional,
 } from 'class-validator';
+import { DayPeriodQueryDto } from '../../common/dto/day-period.dto';
 import { ClientMutationId } from '../../common/idempotency';
 import { ClientGeneratedId, IsCanonicalUuid } from '../../common/validation';
 
@@ -84,4 +89,39 @@ export class SaleReturnDto {
   @ApiProperty() reason!: string;
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: [SaleReturnLineDto] }) lines!: SaleReturnLineDto[];
+}
+
+/// Historique des retours : période (jours d'Alger) et recherche (n° du retour,
+/// de l'avoir, de la vente, ou nom du client).
+export class SaleReturnHistoryQueryDto extends IntersectionType(
+  DayPeriodQueryDto,
+) {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  q?: string;
+}
+
+export class SaleReturnHistoryLineDto extends SaleReturnLineDto {
+  @ApiProperty() productName!: string;
+  @ApiProperty() unit!: string;
+}
+
+/// Un retour de l'historique : le retour, sa vente, son client, son auteur.
+export class SaleReturnHistoryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() number!: string;
+  @ApiProperty({ nullable: true }) creditNoteNumber!: string | null;
+  @ApiProperty() saleId!: string;
+  @ApiProperty() saleNumber!: string;
+  @ApiProperty({ nullable: true }) saleInvoiceNumber!: string | null;
+  @ApiProperty({ nullable: true }) customerName!: string | null;
+  @ApiProperty() userName!: string;
+  @ApiProperty({ enum: REFUND_METHODS }) refundMethod!: string;
+  @ApiProperty() totalTtc!: number;
+  @ApiProperty() reason!: string;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: [SaleReturnHistoryLineDto] })
+  lines!: SaleReturnHistoryLineDto[];
 }

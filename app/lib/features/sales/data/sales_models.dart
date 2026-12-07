@@ -21,6 +21,10 @@ abstract class CashSession with _$CashSession {
     required int currentAmount,
     @Default(0) int cashInAmount,
     @Default(0) int cashOutAmount,
+
+    /// Dont l'argent rendu aux clients (retours, annulations).
+    @Default(0) int refundsAmount,
+    @Default(0) int refundsCount,
     int? expectedAmount,
     int? countedAmount,
     int? difference,

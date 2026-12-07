@@ -68,7 +68,6 @@ float sdSegment(vec2 p, vec2 a, vec2 b) {
 
 void main() {
   vec3 colA = texture2D(uImg, vUv).rgb;
-  vec3 colB = texture2D(uImgB, vUv).rgb;
 
   float maxC = max(colA.r, max(colA.g, colA.b));
   float minC = min(colA.r, min(colA.g, colA.b));
@@ -122,15 +121,15 @@ void main() {
   vec3 brassGold = vec3(0.761, 0.608, 0.322);
   vec3 champagne = vec3(1.0, 0.965, 0.875);
 
-  vec3 col = mix(colA, colB, m);
+  // Sous la souris / le doigt : les luminaires s'effacent et laissent voir
+  // la suite du nom LOOKMAN ELEC placé derrière eux (demande du 2026-12-07).
+  vec3 col = colA;
   col = mix(col, brassGold, glow * 0.82);
   col = mix(col, champagne, line * 0.88);
   col += brassGold * (glow * glow) * 0.24;
 
-  float haloField = max(1.0 - smoothstep(0.05, 0.24, min(min(dPendant, dCol), dDial)), 0.0);
-  float rimAlpha = (glow * 0.56 + line * 0.72) * (0.28 + 0.72 * haloField);
-  float revealBgAlpha = m * haloField * 0.30;
-  float outAlpha = clamp(max(objAlpha, max(rimAlpha, revealBgAlpha)), 0.0, 1.0);
+  float rimAlpha = (glow * 0.56 + line * 0.72) * objAlpha;
+  float outAlpha = clamp(max(objAlpha * (1.0 - m), rimAlpha), 0.0, 1.0);
 
   gl_FragColor = vec4(col * outAlpha, outAlpha);
 }
@@ -1192,10 +1191,16 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
           48 V
         </span>
         <div className="text-[12px] leading-[1.4] text-[#536058]">
-          <div className="font-medium text-[#1B231E]">Survolez pour révéler le circuit</div>
+          <div className="font-medium text-[#1B231E]">Survolez pour révéler LOOKMAN ELEC</div>
           <div>Cliquez une pièce · Faites défiler</div>
         </div>
       </div>
+
+      {/* Fondu bas : continuité avec la suite de la page. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-[26vh] z-[15] pointer-events-none bg-gradient-to-b from-transparent via-[#EAECE9]/70 to-[#EAECE9]"
+      />
 
       {/* Floating Hover Tooltip */}
       {tip && (

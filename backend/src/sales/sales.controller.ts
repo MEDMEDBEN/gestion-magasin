@@ -47,7 +47,12 @@ import {
 } from '../common/export/export';
 import { SalesService } from './sales.service';
 import { SaleReturnsService } from './sale-returns.service';
-import { CreateSaleReturnDto, SaleReturnDto } from './dto/sale-return.dto';
+import {
+  CreateSaleReturnDto,
+  SaleReturnDto,
+  SaleReturnHistoryDto,
+  SaleReturnHistoryQueryDto,
+} from './dto/sale-return.dto';
 
 @ApiTags('Ventes')
 @ApiBearerAuth()
@@ -119,6 +124,20 @@ export class SalesController {
         query.format,
       ),
     );
+  }
+
+  /// Historique de TOUS les retours (le vendeur : ceux de ses ventes).
+  /// Déclarée AVANT `:id`, sinon « returns » serait lu comme un identifiant.
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
+  @Get('returns')
+  @ApiOperation({ summary: 'Historique des retours clients' })
+  @ApiOkResponse({ type: [SaleReturnHistoryDto] })
+  returnHistory(
+    @Query() query: SaleReturnHistoryQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<SaleReturnHistoryDto[]> {
+    return this.returns.history(query, user);
   }
 
   @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)

@@ -262,9 +262,9 @@
 /* Modern Architectural Wordmark "LOOKMAN ELEC" */
 .hero-wordmark {
   position: absolute;
-  left: 68px;
-  top: 76px;
-  width: 1304px;
+  left: 0;
+  top: 96px;
+  width: 1440px;
   height: 360px;
   pointer-events: none;
 }
@@ -273,7 +273,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
 }
 
 .wm-primary {
@@ -282,13 +282,14 @@
   font-size: 196px;
   line-height: 0.88;
   letter-spacing: -0.04em;
-  color: rgba(27, 35, 30, 0.9);
+  color: #1b231e;
+  text-shadow: 0 10px 40px rgba(78, 108, 88, 0.18);
   white-space: nowrap;
 }
 
 .wm-secondary-row {
   margin-top: 12px;
-  margin-left: 4px;
+  margin-left: 0;
   display: flex;
   align-items: center;
   gap: 22px;
@@ -300,8 +301,8 @@
   font-size: 112px;
   line-height: 0.88;
   letter-spacing: 0.16em;
-  color: transparent;
-  -webkit-text-stroke: 2px rgba(78, 108, 88, 0.85);
+  color: rgba(78, 108, 88, 0.1);
+  -webkit-text-stroke: 2.6px #4e6c58;
   white-space: nowrap;
 }
 
@@ -332,7 +333,7 @@
   font-size: clamp(42px, 14.5vw, 80px);
   line-height: 0.9;
   letter-spacing: -0.04em;
-  color: rgba(27, 35, 30, 0.9);
+  color: #1b231e;
   white-space: nowrap;
 }
 
@@ -344,12 +345,14 @@
   line-height: 0.94;
   letter-spacing: 0.2em;
   padding-left: 0.2em;
-  color: transparent;
-  -webkit-text-stroke: 1.3px rgba(78, 108, 88, 0.88);
+  color: rgba(78, 108, 88, 0.1);
+  -webkit-text-stroke: 1.6px #4e6c58;
   white-space: nowrap;
 }
 
 .wm-glass-1 {
+  /* Retirée (2026-12-07) : elle voilait le nom, désormais centré. */
+  display: none;
   position: absolute;
   left: -14px;
   top: 124px;

@@ -421,6 +421,10 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
           'Retour ${done.creditNoteNumber ?? done.number} enregistré — '
           '${formatDA(done.totalTtc)}',
         ),
+        action: SnackBarAction(
+          label: 'Imprimer le bon',
+          onPressed: () => ref.read(salesActionsProvider).printReturn(done),
+        ),
       ),
     );
   }

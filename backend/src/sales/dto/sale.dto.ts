@@ -407,8 +407,15 @@ export class CashSessionDto {
     description: 'Ventes espèces + entrées (règlements clients), centimes.',
   })
   cashInAmount!: number;
-  @ApiProperty({ description: 'Sorties (annulations remboursées), centimes.' })
+  @ApiProperty({
+    description: 'Toutes les sorties (remboursements compris), centimes.',
+  })
   cashOutAmount!: number;
+  @ApiProperty({
+    description: 'Dont rendu aux clients (retours, annulations), centimes.',
+  })
+  refundsAmount!: number;
+  @ApiProperty() refundsCount!: number;
   @ApiProperty({ nullable: true, description: 'Attendu calculé à la clôture.' })
   expectedAmount!: number | null;
   @ApiProperty({ nullable: true }) countedAmount!: number | null;

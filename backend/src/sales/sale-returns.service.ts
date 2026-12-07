@@ -18,7 +18,13 @@ import {
 } from '../settings/store-settings';
 import { StockLedgerService } from '../stock/stock-ledger.service';
 import { CashSessionsService } from './cash-sessions.service';
-import { CreateSaleReturnDto, SaleReturnDto } from './dto/sale-return.dto';
+import {
+  CreateSaleReturnDto,
+  SaleReturnDto,
+  SaleReturnHistoryDto,
+  SaleReturnHistoryQueryDto,
+} from './dto/sale-return.dto';
+import { localDayRange } from '../common/document-number';
 import { renderA4Document } from './sale-document';
 import { SalesService } from './sales.service';
 
@@ -344,6 +350,71 @@ export class SaleReturnsService {
         (pendingCheques._sum.amount ?? 0),
       stillDue: sale.totalTtc - sale.paidAmount - paidLater,
     };
+  }
+
+  /// HISTORIQUE DES RETOURS (demande MEDMEDBEN du 2026-12-07), le plus récent
+  /// en tête, 300 au plus. Le vendeur : les retours de SES ventes.
+  async history(
+    query: SaleReturnHistoryQueryDto,
+    user: AuthenticatedUser,
+  ): Promise<SaleReturnHistoryDto[]> {
+    const createdAt = localDayRange(query.from, query.to);
+    const q = query.q?.trim();
+    const like = q ? { contains: q, mode: 'insensitive' as const } : undefined;
+    const rows = await this.prisma.saleReturn.findMany({
+      where: {
+        ...(createdAt && { createdAt }),
+        ...(!user.roles.includes(RoleCode.ADMIN) && {
+          sale: { userId: user.id },
+        }),
+        ...(like && {
+          OR: [
+            { number: like },
+            { creditNoteNumber: like },
+            { sale: { number: like } },
+            { sale: { invoiceNumber: like } },
+            { sale: { customer: { name: like } } },
+          ],
+        }),
+      },
+      include: {
+        lines: { include: { product: { select: { name: true, unit: true } } } },
+        sale: {
+          select: {
+            number: true,
+            invoiceNumber: true,
+            customer: { select: { name: true } },
+          },
+        },
+        user: { select: { fullName: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 300,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      number: r.number,
+      creditNoteNumber: r.creditNoteNumber,
+      saleId: r.saleId,
+      saleNumber: r.sale.number,
+      saleInvoiceNumber: r.sale.invoiceNumber,
+      customerName: r.sale.customer?.name ?? null,
+      userName: r.user.fullName,
+      refundMethod: r.refundMethod,
+      totalTtc: r.totalTtc,
+      reason: r.reason,
+      createdAt: r.createdAt,
+      lines: r.lines.map((l) => ({
+        saleLineId: l.saleLineId,
+        productId: l.productId,
+        productName: l.product.name,
+        unit: l.product.unit,
+        quantity: formatQuantity(l.quantity),
+        lineTotalHt: l.lineTotalHt,
+        lineTaxAmount: l.lineTaxAmount,
+        lineTotalTtc: l.lineTotalTtc,
+      })),
+    }));
   }
 
   /// Retours d'une vente (le vendeur : les siennes seulement).
