@@ -1236,7 +1236,9 @@ void main() {
     await tester.tap(find.text('Annuler la vente'));
     await tester.pumpAndSettle();
     expect(api.cancelled, isEmpty); // rien sans confirmation
-    await tester.tap(find.widgetWithText(FilledButton, 'Annuler la vente'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Annuler la vente').last,
+    );
     await tester.pumpAndSettle();
     expect(api.cancelled, ['s1']);
     expect(find.textContaining('Annulée'), findsWidgets);

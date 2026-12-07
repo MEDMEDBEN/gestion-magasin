@@ -294,4 +294,47 @@ describe('Modification de bon (e2e)', () => {
     );
     expect(await stockOf(other.productId)).toBe('7.000');
   });
+
+  it('historique = rapport : CA net des retours, bon modifié recompté', async () => {
+    const day = new Date().toLocaleDateString('en-CA', {
+      timeZone: 'Africa/Algiers',
+    });
+    const both = async () => {
+      const [hist, report] = await Promise.all([
+        as(tokens.admin)
+          .get('/api/sales')
+          .query({ from: day, to: day })
+          .expect(200),
+        as(tokens.admin)
+          .get('/api/reports/sales')
+          .query({ from: day, to: day })
+          .expect(200),
+      ]);
+      expect(hist.body.summary.revenueTtc).toBe(report.body.totals.revenueTtc);
+      expect(hist.body.summary.returnsTtc).toBe(report.body.totals.returnsTtc);
+      expect(hist.body.summary.marginHt).toBe(report.body.totals.marginHt);
+      return hist.body.summary.revenueTtc as number;
+    };
+    const start = await both();
+    const { sale, productId } = await sell();
+    expect(await both()).toBe(start + 435000);
+    const edited = await edit(sale.id, {
+      lines: [{ productId, quantity: '2', unitPriceHt: 145000 }],
+      paidAmount: 290000,
+    }).expect(200);
+    expect(await both()).toBe(start + 290000);
+    await as(tokens.admin)
+      .post(`/api/sales/${sale.id}/returns`)
+      .send({
+        id: randomUUID(),
+        lines: [{ saleLineId: edited.body.lines[0].id, quantity: '1' }],
+        refundMethod: 'ESPECES',
+      })
+      .expect(201);
+    expect(await both()).toBe(start + 145000);
+    const one = (
+      await as(tokens.admin).get(`/api/sales/${sale.id}`).expect(200)
+    ).body;
+    expect(one.returnedTtc).toBe(145000);
+  });
 });

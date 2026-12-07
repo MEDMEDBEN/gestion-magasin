@@ -19,6 +19,11 @@
   teintées « Ajouté » / « Avant : N », Devis masqué, bouton « Valider la modification ») →
   dialogue ancien / nouveau total, déjà payé, reste à encaisser ou à rendre.
 - Tableau de bord : « À réapprovisionner » replié par défaut (clic pour ouvrir).
+- Historique des ventes = rapport des ventes : `GET /sales` rend `summary` calculé par
+  `BusinessReportService.salesTotals` (cœur extrait du rapport) — CA net des retours de la période,
+  bon modifié recompté au jour de sa vente, annulés exclus, marge comme le rapport. Chaque bon porte
+  `returnedTtc` ; annulé ou retourné = tuile ROUGE. Boutons du détail en couleur (retour bleu,
+  annulation rouge, modification orange, impression verte). e2e : historique == rapport.
 - Site : bouton Retour + fil d'Ariane sur la fiche, fiche 100 % logiciel, nav allégée.
 - Preuves : e2e `sale-edit` 3/3, `sale-returns` 9/9, app 595 OK, unit backend OK.
 - Dette connue : e2e `sales`, `sync-sales`, `customers`, `cash-sessions` testent des règles

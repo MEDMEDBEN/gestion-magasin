@@ -72,16 +72,8 @@ export class BusinessReportService {
     const returned = {
       createdAt: { gte: period.from, lt: period.toExclusive },
     };
-    const [returnTotals, returnPerProduct, returnByDay] = await Promise.all([
-      this.prisma.saleReturn.aggregate({
-        where: returned,
-        _sum: { totalHt: true, totalTax: true, totalTtc: true },
-      }),
-      this.prisma.saleReturnLine.groupBy({
-        by: ['productId'],
-        where: { saleReturn: returned },
-        _sum: { quantity: true, lineTotalHt: true },
-      }),
+    const [{ totals, byCategory }, returnByDay, byDay] = await Promise.all([
+      BusinessReportService.salesTotals(this.prisma, where, returned),
       this.prisma.$queryRaw<{ day: string; revenue: bigint }[]>`
         SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
                COALESCE(SUM("totalHt"), 0) AS "revenue"
@@ -90,28 +82,8 @@ export class BusinessReportService {
           AND "createdAt" < ${period.toExclusive}
         GROUP BY 1
       `,
-    ]);
-    const back = new Map(returnPerProduct.map((r) => [r.productId, r._sum]));
-
-    const [totals, perProduct, byDay] = await Promise.all([
-      this.prisma.sale.aggregate({
-        where,
-        _count: true,
-        _sum: { totalHt: true, totalTax: true, totalTtc: true },
-      }),
-      // Une ligne PAR PRODUIT vendu, pas par ligne de vente : sur 730 jours,
-      // les lignes se comptent en centaines de milliers, les produits en
-      // milliers. C'est par le produit que passent le coût et la catégorie.
-      this.prisma.saleLine.groupBy({
-        by: ['productId'],
-        where: { sale: where },
-        // La remise est portée par la LIGNE : `Sale` n'a aucun champ de remise.
-        _sum: { quantity: true, lineTotalHt: true, discountAmount: true },
-      }),
       // `soldAt` est un TIMESTAMP SANS fuseau qui contient de l'UTC : il faut
-      // d'abord le déclarer UTC, PUIS le passer à l'heure d'Alger. En une seule
-      // conversion, Postgres le lit comme une heure d'Alger et décale d'une
-      // heure dans le mauvais sens (une vente de 01 h 30 tombait sur la veille).
+      // d'abord le déclarer UTC, PUIS le passer à l'heure d'Alger.
       this.prisma.$queryRaw<{ day: string; count: bigint; revenue: bigint }[]>`
         SELECT to_char(("soldAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
                COUNT(*) AS "count",
@@ -124,10 +96,58 @@ export class BusinessReportService {
         ORDER BY 1
       `,
     ]);
+    return {
+      period: period.dto,
+      totals,
+      byDay: BusinessReportService.netByDay(byDay, returnByDay),
+      byCategory,
+    };
+  }
+
+  /// CŒUR du chiffre d'affaires, partagé par le rapport des ventes et
+  /// l'historique des ventes (demande MEDMEDBEN du 2026-12-07 : les mêmes
+  /// chiffres aux deux endroits). Ventes VALIDÉES de `where` MOINS les retours
+  /// de `returned` (datés du jour du retour) ; un bon modifié compte pour son
+  /// montant actuel, au jour de sa vente.
+  static async salesTotals(
+    db: PrismaService,
+    where: Prisma.SaleWhereInput,
+    returned: Prisma.SaleReturnWhereInput,
+  ) {
+    where = { ...where, status: 'VALIDEE' };
+    const [returnTotals, returnPerProduct] = await Promise.all([
+      db.saleReturn.aggregate({
+        where: returned,
+        _sum: { totalHt: true, totalTax: true, totalTtc: true },
+      }),
+      db.saleReturnLine.groupBy({
+        by: ['productId'],
+        where: { saleReturn: returned },
+        _sum: { quantity: true, lineTotalHt: true },
+      }),
+    ]);
+    const back = new Map(returnPerProduct.map((r) => [r.productId, r._sum]));
+
+    const [totals, perProduct] = await Promise.all([
+      db.sale.aggregate({
+        where,
+        _count: true,
+        _sum: { totalHt: true, totalTax: true, totalTtc: true },
+      }),
+      // Une ligne PAR PRODUIT vendu, pas par ligne de vente : sur 730 jours,
+      // les lignes se comptent en centaines de milliers, les produits en
+      // milliers. C'est par le produit que passent le coût et la catégorie.
+      db.saleLine.groupBy({
+        by: ['productId'],
+        where: { sale: where },
+        // La remise est portée par la LIGNE : `Sale` n'a aucun champ de remise.
+        _sum: { quantity: true, lineTotalHt: true, discountAmount: true },
+      }),
+    ]);
 
     const products = new Map(
       (
-        await this.prisma.product.findMany({
+        await db.product.findMany({
           where: {
             id: {
               in: [
@@ -193,7 +213,6 @@ export class BusinessReportService {
     }
 
     return {
-      period: period.dto,
       totals: {
         count: totals._count,
         revenueHt:
@@ -209,7 +228,6 @@ export class BusinessReportService {
         marginHt: cost === null ? null : costedRevenueHt - cost,
         uncostedRevenueHt,
       },
-      byDay: BusinessReportService.netByDay(byDay, returnByDay),
       byCategory: [...categories.entries()]
         .map(([id, bucket]) => ({
           categoryId: id === '' ? null : id,

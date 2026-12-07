@@ -284,6 +284,8 @@ export class SaleDto {
   })
   dueDate!: Date | null;
   @ApiProperty({ nullable: true }) cancelledAt!: Date | null;
+  @ApiProperty({ description: 'Montant déjà RETOURNÉ sur ce bon (centimes).' })
+  returnedTtc!: number;
   @ApiProperty({ nullable: true, description: 'Dernière modification du bon.' })
   editedAt!: Date | null;
   @ApiProperty({
@@ -305,9 +307,28 @@ export class SaleExportQueryDto extends IntersectionType(
   ExportFormatQueryDto,
 ) {}
 
+/// Chiffres de l'historique sur TOUT le filtre (pas seulement la page),
+/// calculés par le MÊME cœur que le rapport des ventes.
+export class SaleListSummaryDto {
+  @ApiProperty({ description: 'Ventes validées.' }) count!: number;
+  @ApiProperty({ description: 'Ventes annulées.' }) cancelledCount!: number;
+  @ApiProperty({ description: 'CA TTC NET des retours (centimes).' })
+  revenueTtc!: number;
+  @ApiProperty({ description: 'Retours de la période (centimes).' })
+  returnsTtc!: number;
+  @ApiProperty({ description: 'Reste à encaisser (centimes).' })
+  remainingAmount!: number;
+  @ApiProperty({
+    nullable: true,
+    description: 'Marge HT, comme le rapport (dernier prix d’achat).',
+  })
+  marginHt!: number | null;
+}
+
 export class SaleListDto {
   @ApiProperty({ type: [SaleDto] }) data!: SaleDto[];
   @ApiProperty({ type: PaginationMetaDto }) meta!: PaginationMetaDto;
+  @ApiProperty({ type: SaleListSummaryDto }) summary!: SaleListSummaryDto;
 }
 
 export class OpenCashSessionDto {

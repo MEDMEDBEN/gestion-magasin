@@ -114,6 +114,9 @@ abstract class Sale with _$Sale {
     /// + 3 jours, décision du 2026-12-07) — après, le bon est définitif.
     DateTime? editedAt,
     DateTime? editableUntil,
+
+    /// Montant déjà retourné sur ce bon (avoirs).
+    @Default(0) int returnedTtc,
   }) = _Sale;
 
   factory Sale.fromJson(Map<String, dynamic> json) => _$SaleFromJson(json);
@@ -142,10 +145,32 @@ abstract class CashSessionPage with _$CashSessionPage {
       _$CashSessionPageFromJson(json);
 }
 
+/// Chiffres de l'historique = ceux du rapport (même calcul serveur) : CA net
+/// des retours, bons modifiés à leur montant actuel, annulés exclus.
+@freezed
+abstract class SaleListSummary with _$SaleListSummary {
+  const factory SaleListSummary({
+    required int count,
+    @Default(0) int cancelledCount,
+    required int revenueTtc,
+    @Default(0) int returnsTtc,
+    @Default(0) int remainingAmount,
+    int? marginHt,
+  }) = _SaleListSummary;
+
+  factory SaleListSummary.fromJson(Map<String, dynamic> json) =>
+      _$SaleListSummaryFromJson(json);
+}
+
 @freezed
 abstract class SalePage with _$SalePage {
-  const factory SalePage({required List<Sale> data, required PageMeta meta}) =
-      _SalePage;
+  const factory SalePage({
+    required List<Sale> data,
+    required PageMeta meta,
+
+    /// Chiffres sur TOUT le filtre, calculés comme le rapport des ventes.
+    SaleListSummary? summary,
+  }) = _SalePage;
 
   factory SalePage.fromJson(Map<String, dynamic> json) =>
       _$SalePageFromJson(json);

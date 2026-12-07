@@ -124,7 +124,7 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                             'recherche.',
                           ),
                         ),
-                      _summary(page.data),
+                      _summary(page),
                       const SizedBox(height: 14),
                       // Regroupées par jour, la plus récente d'abord.
                       for (final (day, sales) in _byDay(page.data)) ...[
@@ -169,27 +169,25 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
 }
 
 extension on _SalesHistorySectionState {
-  /// Les chiffres de la liste affichée (ventes annulées exclues).
-  Widget _summary(List<Sale> sales) {
+  /// Chiffres de la période : ceux du RAPPORT des ventes (même calcul
+  /// serveur) — CA net des retours, bons modifiés à leur montant actuel.
+  Widget _summary(SalePage page) {
     final colors = AmpereColors.of(context);
-    final valid = sales.where((s) => s.status != 'ANNULEE').toList();
-    final remaining = valid.fold(0, (sum, s) => sum + s.remainingAmount);
+    final s = page.summary;
+    if (s == null) return const SizedBox.shrink();
     return SummaryStrip(
       items: [
-        ('Ventes', '${valid.length}', colors.accentHi),
-        (
-          'Chiffre d’affaires',
-          formatDA(valid.fold(0, (sum, s) => sum + s.totalTtc)),
-          colors.ok,
-        ),
-        if (remaining > 0)
-          ('Reste à encaisser', formatDA(remaining), colors.warn),
-        if (widget.rights.canSeeProfit && valid.any((s) => s.profitHt != null))
-          (
-            'Profit',
-            formatDA(valid.fold(0, (sum, s) => sum + (s.profitHt ?? 0))),
-            colors.ok,
-          ),
+        ('Ventes', '${s.count}', colors.accentHi),
+        ('Chiffre d’affaires', formatDA(s.revenueTtc), colors.ok),
+        if (s.returnsTtc > 0)
+          ('Retours', '−${formatDA(s.returnsTtc)}', colors.error),
+        if (s.cancelledCount > 0)
+          ('Annulées', '${s.cancelledCount}', colors.error),
+        if (s.remainingAmount > 0)
+          ('Reste à encaisser', formatDA(s.remainingAmount), colors.warn),
+        if (widget.rights.canSeeProfit)
+          if (s.marginHt case final m?)
+            ('Marge', formatDA(m), m >= 0 ? colors.ok : colors.error),
       ],
     );
   }
@@ -238,8 +236,15 @@ class _SaleTile extends StatelessWidget {
     final colors = AmpereColors.of(context);
     final cancelled = sale.status == 'ANNULEE';
     final invoice = sale.invoiceNumber != null || sale.type == 'FACTURE';
+    final returned = !cancelled && sale.returnedTtc > 0;
     final (IconData icon, Color tone, String state) = cancelled
         ? (LucideIcons.ban, colors.error, 'Annulée')
+        : returned
+        ? (
+            LucideIcons.undo2,
+            colors.error,
+            'Retour −${formatDA(sale.returnedTtc)}',
+          )
         : sale.remainingAmount > 0
         ? (
             invoice ? LucideIcons.fileText : LucideIcons.receipt,
@@ -251,11 +256,16 @@ class _SaleTile extends StatelessWidget {
             colors.ok,
             'Payée',
           );
+    // Annulé ou retourné : la tuile passe au ROUGE (demande du 2026-12-07).
+    final red = cancelled || returned;
     return Material(
-      color: colors.surface,
+      color: red ? colors.errorBg : colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colors.line),
+        side: BorderSide(
+          color: red ? colors.error : colors.line,
+          width: red ? 1.5 : 1,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -509,6 +519,7 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
         p.id: p,
     };
     final actions = ref.read(salesActionsProvider);
+    final colors = AmpereColors.of(context);
     return AlertDialog(
       title: Text(saleTitle(sale)),
       content: SizedBox(
@@ -583,6 +594,14 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               Text('Encaissé à la vente : ${formatDA(sale.paidAmount)}'),
+              if (sale.returnedTtc > 0)
+                Text(
+                  'Retourné : −${formatDA(sale.returnedTtc)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AmpereColors.of(context).error,
+                  ),
+                ),
               if (!cancelled && sale.remainingAmount > 0)
                 Text(
                   'Reste dû : ${formatDA(sale.remainingAmount)}'
@@ -655,12 +674,14 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
         ),
       ),
       actions: [
-        // Retour partiel (ADMIN + sale.cancel) : facturée ou non ; une vente
-        // facturée reçoit alors une facture d'avoir.
+        // Gestes en COULEUR (demande du 2026-12-07) : bleu retour, rouge
+        // annulation, orange modification, vert impression.
         if (widget.rights.canCancelSales && !cancelled)
-          TextButton(
+          _ColoredAction(
+            color: colors.info,
+            icon: LucideIcons.undo2,
+            label: 'Retour d’articles',
             onPressed: _busy ? null : _returnItems,
-            child: const Text('Retour d’articles'),
           ),
         // Miroir des gardes serveur : annulation ADMIN + sale.cancel ; une
         // vente facturée ne s'annule pas (elle passe par un avoir).
@@ -668,34 +689,63 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
             !cancelled &&
             !_hasReturns &&
             sale.invoiceNumber == null)
-          TextButton(
+          _ColoredAction(
+            color: colors.error,
+            icon: LucideIcons.ban,
+            label: 'Annuler la vente',
             onPressed: _busy ? null : _cancel,
-            child: const Text('Annuler la vente'),
           ),
-        // Modification du bon (3 jours, décision du 2026-12-07) : il repart
-        // dans le panier, en mode modification.
+        // Modification du bon (3 jours, décision du 2026-12-07).
         if (widget.rights.canSell && sale.canEdit && !_hasReturns)
-          FilledButton.tonalIcon(
+          _ColoredAction(
+            color: colors.warn,
+            icon: LucideIcons.pencilLine,
+            label: 'Modifier le bon',
             onPressed: _busy ? null : _edit,
-            icon: const Icon(LucideIcons.pencilLine, size: 18),
-            label: const Text('Modifier le bon'),
           ),
-        OutlinedButton.icon(
+        _ColoredAction(
+          color: colors.ok,
+          icon: LucideIcons.printer,
+          label: sale.invoiceNumber == null
+              ? 'Réimprimer le bon'
+              : 'Réimprimer la facture',
           onPressed: _busy
               ? null
               : () => _run(() => actions.printDocument(sale)),
-          icon: const Icon(Icons.print_outlined, size: 18),
-          label: Text(
-            sale.invoiceNumber == null
-                ? 'Réimprimer le bon'
-                : 'Réimprimer la facture',
-          ),
         ),
-        FilledButton(
+        OutlinedButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Fermer'),
         ),
       ],
     );
   }
+}
+
+/// Bouton d'action teinté de sa couleur de sens (fond pâle, texte et icône
+/// colorés) : on comprend le geste avant de lire.
+class _ColoredAction extends StatelessWidget {
+  const _ColoredAction({
+    required this.color,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final Color color;
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    style: FilledButton.styleFrom(
+      backgroundColor: color.withValues(alpha: 0.14),
+      foregroundColor: color,
+      side: BorderSide(color: color.withValues(alpha: 0.5)),
+    ),
+    onPressed: onPressed,
+    icon: Icon(icon, size: 18),
+    label: Text(label),
+  );
 }

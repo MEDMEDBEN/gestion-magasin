@@ -39,6 +39,7 @@ import {
   withCurrentPrint,
 } from '../settings/store-settings';
 import { saleListDocument } from './sales.export';
+import { BusinessReportService } from '../reports/business-report.service';
 
 type Db = Prisma.TransactionClient;
 type SaleWithLines = Prisma.SaleGetPayload<{ include: typeof SALE_INCLUDE }>;
@@ -335,9 +336,8 @@ export class SalesService {
     user: AuthenticatedUser,
   ): Promise<SaleListDto> {
     const soldAt = localDayRange(query.from, query.to);
-    const where: Prisma.SaleWhereInput = {
+    const scope: Prisma.SaleWhereInput = {
       ...(query.customerId && { customerId: query.customerId }),
-      ...(soldAt && { soldAt }),
       // Retrouver un ticket, une facture ou les ventes d'un client par son nom.
       ...(query.q?.trim() && {
         OR: [
@@ -360,7 +360,11 @@ export class SalesService {
       // Le vendeur voit SES ventes ; l'admin toutes.
       ...(!user.roles.includes(RoleCode.ADMIN) && { userId: user.id }),
     };
-    const [rows, total] = await Promise.all([
+    const where: Prisma.SaleWhereInput = {
+      ...scope,
+      ...(soldAt && { soldAt }),
+    };
+    const [rows, total, summary] = await Promise.all([
       this.prisma.sale.findMany({
         where,
         include: SALE_INCLUDE,
@@ -372,6 +376,7 @@ export class SalesService {
         ],
       }),
       this.prisma.sale.count({ where }),
+      this.summary(where, scope, soldAt),
     ]);
     // Règlements ultérieurs de TOUTE la page en une requête (pas une par vente).
     const later = await this.prisma.customerPayment.groupBy({
@@ -380,10 +385,64 @@ export class SalesService {
       _sum: { amount: true },
     });
     const paidLater = new Map(later.map((l) => [l.saleId, l._sum.amount ?? 0]));
-    const data = rows.map((row) =>
-      SalesService.toDtoWith(row, paidLater.get(row.id) ?? 0),
+    const returns = await this.prisma.saleReturn.groupBy({
+      by: ['saleId'],
+      where: { saleId: { in: rows.map((r) => r.id) } },
+      _sum: { totalTtc: true },
+    });
+    const returned = new Map(
+      returns.map((r) => [r.saleId, r._sum.totalTtc ?? 0]),
     );
-    return { data, meta: { page: query.page, limit: query.limit, total } };
+    const data = rows.map((row) =>
+      SalesService.toDtoWith(
+        row,
+        paidLater.get(row.id) ?? 0,
+        returned.get(row.id) ?? 0,
+      ),
+    );
+    return {
+      data,
+      meta: { page: query.page, limit: query.limit, total },
+      summary,
+    };
+  }
+
+  /// Chiffres de l'historique = ceux du rapport des ventes (même cœur) :
+  /// ventes validées de la période MOINS les retours faits dans la période
+  /// (sur les ventes du même filtre). Un bon modifié compte pour son montant
+  /// actuel, au jour de sa vente ; un bon annulé ne compte plus.
+  private async summary(
+    where: Prisma.SaleWhereInput,
+    scope: Prisma.SaleWhereInput,
+    soldAt: { gte?: Date; lt?: Date } | undefined,
+  ) {
+    const valid = { ...where, status: 'VALIDEE' as const };
+    const [{ totals }, cancelledCount, sales, later] = await Promise.all([
+      BusinessReportService.salesTotals(this.prisma, where, {
+        ...(soldAt && { createdAt: soldAt }),
+        sale: scope,
+      }),
+      this.prisma.sale.count({ where: { ...where, status: 'ANNULEE' } }),
+      this.prisma.sale.aggregate({
+        where: valid,
+        _sum: { totalTtc: true, paidAmount: true },
+      }),
+      this.prisma.customerPayment.aggregate({
+        where: { sale: valid },
+        _sum: { amount: true },
+      }),
+    ]);
+    return {
+      count: totals.count,
+      cancelledCount,
+      revenueTtc: totals.revenueTtc,
+      returnsTtc: totals.returnsTtc,
+      remainingAmount:
+        (sales._sum.totalTtc ?? 0) -
+        (sales._sum.paidAmount ?? 0) -
+        (later._sum.amount ?? 0),
+      marginHt: totals.marginHt,
+    };
   }
 
   /// Export de la liste (spec §8quinquies) : les lignes viennent de `findAll`,
@@ -1314,14 +1373,28 @@ export class SalesService {
     db: Db | PrismaService,
     sale: SaleWithLines,
   ): Promise<SaleDto> {
-    const later = await db.customerPayment.aggregate({
-      where: { saleId: sale.id },
-      _sum: { amount: true },
-    });
-    return SalesService.toDtoWith(sale, later._sum.amount ?? 0);
+    const [later, returned] = await Promise.all([
+      db.customerPayment.aggregate({
+        where: { saleId: sale.id },
+        _sum: { amount: true },
+      }),
+      db.saleReturn.aggregate({
+        where: { saleId: sale.id },
+        _sum: { totalTtc: true },
+      }),
+    ]);
+    return SalesService.toDtoWith(
+      sale,
+      later._sum.amount ?? 0,
+      returned._sum.totalTtc ?? 0,
+    );
   }
 
-  private static toDtoWith(sale: SaleWithLines, paidLater: number): SaleDto {
+  private static toDtoWith(
+    sale: SaleWithLines,
+    paidLater: number,
+    returnedTtc = 0,
+  ): SaleDto {
     return {
       id: sale.id,
       number: sale.number,
@@ -1362,6 +1435,7 @@ export class SalesService {
       soldAt: sale.soldAt,
       dueDate: sale.dueDate,
       cancelledAt: sale.cancelledAt,
+      returnedTtc,
       editedAt: sale.editedAt,
       editableUntil: new Date(sale.soldAt.getTime() + SALE_EDIT_WINDOW_MS),
     };
