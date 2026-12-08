@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HERO_MEDIA, KIT_PIECES, KitPiece } from '../data/catalog';
 import { buildContourDataUri } from '../utils/contours';
-import LOGO_URL from '../assets/images/logo_lokman.jpg';
+import LOGO_URL from '../assets/images/logo_lokman_texte.png';
 
 interface HeroUnmaskProps {
   onExploreShop: () => void;
@@ -329,8 +329,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
   const chevLRef = useRef<SVGSVGElement>(null);
   const chevTRRef = useRef<SVGSVGElement>(null);
   const wmRef = useRef<HTMLDivElement>(null);
-  const g1Ref = useRef<HTMLDivElement>(null);
-  const g2Ref = useRef<HTMLDivElement>(null);
   const decoRef = useRef<SVGSVGElement>(null);
   const tagsRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -583,8 +581,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
       shift(tagsRef.current, 20);
       shift(decoRef.current, 18);
       shift(wmRef.current, 14);
-      shift(g1Ref.current, 9);
-      shift(g2Ref.current, 9);
       shift(contourRef.current, 8, kScale);
       shift(cardRef.current, 7, kScale);
       shift(hintRef.current, 7, kScale);
@@ -768,7 +764,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
               <img
                 src={LOGO_URL}
                 alt=""
-                className="w-[clamp(120px,22vw,180px)] aspect-square rounded-full object-cover shadow-[0_0_60px_rgba(194,155,82,0.35)]"
+                className="w-[clamp(220px,40vw,420px)] h-auto"
               />
               <span className="mono-soft text-[11px] tracking-[0.22em] text-[#74967F]">
                 SYSTEME LUMIERE · ORAN
@@ -866,24 +862,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
           />
         </svg>
 
-        {/* Background Wordmark LOOKMAN ELEC Desktop (Kinetic Split Font + Glass Panes) */}
-        <div ref={wmRef} className="hidden md:block hero-wordmark" aria-hidden="true">
-          {/* Logo LOKMAN à la place du nom (demande du 2026-12-07), dans
-              l'espace libre entre la suspension et la colonne. */}
-          <img
-            src={LOGO_URL}
-            alt=""
-            className={`hero-logo transition-opacity duration-300 ${
-              sliceDone ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-
-          <div ref={g1Ref} className="wm-glass-1" />
-          <div ref={g2Ref} className="wm-glass-2">
-            <div className="wm-hatch" />
-          </div>
-        </div>
-
         {/* Photographic Luminaires & Dimmer In Front of Wordmark + WebGL Internal Cutaway Reveal */}
         <div
           style={{ top: `${IMG_TOP}px`, height: `${IMG_H}px` }}
@@ -903,6 +881,18 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
             ref={canvasRef}
             className={`absolute inset-0 w-full h-full transition-opacity duration-300 ${
               glReady ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </div>
+
+        {/* Logo LOKMAN au CENTRE, en grand, devant les luminaires (demande
+            du 2026-12-08) : l'écriture seule, sur le fond clair. */}
+        <div ref={wmRef} className="hidden md:block hero-wordmark" aria-hidden="true">
+          <img
+            src={LOGO_URL}
+            alt=""
+            className={`hero-logo transition-opacity duration-500 ${
+              sliceDone ? 'opacity-100' : 'opacity-0'
             }`}
           />
         </div>
