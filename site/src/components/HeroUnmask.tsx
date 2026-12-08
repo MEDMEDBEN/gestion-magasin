@@ -862,6 +862,18 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
           />
         </svg>
 
+        {/* Logo LOKMAN au CENTRE, en grand, DERRIÈRE les luminaires (demande
+            du 2026-12-08) : l'écriture or seule, allumée, sur le fond clair. */}
+        <div ref={wmRef} className="hidden md:block hero-wordmark" aria-hidden="true">
+          <img
+            src={LOGO_URL}
+            alt=""
+            className={`hero-logo transition-opacity duration-500 ${
+              sliceDone ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </div>
+
         {/* Photographic Luminaires & Dimmer In Front of Wordmark + WebGL Internal Cutaway Reveal */}
         <div
           style={{ top: `${IMG_TOP}px`, height: `${IMG_H}px` }}
@@ -881,18 +893,6 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({
             ref={canvasRef}
             className={`absolute inset-0 w-full h-full transition-opacity duration-300 ${
               glReady ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        </div>
-
-        {/* Logo LOKMAN au CENTRE, en grand, devant les luminaires (demande
-            du 2026-12-08) : l'écriture seule, sur le fond clair. */}
-        <div ref={wmRef} className="hidden md:block hero-wordmark" aria-hidden="true">
-          <img
-            src={LOGO_URL}
-            alt=""
-            className={`hero-logo transition-opacity duration-500 ${
-              sliceDone ? 'opacity-100' : 'opacity-0'
             }`}
           />
         </div>

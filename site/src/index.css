@@ -565,7 +565,7 @@
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* Logo LOKMAN de la hero (2026-12-08) : l'écriture or seule, au CENTRE,
-   grande, devant les luminaires ; ombre douce pour la lire sur le fond clair. */
+   grande, DERRIÈRE les luminaires ; halo doré = logo « allumé ». */
 .hero-logo {
   position: absolute;
   left: 50%;
@@ -573,13 +573,14 @@
   width: 760px;
   height: auto;
   transform: translateX(-50%);
-  filter: drop-shadow(0 10px 26px rgba(13, 17, 15, 0.28))
-    drop-shadow(0 0 40px rgba(247, 248, 246, 0.9));
+  filter: drop-shadow(0 0 18px rgba(255, 196, 84, 0.55))
+    drop-shadow(0 0 48px rgba(255, 180, 60, 0.35))
+    drop-shadow(0 12px 22px rgba(13, 17, 15, 0.18));
 }
 
 .hero-logo-mobile {
   width: clamp(240px, 84vw, 440px);
   height: auto;
-  filter: drop-shadow(0 8px 20px rgba(13, 17, 15, 0.25))
-    drop-shadow(0 0 26px rgba(247, 248, 246, 0.9));
+  filter: drop-shadow(0 0 14px rgba(255, 196, 84, 0.55))
+    drop-shadow(0 0 34px rgba(255, 180, 60, 0.32));
 }
