@@ -74,8 +74,19 @@ export class ProductReportController {
       'Classés par valeur immobilisée décroissante. Montants en centimes.',
   })
   @ApiOkResponse({ type: DormantProductListDto })
-  dormant(@Query() query: DormantQueryDto): Promise<DormantProductListDto> {
-    return this.reports.dormant(query);
+  async dormant(
+    @Query() query: DormantQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<DormantProductListDto> {
+    const list = await this.reports.dormant(query);
+    if (user.roles.includes(RoleCode.ADMIN)) return list;
+    // L'argent qui dort (valeur au coût) : ADMIN seul, comme la valeur du
+    // stock (décision MEDMEDBEN du 2026-12-19). La liste et l'ordre restent.
+    return {
+      ...list,
+      totalSleepingValueHt: null,
+      data: list.data.map((row) => ({ ...row, sleepingValueHt: null })),
+    };
   }
 
   @Roles(RoleCode.ADMIN, RoleCode.VENDEUR, RoleCode.MAGASINIER)

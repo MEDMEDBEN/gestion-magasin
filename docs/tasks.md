@@ -4,6 +4,21 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Argent de l'admin : CA, marge et historique réservés à l'ADMIN — 2026-12-19 (MEDMEDBEN, Claude)
+- Demande MEDMEDBEN : seul l'admin voit son CA, ses marges et son argent ; le vendeur ne voit que SES ventes du jour.
+- Serveur : `GET /sales` (+ export) et `GET /sales/returns` → vendeur limité au jour même (période ignorée) ;
+  `profitHt` et `summary.marginHt` à `null` hors admin (`SalesService.forViewer`, appliqué à création, détail,
+  facture, modification, conversion de devis, liste) ; accueil : vendeur = jour même seulement (plus de
+  30 jours ni de meilleurs produits sur 30 jours), dettes clients / fournisseurs = admin seul ;
+  `GET /reports/dormant-products` : `sleepingValueHt` et le total à `null` hors admin.
+- App : `SalesRights.canSeeProfit` = admin ; `canBrowseHistory` (admin) : période et « Historique des achats »
+  d'un client cachés au vendeur ; marge par unité de la fiche produit (Vente) et valeur des dormants : admin.
+- Inchangé (à confirmer par MEDMEDBEN) : coût d'achat visible des trois rôles (`cost.read`), solde d'un client,
+  caisse ouverte et rapport Z pour le vendeur, `GET /sales/:id` (ses bons, toute date), quantités vendues.
+- Tests adaptés SANS être lancés (pas d'installation, demande MEDMEDBEN) : e2e `dashboard`, `dashboard-charts`,
+  `list-exports`, `sale-discount-profit`, `product-reports` ; app `sales_screen_test`, `product_reports_screen_test`.
+- **Prochaine étape** : lancer `npm test`, les e2e ci-dessus et `flutter test`, puis déployer (pas de migration).
+
 ### Suppression d'un bon ; retour sans bon ; logo LOKMAN dans la hero — 2026-12-08 (MEDMEDBEN, Claude)
 - **Supprimer un bon** (ADMIN + `sale.cancel`, toute date) : `DELETE /sales/:id` → `SalesService.remove`. Une transaction : stock net (vendu − déjà retourné) remis, argent encore gardé rendu par la caisse ouverte, règlements du bon neutralisés (dette client inchangée), `status ANNULEE` + `deletedAt` (migration `20261207110000_sale_deleted_at`). Masqué de l'historique, des retours et des chiffres ; la ligne reste (numéro de facture sans trou, audit). App : bouton rouge « Supprimer le bon » dans le détail.
 - **Retour sans bon** (ADMIN) : `POST /sales/returns` → `SaleReturnsService.createFree` : produits + quantités + prix rendu + date d'achat ; stock remonte, espèces sortent de la caisse, le CA baisse AU JOUR D'ACHAT. `SaleReturn.saleId`/`SaleReturnLine.saleLineId` nullables, nouvelle colonne `SaleReturn.revenueAt` (jour où un retour baisse le CA ; = date du retour pour les anciens) — migration `20261208090000_free_return`. Tous les calculs de retours passent par `BusinessReportService.returnsWhere` (rapport, tableau de bord, résumé de l'historique). App : « Nouveau retour » → « Retour sans bon » (`free_return_dialog.dart`).

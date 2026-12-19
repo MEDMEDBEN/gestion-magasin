@@ -151,16 +151,20 @@ describe('Exports des listes (e2e)', () => {
   });
 
   describe('ventes', () => {
-    it('un vendeur n’exporte que SES ventes ; l’admin les voit toutes', async () => {
+    it('un vendeur n’exporte que SES ventes DU JOUR ; l’admin les voit toutes', async () => {
       const deA = await sell('vendeurA', 12_345, 500);
       const deB = await sell('vendeurB', 67_890, 500);
+      const duJour = await sell('vendeurA', 4_321, 0);
       const range = `from=${iso(500)}&to=${iso(500)}`;
 
+      // Vendeur : la période demandée est ignorée, seul le jour même sort
+      // (décision MEDMEDBEN du 2026-12-19).
       const pourA = await csv(
         tokens.vendeurA,
         `/api/sales/export?format=csv&${range}`,
       );
-      expect(pourA).toContain(deA);
+      expect(pourA).toContain(duJour);
+      expect(pourA).not.toContain(deA);
       expect(pourA).not.toContain(deB);
       expect(pourA).toContain('vos ventes uniquement');
 
@@ -181,20 +185,21 @@ describe('Exports des listes (e2e)', () => {
       const dehors = await sell('vendeurA', 1_000, 530);
       const range = `from=${iso(521)}&to=${iso(520)}`;
 
+      // Admin : lui seul choisit la période (le vendeur n'a que le jour même).
       const liste = (
-        await as(tokens.vendeurA).get(`/api/sales?${range}`).expect(200)
+        await as(tokens.admin).get(`/api/sales?${range}`).expect(200)
       ).body.data.map((s: { number: string }) => s.number);
       expect(liste).toContain(dedans);
       expect(liste).not.toContain(dehors);
 
       const fichier = await csv(
-        tokens.vendeurA,
+        tokens.admin,
         `/api/sales/export?format=csv&${range}`,
       );
       expect(fichier).toContain(dedans);
       expect(fichier).not.toContain(dehors);
 
-      await as(tokens.vendeurA)
+      await as(tokens.admin)
         .get(`/api/sales?from=${iso(1)}&to=${iso(2)}`)
         .expect(400);
     });

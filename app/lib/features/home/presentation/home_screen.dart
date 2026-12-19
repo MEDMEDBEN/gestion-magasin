@@ -581,7 +581,10 @@ class _Blocks extends StatelessWidget {
       if (sales != null)
         ChartCard(
           title: 'Meilleurs produits',
-          subtitle: '30 derniers jours, par chiffre d’affaires',
+          // Vendeur : le jour même seulement (serveur, décision du 2026-12-19).
+          subtitle: trendDays.length > 1
+              ? '30 derniers jours, par chiffre d’affaires'
+              : 'Aujourd’hui, par chiffre d’affaires',
           child: TopProductsChart(products: sales.topProducts),
         ),
     ];
@@ -613,7 +616,8 @@ class _Blocks extends StatelessWidget {
         top,
         const SizedBox(height: _gap),
         _Panels(desktop: desktop, children: panels),
-        if (trendDays.isNotEmpty) ...[
+        // Une courbe d'un seul jour n'apprend rien (vendeur : le jour même).
+        if (trendDays.length > 1) ...[
           const SizedBox(height: _gap),
           ChartCard(
             title: 'Ventes des ${trendDays.length} derniers jours',

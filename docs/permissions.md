@@ -99,7 +99,7 @@ aucune migration destructive sans confirmation).
 | Supprimer un client (= désactiver `isActive:false`, historique gardé ; refusé 409 tant que sa dette ou son avoir ≠ 0) | ✅ | ❌ (403) | ❌ |
 | Fixer le tarif et le plafond de crédit d'un client | ✅ (`price.manage`) | ❌ | ❌ |
 | Voir le total acheté / payé d'un client (un chiffre d'affaires) | ✅ | ❌ (`null`) | ❌ (`null`) |
-| Historique des ventes (`GET /sales`, recherche `q`) | ✅ toutes | ✅ les SIENNES | ❌ |
+| Historique des ventes (`GET /sales`, recherche `q`, export, retours) | ✅ toutes, toute période | ✅ les SIENNES, **du jour seulement** (période ignorée, décision du 2026-12-19) | ❌ |
 | Annuler une vente (`POST /sales/:id/cancel`) | ✅ (`sale.cancel`) | ❌ | ❌ |
 | Retour client partiel / facture d'avoir (`POST /sales/:id/returns`) | ✅ (`sale.cancel`) | ❌ (voit les retours de SES ventes) | ❌ |
 | Entrée / sortie / prélèvement d'espèces sur SA caisse ouverte (`POST /cash-sessions/:id/movements`) | ✅ (toutes les caisses) | ✅ (`cash.session.manage`, la sienne) | ❌ |
@@ -145,7 +145,7 @@ aucune migration destructive sans confirmation).
 | Action | Admin | Vendeur/Caissier | Magasinier |
 |---|---|---|---|
 | Remise sur TOUTE la facture (`discountAmount` de `POST /sales`, répartie sur les lignes, jamais sous le coût d'achat → 422 `PRICE_BELOW_COST`) | ✅ | ✅ (`sale.create`) | ❌ |
-| Voir le profit d'une vente (`SaleDto.profitHt`, coût figé par ligne `costHt`) | ✅ | ✅ (`cost.read`) | ❌ (pas d'accès aux ventes) |
+| Voir le profit d'une vente (`SaleDto.profitHt`) et la marge de l'historique (`summary.marginHt`) | ✅ | ❌ (`null` dans la réponse, décision du 2026-12-19 ; le coût figé `costHt` des lignes reste) | ❌ (pas d'accès aux ventes) |
 | Choisir un fournisseur comme acheteur (`GET /confreres/suppliers` : nom et téléphone seulement ; `POST /confreres/suppliers/:id/customer` : fiche client liée, comme un confrère) | ✅ | ✅ (`sale.create` + `customer.write`) | ❌ (403) |
 
 La remise PAR LIGNE reste réservée à l'admin (`sale.discount`). L'acheteur (passager, client, confrère,
@@ -514,3 +514,16 @@ Les permissions atomiques (`@RequirePermissions(...)`) sont exigées **en plus**
 - Le système garde toujours **au moins un admin actif** (`LAST_ACTIVE_ADMIN`), contrôle fait sous
   verrou dans la transaction (deux admins qui se retirent mutuellement : il en reste un).
 - L'UI dérive ses menus des mêmes règles (`app/lib/ui/navigation.dart`), sans jamais s'y substituer.
+
+## Argent de l'admin — décision MEDMEDBEN du 2026-12-19
+
+Seul l'ADMIN voit le chiffre d'affaires, les marges et l'argent du magasin. Appliqué serveur (réponses
+API) ET app :
+- Vendeur : ventes et retours **du jour seulement** (`GET /sales`, export, `GET /sales/returns`), sans
+  profit ni marge ; accueil = ses ventes du jour, sans courbe 30 jours ; pas d'« Historique des achats »
+  d'un client.
+- Vendeur et magasinier : plus de total des dettes clients / fournisseurs à l'accueil ; rapport des
+  produits dormants sans la valeur immobilisée (`sleepingValueHt` = `null`) ; pas de marge sur la fiche
+  produit en Vente.
+- Inchangé : le coût d'achat (`cost.read`, décision du 2026-09-22), le solde d'un client (vente à
+  crédit), la caisse ouverte et le rapport Z pour le vendeur qui tient la caisse.

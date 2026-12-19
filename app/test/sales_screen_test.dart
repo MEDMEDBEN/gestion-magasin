@@ -301,6 +301,21 @@ Product _cable() =>
       prices: const [ProductPriceLine(priceTierId: 'detail', priceHt: 145000)],
     );
 
+AuthUser _admin() => authUser(
+  id: 'a',
+  roles: const ['ADMIN'],
+  permissions: const [
+    'sale.create',
+    'invoice.issue',
+    'cash.session.manage',
+    'cash.report.read',
+    'customer.read',
+    'customer.write',
+    'customer.payment.create',
+    'cost.read',
+  ],
+);
+
 AuthUser _vendeur() => authUser(
   id: 'v',
   roles: const ['VENDEUR'],
@@ -1128,7 +1143,8 @@ void main() {
   ) async {
     useScreenSize(tester, const Size(500, 1400));
     final api = _FakeSalesApi(cash: _openCash);
-    await _pumpScreen(tester, api, []);
+    // Historique : ADMIN seul (décision MEDMEDBEN du 2026-12-19).
+    await _pumpScreen(tester, api, [], user: _admin());
     await revealAll(tester); // téléphone : rubriques repliées
     await tester.tap(find.text('Clients'));
     await tester.pumpAndSettle();
@@ -1143,6 +1159,27 @@ void main() {
     expect(find.text(formatDA(119000)), findsOneWidget);
     // Les lignes sont datées : le filtre par période est proposé.
     expect(find.byType(PeriodFilter), findsOneWidget);
+  });
+
+  /// Décision MEDMEDBEN du 2026-12-19 : le vendeur ne voit que SES ventes du
+  /// jour — ni historique d'un client, ni choix de période, ni profit.
+  testWidgets('vendeur : ventes du jour seulement, sans période ni profit', (
+    tester,
+  ) async {
+    useScreenSize(tester, const Size(500, 1400));
+    final api = _FakeSalesApi(cash: _openCash);
+    await _pumpScreen(tester, api, []);
+    expect(SalesRights(_vendeur()).canSeeProfit, isFalse);
+    expect(SalesRights(_vendeur()).canBrowseHistory, isFalse);
+    expect(SalesRights(_admin()).canSeeProfit, isTrue);
+    expect(SalesRights(_admin()).canBrowseHistory, isTrue);
+
+    await revealAll(tester); // téléphone : rubriques repliées
+    await tester.tap(find.text('Clients'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Benali'));
+    await tester.pumpAndSettle();
+    expect(find.text('Historique des achats'), findsNothing);
   });
 
   /// Revue du 2026-09-27 : aucune vente passée n'était visible — ni

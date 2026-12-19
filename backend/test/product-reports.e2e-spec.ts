@@ -222,6 +222,29 @@ describe('Rapports produits (e2e)', () => {
       expect(row!.lastSoldAt).not.toBeNull();
     });
 
+    it('vendeur et magasinier : la liste, mais pas l’argent qui dort', async () => {
+      const id = await product({
+        quantity: '12.000',
+        lastPurchasePriceHt: 1000,
+      });
+      // Valeur au coût : ADMIN seul (décision MEDMEDBEN du 2026-12-19).
+      for (const token of [tokens.vendeur, tokens.magasinier]) {
+        const body = (
+          await as(token)
+            .get('/api/reports/dormant-products?limit=200')
+            .expect(200)
+        ).body;
+        expect(body.totalSleepingValueHt).toBeNull();
+        expect(rowOf(body, id)).toMatchObject({
+          quantity: '12.000',
+          sleepingValueHt: null,
+        });
+      }
+      expect(rowOf(await dormant(), id)).toMatchObject({
+        sleepingValueHt: 12_000,
+      });
+    });
+
     it('vendu récemment : PAS dormant', async () => {
       const id = await product({ quantity: '40.000' });
       await sell(id, '1.000', 5_000, { daysAgo: 10 });

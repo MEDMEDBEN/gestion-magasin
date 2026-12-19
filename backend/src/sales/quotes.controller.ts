@@ -41,6 +41,7 @@ import {
 } from './dto/quote.dto';
 import { SaleDto } from './dto/sale.dto';
 import { QuotesService } from './quotes.service';
+import { SalesService } from './sales.service';
 
 /// Devis (P1 n°21a, spec §8quater) : mêmes droits que la vente — ADMIN ou
 /// VENDEUR avec `sale.create`. Un devis ne touche jamais le stock.
@@ -177,9 +178,8 @@ export class QuotesController {
     @CurrentUser() user: AuthenticatedUser,
     @Ip() ip: string,
   ): Promise<SaleDto> {
-    return this.quotes.convert(id, dto, user, {
-      userId: user.id,
-      ipAddress: ip,
-    });
+    return this.quotes
+      .convert(id, dto, user, { userId: user.id, ipAddress: ip })
+      .then((sale) => SalesService.forViewer(sale, user));
   }
 }

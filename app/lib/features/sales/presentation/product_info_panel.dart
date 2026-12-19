@@ -213,7 +213,8 @@ class ProductInfoPanel extends ConsumerWidget {
               style: AmpereType.meta.copyWith(color: colors.ink3),
             ),
           ],
-        if (price != null && cost != null) ...[
+        // Marge : ADMIN seul (décision MEDMEDBEN du 2026-12-19).
+        if (ref.watch(isAdminProvider) && price != null && cost != null) ...[
           const SizedBox(height: 8),
           Text(
             'Marge : ${formatDA(price - cost)} par $unit',

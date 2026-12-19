@@ -29,6 +29,7 @@ export class DashboardService {
 
   async summary(user: AuthenticatedUser): Promise<DashboardDto> {
     const can = (permission: string) => user.permissions.includes(permission);
+    const admin = user.roles.includes(RoleCode.ADMIN);
     const now = new Date();
     // Deux bornes pour un même « aujourd'hui », et ce n'est pas un doublon :
     // `startOfDay` est l'INSTANT où la journée d'Alger commence (à comparer à
@@ -61,11 +62,13 @@ export class DashboardService {
         ? this.transfers()
         : null,
       can(PERMISSIONS.RECEPTION_CREATE) ? this.ordersToReceive() : null,
-      can(PERMISSIONS.CUSTOMER_READ) ? this.customerDebt(today) : null,
-      can(PERMISSIONS.SUPPLIER_READ) ? this.supplierDebt() : null,
+      // Dettes clients et fournisseurs du magasin : l'argent de l'ADMIN, pas
+      // celui du vendeur ni du magasinier (décision MEDMEDBEN du 2026-12-19).
+      admin && can(PERMISSIONS.CUSTOMER_READ) ? this.customerDebt(today) : null,
+      admin && can(PERMISSIONS.SUPPLIER_READ) ? this.supplierDebt() : null,
       can(PERMISSIONS.PLANNING_TASK_READ) ? this.myTasks(user, today) : null,
       // Marge : celle du rapport d'activité (ADMIN), jamais une approximation.
-      user.roles.includes(RoleCode.ADMIN) && can(PERMISSIONS.COST_READ)
+      admin && can(PERMISSIONS.COST_READ)
         ? this.marginOfDay(localDate(now))
         : null,
       can(PERMISSIONS.CASH_SESSION_MANAGE) ? this.myCash(user) : null,
@@ -122,7 +125,9 @@ export class DashboardService {
     // les 7 derniers en sont la fin). Horodatages sans fuseau : déclarés UTC
     // PUIS passés à l'heure d'Alger (même conversion que le rapport d'activité).
     const DAY = 24 * 60 * 60 * 1000;
-    const DAYS = 30;
+    // Vendeur : le jour même seulement, pas d'historique ni de courbe sur 30
+    // jours (décision MEDMEDBEN du 2026-12-19) ; l'admin garde ses 30 jours.
+    const DAYS = admin ? 30 : 1;
     const since = startOfLocalDay(
       new Date(startOfDay.getTime() + 12 * 3600_000 - (DAYS - 1) * DAY),
     );

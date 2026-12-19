@@ -546,11 +546,16 @@ export class SaleReturnsService {
     query: SaleReturnHistoryQueryDto,
     user: AuthenticatedUser,
   ): Promise<SaleReturnHistoryDto[]> {
+    const mine = !user.roles.includes(RoleCode.ADMIN);
     // Classé au jour où il compte dans le CA (date d'achat d'un retour libre).
-    const revenueAt = localDayRange(query.from, query.to);
+    // Vendeur : le jour même seulement, comme ses ventes (décision MEDMEDBEN
+    // du 2026-12-19).
+    const today = localDate(new Date());
+    const revenueAt = mine
+      ? localDayRange(today, today)
+      : localDayRange(query.from, query.to);
     const q = query.q?.trim();
     const like = q ? { contains: q, mode: 'insensitive' as const } : undefined;
-    const mine = !user.roles.includes(RoleCode.ADMIN);
     const rows = await this.prisma.saleReturn.findMany({
       where: {
         ...(revenueAt && { revenueAt }),

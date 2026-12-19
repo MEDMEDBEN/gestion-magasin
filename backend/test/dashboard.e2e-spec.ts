@@ -141,17 +141,20 @@ describe('Tableau de bord (e2e)', () => {
     // La matrice ferme les fournisseurs et les achats au vendeur.
     expect(body.suppliers).toBeNull();
     expect(body.purchases).toBeNull();
+    // Dettes clients du magasin : ADMIN seul (décision MEDMEDBEN 2026-12-19).
+    expect(body.customers).toBeNull();
     // Ce qu'il a le droit de voir est bien là.
     expect(body.sales).not.toBeNull();
-    expect(body.customers).not.toBeNull();
     expect(body.tasks).not.toBeNull();
   });
 
-  it('le magasinier ne vend pas : pas de bloc ventes, mais achats et fournisseurs', async () => {
+  it('le magasinier ne vend pas : pas de bloc ventes, mais les achats ; pas de dettes', async () => {
     const body = (await dashboard(tokens.magasinier).expect(200)).body;
     expect(body.sales).toBeNull();
     expect(body.purchases).not.toBeNull();
-    expect(body.suppliers).not.toBeNull();
+    // Dettes fournisseurs et clients : ADMIN seul (décision du 2026-12-19).
+    expect(body.suppliers).toBeNull();
+    expect(body.customers).toBeNull();
     expect(body.stock).not.toBeNull();
   });
 
@@ -165,12 +168,10 @@ describe('Tableau de bord (e2e)', () => {
     const body = (await dashboard(tokens.vendeur).expect(200)).body;
     const mien = body.sales;
     expect(mien).toMatchObject({ count: 1, revenueTtc: 150000 });
-    // P1 bis n°21m : 7 jours, aujourd'hui en dernier ; la vente d'hier y est,
-    // celles des collègues non.
+    // Vendeur : le jour même seulement (décision MEDMEDBEN du 2026-12-19) ;
+    // la vente d'hier n'y est plus, celles des collègues non plus.
     const week = mien.last7Days as { day: string; revenueTtc: number }[];
-    expect(week).toHaveLength(7);
-    expect(week[6]).toEqual({ day: body.day, revenueTtc: 150000 });
-    expect(week.reduce((s, d) => s + d.revenueTtc, 0)).toBe(150000 + 990000);
+    expect(week).toEqual([{ day: body.day, revenueTtc: 150000 }]);
 
     const tout = (await dashboard(tokens.admin).expect(200)).body.sales;
     expect(tout.count).toBe(avant.count + 2);
@@ -204,11 +205,12 @@ describe('Tableau de bord (e2e)', () => {
       },
     });
     expect(await week(tokens.vendeur)).toEqual(vendeur);
-    expect((await week(tokens.autreVendeur))[6].revenueTtc).toBe(
-      autre[6].revenueTtc + 50000,
+    // Vendeur : un seul jour (aujourd'hui) ; admin : 7, aujourd'hui en dernier.
+    expect((await week(tokens.autreVendeur)).at(-1)!.revenueTtc).toBe(
+      autre.at(-1)!.revenueTtc + 50000,
     );
-    expect((await week(tokens.admin))[6].revenueTtc).toBe(
-      admin[6].revenueTtc + 50000,
+    expect((await week(tokens.admin)).at(-1)!.revenueTtc).toBe(
+      admin.at(-1)!.revenueTtc + 50000,
     );
   });
 
