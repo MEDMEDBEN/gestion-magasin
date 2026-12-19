@@ -152,6 +152,8 @@ export class StockService {
       }),
       this.prisma.saleReturnLine.groupBy({
         by: ['productId'],
+        // Retour annulé : l'article est ressorti, il ne compte plus.
+        where: { saleReturn: { cancelledAt: null } },
         _sum: { quantity: true },
       }),
     ]);

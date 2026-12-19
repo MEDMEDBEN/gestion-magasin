@@ -518,3 +518,19 @@ export class SalePaymentDto {
   fromReturn!: boolean;
   @ApiProperty() userName!: string;
 }
+
+/// Correction de l'ENCAISSÉ d'un bon par l'admin (décision MEDMEDBEN du
+/// 2026-12-19) : à toute date, même avec des retours. L'écart passe par la
+/// caisse ouverte ; le reste devient (ou cesse d'être) une dette du client.
+export class CorrectSalePaidDto {
+  @ApiProperty({
+    description:
+      'Nouveau montant encaissé à la vente, en centimes (0 = rien versé). ' +
+      'Au plus le total moins les règlements faits ensuite ; au moins ce qui a ' +
+      'déjà été remboursé en espèces sur des retours.',
+  })
+  @IsInt()
+  @Min(0)
+  @Max(MAX_MONEY)
+  paidAmount!: number;
+}

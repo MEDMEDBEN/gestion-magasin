@@ -84,6 +84,13 @@ class SalesRights {
       // Historique des ventes : l'admin choisit la période ; le vendeur ne voit
       // que SES ventes du jour (miroir de `GET /sales`, 2026-12-19).
       canBrowseHistory = user.hasRole('ADMIN'),
+      // Main libre (décision MEDMEDBEN du 2026-12-19) : qui vend modifie ses
+      // bons à toute date, fait les retours, les annule et corrige l'encaissé
+      // — sur SES ventes ; l'admin sur toutes (le serveur filtre).
+      canEditAnyDate = (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
+          user.can('sale.create'),
+      canReturn = (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
+          user.can('sale.create'),
       // `/confreres` : ADMIN|VENDEUR + customer.read (2026-10-08).
       canSeeConfreres =
           (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
@@ -117,6 +124,16 @@ class SalesRights {
   final bool canReadStatements;
   final bool canSeeProfit;
   final bool canBrowseHistory;
+  final bool canEditAnyDate;
+
+  /// Retours (avec ou sans bon), annulation d'un retour, correction de
+  /// l'encaissé : qui vend (2026-12-19), sur ses ventes.
+  final bool canReturn;
+
+  /// Bon modifiable par ce compte : validé, et dans les 3 jours sauf l'admin
+  /// (le serveur revérifie et fait foi).
+  bool canEditSale(Sale sale) =>
+      sale.status == 'VALIDEE' && (canEditAnyDate || sale.canEdit);
 }
 
 enum _Section { sale, history, customers, confreres, cashSessions }
@@ -3502,7 +3519,8 @@ class _EditBanner extends ConsumerWidget {
                 Text(
                   'Vendu le ${formatDateTime(sale.soldAt.toLocal())} · '
                   '${formatDA(sale.totalTtc)}, payé ${formatDA(sale.paidTotal)}'
-                  '${until == null ? '' : ' · modifiable jusqu’au ${formatDateTime(until.toLocal())}'}',
+                  // Délai passé : seul l'admin modifie encore (2026-12-19).
+                  '${until == null || until.isBefore(DateTime.now()) ? '' : ' · modifiable jusqu’au ${formatDateTime(until.toLocal())}'}',
                   style: AmpereType.meta.copyWith(color: colors.ink2),
                 ),
               ],

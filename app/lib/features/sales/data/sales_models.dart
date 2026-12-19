@@ -235,6 +235,8 @@ abstract class SaleReturn with _$SaleReturn {
     required int totalTtc,
     required String reason,
     required DateTime createdAt,
+    // Retour annulé par l'admin (2026-12-19) : il ne compte plus.
+    DateTime? cancelledAt,
     required List<SaleReturnLine> lines,
   }) = _SaleReturn;
 

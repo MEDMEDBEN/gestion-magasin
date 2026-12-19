@@ -4,6 +4,29 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Main libre sur ventes et retours — 2026-12-19 (MEDMEDBEN, Claude)
+- Demande MEDMEDBEN : modifier librement ventes et retours déjà enregistrés, pour qui vend (admin et vendeur).
+- **Annuler un retour** : `POST /sales/returns/:id/cancel` → `SaleReturnsService.cancel` : une transaction, articles
+  ressortis (mouvement RETOUR_CLIENT négatif, jamais bloqué par le stock ni une désactivation —
+  `stock-ledger.service.ts`), espèces remises en caisse ouverte (entrée) ou avoir contre-passé (dette), audit
+  CANCEL. Migration `20261219090000_sale_return_cancelled` (`SaleReturn.cancelledAt`, colonne ajoutée seulement).
+  Un retour annulé ne compte plus nulle part (`returnsWhere`, SQL du rapport et de l'accueil, quantités déjà
+  rendues, `returnedTtc`, vendus depuis toujours, gardes d'annulation / facturation / modification) ; reste dans
+  l'historique et imprimable, marqué annulé. Modifier un bon après annulation de ses retours : les lignes de
+  retours annulés sont détachées (`saleLineId` null).
+- **Corriger l'encaissé** : `PUT /sales/:id/paid` → `SalesService.correctPaid` : à toute date, même avec retours,
+  de « ce qui a déjà été rendu en espèces » à « total − règlements ultérieurs » ; écart en caisse ouverte, échéance
+  30 j si dette, audit ancien / nouveau.
+- **Modifier un bon** : plus de délai de 3 jours, et le vendeur peut BAISSER son bon (avant : admin seul).
+- Droits : retours (avec et sans bon), annulation d'un retour, correction de l'encaissé ouverts au VENDEUR sur SES
+  ventes (`sale.create`) ; annuler / supprimer un bon entier reste ADMIN.
+- App : bouton « Annuler ce retour » (détail du bon et historique), « Corriger l'encaissé », « Modifier le bon »
+  sans délai, « Nouveau retour » et « Retour d'articles » pour le vendeur.
+- Preuves (2026-12-19, base PostgreSQL 16 locale) : unit 197/197 ; e2e `sale-edit` + `sale-returns` 21/21 ; suite
+  e2e complète 611 OK / 83 KO, les 83 identiques à `fc80e3b` (avant ce jour) = dette connue (tests de règles
+  abandonnées) ; `flutter analyze` 0 problème ; `flutter test` 597 OK (92 ignorés).
+- **Prochaine étape** : appliquer le patch, `prisma migrate deploy` (automatique au démarrage du conteneur), rebuild.
+
 ### Argent de l'admin : CA, marge et historique réservés à l'ADMIN — 2026-12-19 (MEDMEDBEN, Claude)
 - Demande MEDMEDBEN : seul l'admin voit son CA, ses marges et son argent ; le vendeur ne voit que SES ventes du jour.
 - Serveur : `GET /sales` (+ export) et `GET /sales/returns` → vendeur limité au jour même (période ignorée) ;

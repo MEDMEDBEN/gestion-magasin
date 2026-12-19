@@ -99,7 +99,7 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                   value: _period,
                   onChanged: (p) => setState(() => _period = p),
                 ),
-              if (widget.rights.canCancelSales)
+              if (widget.rights.canReturn)
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: AmpereColors.of(context).info,
@@ -188,6 +188,10 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                                 r: r,
                                 onPrint: () =>
                                     printReturnRecord(context, ref, r),
+                                // Annuler un retour : ADMIN (2026-12-19).
+                                onCancel: widget.rights.canReturn
+                                    ? () => cancelReturnRecord(context, ref, r)
+                                    : null,
                               ),
                               _ => const SizedBox.shrink(),
                             },
@@ -494,7 +498,10 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
   }
 
   void _watchReturns() => _returns.then((r) {
-    if (mounted) setState(() => _hasReturns = r.isNotEmpty);
+    // Un retour annulé (2026-12-19) ne compte plus.
+    if (mounted) {
+      setState(() => _hasReturns = r.any((x) => x.cancelledAt == null));
+    }
   }, onError: (_) {});
 
   /// Retour d'articles (ADMIN, P1 bis n°21l), puis vente et retours relus.
@@ -545,6 +552,70 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// CORRIGER L'ENCAISSÉ (ADMIN, décision MEDMEDBEN du 2026-12-19) : à toute
+  /// date, même avec des retours ; 0 = le client n'a rien versé. L'écart
+  /// passe par la caisse ouverte, le reste devient une dette.
+  Future<void> _correctPaid() async {
+    final amount = await askAmount(
+      context,
+      title: 'Corriger l’encaissé de ${_sale.invoiceNumber ?? _sale.number}',
+      label: 'Argent réellement versé à la vente',
+      confirm: 'Corriger',
+      help:
+          'Enregistré : ${formatDA(_sale.paidAmount)} sur '
+          '${formatDA(_sale.totalTtc)}. 0 = rien versé. L’écart passe par la '
+          'caisse ouverte ; le reste devient une dette.',
+      initial: _sale.paidAmount,
+    );
+    if (amount == null || amount == _sale.paidAmount || !mounted) return;
+    await _run(() async {
+      final fresh = await ref
+          .read(salesApiProvider)
+          .correctPaid(_sale.id, amount);
+      ref
+        ..invalidate(salesHistoryProvider)
+        ..invalidate(currentCashSessionProvider);
+      if (mounted) {
+        setState(() {
+          _sale = fresh;
+          _payments = ref.read(salesApiProvider).salePayments(_sale.id);
+        });
+      }
+    });
+  }
+
+  /// ANNULER UN RETOUR de ce bon (ADMIN, 2026-12-19).
+  Future<void> _cancelReturn(SaleReturn r) async {
+    if (!await showAmpereConfirmDialog(
+      context,
+      title: 'Annuler le retour ${r.creditNoteNumber ?? r.number} ?',
+      body:
+          'Les articles ressortent du stock et '
+          '${r.refundMethod == 'ESPECES' ? 'les ${formatDA(r.totalTtc)} rendus reviennent dans la caisse ouverte' : 'la dette remonte de ${formatDA(r.totalTtc)}'}. '
+          'Le retour reste dans l’historique, marqué annulé.',
+      confirmLabel: 'Annuler le retour',
+    )) {
+      return;
+    }
+    await _run(() async {
+      final api = ref.read(salesApiProvider);
+      await api.cancelReturn(r.id);
+      final fresh = await api.sale(_sale.id);
+      ref
+        ..invalidate(salesHistoryProvider)
+        ..invalidate(returnsHistoryProvider)
+        ..invalidate(currentCashSessionProvider);
+      if (mounted) {
+        setState(() {
+          _sale = fresh;
+          _returns = api.saleReturns(_sale.id);
+          _payments = api.salePayments(_sale.id);
+        });
+        _watchReturns();
+      }
+    });
   }
 
   /// Régler le reste dû du bon — client ou client de passage.
@@ -701,13 +772,13 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
                     [
                       if (sale.editedAt case final at?)
                         'Modifié le ${formatDateTime(at.toLocal())}',
-                      if (sale.canEdit)
-                        'modifiable jusqu’au ${formatDateTime(sale.editableUntil!.toLocal())}'
+                      if (widget.rights.canEditSale(sale))
+                        'modifiable'
                       else
                         'bon définitif',
                     ].join(' · '),
                     style: AmpereType.meta.copyWith(
-                      color: sale.canEdit
+                      color: widget.rights.canEditSale(sale)
                           ? AmpereColors.of(context).warn
                           : AmpereColors.of(context).ink3,
                     ),
@@ -832,9 +903,29 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
                                 '${r.creditNoteNumber ?? r.number} · '
                                 '${formatDateTime(r.createdAt)} · '
                                 '${formatDA(r.totalTtc)} · '
-                                '${r.refundMethod == 'ESPECES' ? 'remboursé' : 'déduit de la dette'}',
+                                '${r.refundMethod == 'ESPECES' ? 'remboursé' : 'déduit de la dette'}'
+                                '${r.cancelledAt == null ? '' : ' · ANNULÉ'}',
+                                style: r.cancelledAt == null
+                                    ? null
+                                    : TextStyle(
+                                        color: AmpereColors.of(context).ink3,
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
                               ),
                             ),
+                            if (widget.rights.canReturn &&
+                                r.cancelledAt == null)
+                              IconButton(
+                                tooltip: 'Annuler ce retour',
+                                icon: Icon(
+                                  LucideIcons.undo2,
+                                  size: 18,
+                                  color: AmpereColors.of(context).error,
+                                ),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _cancelReturn(r),
+                              ),
                             IconButton(
                               tooltip: 'Imprimer l’avoir',
                               icon: const Icon(Icons.print_outlined, size: 18),
@@ -869,7 +960,7 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
       actions: [
         // Gestes en COULEUR (demande du 2026-12-07) : bleu retour, rouge
         // annulation, orange modification, vert impression.
-        if (widget.rights.canCancelSales && !cancelled)
+        if (widget.rights.canReturn && !cancelled)
           _ColoredAction(
             color: colors.info,
             icon: LucideIcons.undo2,
@@ -896,13 +987,24 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
             label: 'Régler ${formatDA(sale.remainingAmount)}',
             onPressed: _busy ? null : _settle,
           ),
-        // Modification du bon (3 jours, décision du 2026-12-07).
-        if (widget.rights.canSell && sale.canEdit && !_hasReturns)
+        // Modification du bon : 3 jours pour le vendeur (2026-12-07), toute
+        // date pour l'admin (2026-12-19).
+        if (widget.rights.canSell &&
+            widget.rights.canEditSale(sale) &&
+            !_hasReturns)
           _ColoredAction(
             color: colors.warn,
             icon: LucideIcons.pencilLine,
             label: 'Modifier le bon',
             onPressed: _busy ? null : _edit,
+          ),
+        // Corriger l'argent versé : qui vend, toute date, même avec retours.
+        if (widget.rights.canReturn && !cancelled)
+          _ColoredAction(
+            color: colors.warn,
+            icon: LucideIcons.banknote,
+            label: 'Corriger l’encaissé',
+            onPressed: _busy ? null : _correctPaid,
           ),
         if (widget.rights.canCancelSales)
           _ColoredAction(

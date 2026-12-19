@@ -1508,6 +1508,10 @@ model SaleReturn {
   /// Jour où le retour BAISSE le chiffre d'affaires : celui du retour, ou,
   /// pour un retour libre, la date d'achat déclarée.
   revenueAt        DateTime     @default(now())
+  /// Retour ANNULÉ par l'admin (décision MEDMEDBEN du 2026-12-19) : stock
+  /// ressorti et argent corrigé par des opérations inverses ; il ne compte plus
+  /// nulle part mais reste dans l'historique (numéro sans trou, audit).
+  cancelledAt      DateTime?
 
   sale          Sale?            @relation(fields: [saleId], references: [id])
   user          User             @relation(fields: [userId], references: [id])

@@ -162,7 +162,7 @@ export class DashboardService {
         SELECT to_char((r."revenueAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
                COALESCE(SUM(r."totalTtc"), 0) AS "revenue"
         FROM "SaleReturn" r LEFT JOIN "Sale" s ON s."id" = r."saleId"
-        WHERE r."revenueAt" >= ${since}
+        WHERE r."revenueAt" >= ${since} AND r."cancelledAt" IS NULL
           AND (r."saleId" IS NULL OR s."status"::text = 'VALIDEE') ${returnMineSql}
         GROUP BY 1`,
       // Produits les plus vendus (CA des ventes validées ; les retours ne sont

@@ -113,7 +113,11 @@ export class SaleReturnsService {
       where: { id: saleId },
       include: { lines: true },
     });
-    if (!sale) {
+    // Le vendeur : retours sur SES ventes seulement (2026-12-19).
+    if (
+      !sale ||
+      (sale.userId !== user.id && !user.roles.includes(RoleCode.ADMIN))
+    ) {
       throw new BusinessException(
         ErrorCode.NOT_FOUND,
         'Vente introuvable',
@@ -134,7 +138,7 @@ export class SaleReturnsService {
     // Quantités et montants déjà rendus, par ligne vendue.
     const previous = await tx.saleReturnLine.groupBy({
       by: ['saleLineId'],
-      where: { saleLine: { saleId } },
+      where: { saleLine: { saleId }, saleReturn: { cancelledAt: null } },
       _sum: { quantity: true, lineTotalHt: true, lineTaxAmount: true },
     });
     const already = new Map(previous.map((p) => [p.saleLineId, p._sum]));
@@ -502,6 +506,143 @@ export class SaleReturnsService {
     );
   }
 
+  /// ANNULATION d'un retour par l'admin (décision MEDMEDBEN du 2026-12-19).
+  /// Jamais de suppression (règle 7) : dans UNE transaction, les articles
+  /// ressortent du stock (mouvement inverse), l'argent revient — remboursé en
+  /// espèces : entrée dans la caisse ouverte ; déduit de la dette : l'avoir
+  /// est contre-passé — et le retour ne compte plus nulle part. Son numéro (et
+  /// son avoir) restent dans l'historique, marqués annulés.
+  async cancel(
+    id: string,
+    user: AuthenticatedUser,
+    actor: ActorContext,
+  ): Promise<SaleReturnDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const refuse = (message: string): never => {
+        throw new BusinessException(
+          ErrorCode.INVALID_STATE_TRANSITION,
+          message,
+          HttpStatus.CONFLICT,
+        );
+      };
+      const head = await tx.saleReturn.findUnique({
+        where: { id },
+        select: {
+          saleId: true,
+          userId: true,
+          sale: { select: { userId: true } },
+        },
+      });
+      // Le vendeur : les retours de SES ventes, ou ses retours libres.
+      if (
+        !head ||
+        ((head.sale?.userId ?? head.userId) !== user.id &&
+          !user.roles.includes(RoleCode.ADMIN))
+      ) {
+        throw new BusinessException(
+          ErrorCode.NOT_FOUND,
+          'Retour introuvable',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      // Verrous Vente → Client → Retour : l'ordre des retours.
+      if (head.saleId) {
+        await tx.$queryRaw`SELECT "id" FROM "Sale" WHERE "id" = ${head.saleId}::uuid FOR UPDATE`;
+        const sale = await tx.sale.findUniqueOrThrow({
+          where: { id: head.saleId },
+        });
+        if (sale.deletedAt || sale.status !== 'VALIDEE') {
+          refuse('Le bon de ce retour est annulé ou supprimé');
+        }
+        if (sale.customerId) {
+          await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${sale.customerId}::uuid FOR UPDATE`;
+        }
+      }
+      await tx.$queryRaw`SELECT "id" FROM "SaleReturn" WHERE "id" = ${id}::uuid FOR UPDATE`;
+      const row = await tx.saleReturn.findUniqueOrThrow({
+        where: { id },
+        include: { lines: true, creditPayment: true },
+      });
+      if (row.cancelledAt) refuse('Ce retour est déjà annulé');
+
+      // Argent : l'inverse exact du retour.
+      let cashSessionId: string | null = null;
+      if (row.refundMethod === 'ESPECES' && row.totalTtc > 0) {
+        const session = await CashSessionsService.ensureOpenSession(
+          tx,
+          user.id,
+        );
+        await CashSessionsService.deposit(tx, session, {
+          userId: user.id,
+          amount: row.totalTtc,
+          note: `Annulation du retour ${row.number}`,
+          saleId: row.saleId ?? undefined,
+        });
+        cashSessionId = session.id;
+      }
+      let reversalId: string | null = null;
+      if (row.refundMethod === 'DETTE' && row.creditPayment) {
+        // La dette déduite revient : contre-passation de l'avoir.
+        const reversal = await tx.customerPayment.create({
+          data: {
+            customerId: row.creditPayment.customerId,
+            saleId: row.creditPayment.saleId,
+            userId: user.id,
+            amount: -row.creditPayment.amount,
+            method: row.creditPayment.method,
+            note: `Annulation du retour ${row.number}`,
+            reversesPaymentId: row.creditPayment.id,
+          },
+        });
+        reversalId = reversal.id;
+      }
+
+      // Stock : les articles ressortent, par produit (ordre de verrouillage
+      // stable, comme la vente).
+      for (const l of [...row.lines].sort((a, b) =>
+        a.productId.localeCompare(b.productId),
+      )) {
+        await this.ledger.applyMovement(tx, {
+          productId: l.productId,
+          locationId: row.locationId,
+          quantity: l.quantity.negated(),
+          type: 'RETOUR_CLIENT',
+          operationType: 'SALE_RETURN',
+          operationId: row.id,
+          userId: user.id,
+          comment: `Annulation du retour ${row.number}`,
+        });
+      }
+
+      const cancelled = await tx.saleReturn.update({
+        where: { id },
+        data: { cancelledAt: new Date() },
+        include: { lines: true },
+      });
+      await writeAudit(tx, actor, {
+        action: 'CANCEL',
+        entityType: 'SaleReturn',
+        entityId: id,
+        oldValue: {
+          number: row.number,
+          creditNoteNumber: row.creditNoteNumber,
+          refundMethod: row.refundMethod,
+          totalTtc: row.totalTtc,
+          lines: row.lines.map((l) => ({
+            productId: l.productId,
+            quantity: formatQuantity(l.quantity),
+          })),
+        },
+        newValue: {
+          cancelledAt: cancelled.cancelledAt?.toISOString() ?? null,
+          cashSessionId,
+          reversalId,
+        },
+      });
+      return SaleReturnsService.toDto(cancelled);
+    });
+  }
+
   /// Ce que la vente a réellement encaissé et garde (payé − remboursé), et ce
   /// qu'elle doit encore — mêmes composantes que partout. Les avoirs DETTE sont
   /// des règlements : retirés de l'encaissé réel. Sous le verrou de la vente.
@@ -515,7 +656,7 @@ export class SaleReturnsService {
         _sum: { amount: true },
       }),
       tx.saleReturn.aggregate({
-        where: { saleId: sale.id },
+        where: { saleId: sale.id, cancelledAt: null },
         _sum: { totalTtc: true },
       }),
       // Anciens chèques pas encore encaissés (fonctionnalité retirée le
@@ -611,6 +752,7 @@ export class SaleReturnsService {
       reason: r.reason,
       createdAt: r.createdAt,
       revenueAt: r.revenueAt,
+      cancelledAt: r.cancelledAt,
       lines: r.lines.map((l) => ({
         saleLineId: l.saleLineId,
         productId: l.productId,
@@ -682,7 +824,9 @@ export class SaleReturnsService {
     ]);
     const credit = row.creditNoteNumber;
     const pdf = await renderA4Document({
-      title: credit ? 'FACTURE D’AVOIR' : 'BON DE RETOUR',
+      title:
+        (credit ? 'FACTURE D’AVOIR' : 'BON DE RETOUR') +
+        (row.cancelledAt ? ' — ANNULÉ' : ''),
       pdfTitle: credit ? `Avoir ${credit}` : `Retour ${row.number}`,
       number: credit ?? row.number,
       meta: [
@@ -750,6 +894,7 @@ export class SaleReturnsService {
       reason: row.reason,
       createdAt: row.createdAt,
       revenueAt: row.revenueAt,
+      cancelledAt: row.cancelledAt,
       lines: row.lines.map((l) => ({
         saleLineId: l.saleLineId,
         productId: l.productId,

@@ -299,7 +299,9 @@ describe('Retours client (e2e)', () => {
     });
   });
 
-  it('ADMIN seul ; ligne étrangère refusée', async () => {
+  /// Depuis le 2026-12-19, le vendeur fait les retours de SES ventes : celle
+  /// d'un autre lui est introuvable (404).
+  it('vendeur : pas sur la vente d’un autre ; ligne étrangère refusée', async () => {
     const { sale, lineId } = await sell();
     await as(tokens.vendeur)
       .post(`/api/sales/${sale.id}/returns`)
@@ -309,7 +311,7 @@ describe('Retours client (e2e)', () => {
         refundMethod: 'ESPECES',
         reason: 'Essai',
       })
-      .expect(403);
+      .expect(404);
     const other = await sell();
     await giveBack(sale.id, other.lineId, '1', 'ESPECES').expect(422);
   });

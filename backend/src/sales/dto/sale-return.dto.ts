@@ -94,7 +94,10 @@ export class CreateFreeReturnDto {
   @ClientMutationId()
   clientMutationId!: string;
 
-  @ApiProperty({ example: '2026-12-01', description: 'Jour d’achat (AAAA-MM-JJ).' })
+  @ApiProperty({
+    example: '2026-12-01',
+    description: 'Jour d’achat (AAAA-MM-JJ).',
+  })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   purchasedAt!: string;
 
@@ -143,6 +146,11 @@ export class SaleReturnDto {
   @ApiProperty() reason!: string;
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ description: 'Jour où il baisse le CA.' }) revenueAt!: Date;
+  @ApiProperty({
+    nullable: true,
+    description: 'Retour annulé par l’admin : il ne compte plus nulle part.',
+  })
+  cancelledAt!: Date | null;
   @ApiProperty({ type: [SaleReturnLineDto] }) lines!: SaleReturnLineDto[];
 }
 
@@ -178,6 +186,7 @@ export class SaleReturnHistoryDto {
   @ApiProperty() reason!: string;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() revenueAt!: Date;
+  @ApiProperty({ nullable: true }) cancelledAt!: Date | null;
   @ApiProperty({ type: [SaleReturnHistoryLineDto] })
   lines!: SaleReturnHistoryLineDto[];
 }

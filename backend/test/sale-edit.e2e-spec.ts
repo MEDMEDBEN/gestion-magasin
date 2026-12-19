@@ -261,44 +261,195 @@ describe('Modification de bon (e2e)', () => {
     expect(await stockOf(productId)).toBe('9.000');
   });
 
-  it('refus : après 3 jours, après un retour, bon d’un autre vendeur', async () => {
-    const old = await sell();
-    await prisma.sale.update({
-      where: { id: old.sale.id },
-      data: { soldAt: new Date(Date.now() - 4 * 24 * 3600 * 1000) },
-    });
+  /// Main libre (décision MEDMEDBEN du 2026-12-19) : plus de délai, le
+  /// vendeur baisse SES bons ; un bon avec retours reste figé tant que ses
+  /// retours ne sont pas annulés ; jamais le bon d'un autre.
+  it('main libre : toute date, le vendeur baisse SON bon ; retours d’abord annulés', async () => {
     const body = (productId: string) => ({
       lines: [{ productId, quantity: '1', unitPriceHt: 145000 }],
       paidAmount: 145000,
     });
-    const late = await edit(old.sale.id, body(old.productId)).expect(409);
-    expect(late.body.message).toMatch(/définitif/);
+    const old = await sell();
+    await prisma.sale.update({
+      where: { id: old.sale.id },
+      data: { soldAt: new Date(Date.now() - 40 * 24 * 3600 * 1000) },
+    });
+    await edit(old.sale.id, body(old.productId)).expect(200);
+    expect(await stockOf(old.productId)).toBe('9.000');
 
     const ret = await sell();
-    await as(tokens.admin)
-      .post(`/api/sales/${ret.sale.id}/returns`)
-      .send({
-        id: randomUUID(),
-        lines: [{ saleLineId: ret.lineId, quantity: '1' }],
-        refundMethod: 'ESPECES',
-      })
-      .expect(201);
+    const done = await giveBack(ret.sale.id, ret.lineId, '1', 'ESPECES').expect(
+      201,
+    );
     await edit(ret.sale.id, body(ret.productId)).expect(409);
+    // Le retour annulé, le bon redevient modifiable.
+    await as(tokens.admin)
+      .post(`/api/sales/returns/${done.body.id}/cancel`)
+      .expect(201);
+    await edit(ret.sale.id, body(ret.productId)).expect(200);
+    expect(await stockOf(ret.productId)).toBe('9.000');
 
-    // Un vendeur ne BAISSE pas un bon (ce serait un retour) : 403.
+    // Le vendeur BAISSE son propre bon, même ancien : permis, tracé.
     const mine = await sell();
     await prisma.sale.update({
       where: { id: mine.sale.id },
-      data: { userId: userIds[1] },
+      data: {
+        userId: userIds[1],
+        soldAt: new Date(Date.now() - 10 * 24 * 3600 * 1000),
+      },
     });
-    await edit(mine.sale.id, body(mine.productId), tokens.vendeur).expect(403);
-    expect(await stockOf(mine.productId)).toBe('7.000');
+    const before = await drawer();
+    await edit(mine.sale.id, body(mine.productId), tokens.vendeur).expect(200);
+    expect(await stockOf(mine.productId)).toBe('9.000');
+    expect(await drawer()).toBe(before - 290000);
 
     const other = await sell();
     await edit(other.sale.id, body(other.productId), tokens.vendeur).expect(
       404,
     );
     expect(await stockOf(other.productId)).toBe('7.000');
+  });
+
+  it('corriger l’encaissé : jusqu’à zéro, même avec un retour, dette et caisse suivent', async () => {
+    const { sale, lineId, productId } = await sell();
+    // Retour d'1 article par DETTE impossible (rien dû) : en espèces.
+    await giveBack(sale.id, lineId, '1', 'ESPECES').expect(201);
+    const paid = (amount: number, token = tokens.admin) =>
+      as(token).put(`/api/sales/${sale.id}/paid`).send({ paidAmount: amount });
+    // Au moins ce qui a déjà été rendu en espèces (1 450,00).
+    await paid(100000).expect(409);
+    const before = await drawer();
+    const res = await paid(145000).expect(200);
+    expect(res.body).toMatchObject({
+      paidAmount: 145000,
+      remainingAmount: 290000,
+    });
+    expect(res.body.dueDate).toBeTruthy();
+    expect(await drawer()).toBe(before - 290000);
+    // Rejouer la même valeur ne bouge rien.
+    await paid(145000).expect(200);
+    expect(await drawer()).toBe(before - 290000);
+    // Au plus le total du bon.
+    await paid(435001).expect(409);
+    expect(await stockOf(productId)).toBe('8.000');
+
+    // Bon d'un autre : 404 pour le vendeur ; le sien : permis, jusqu'à 0.
+    await paid(200000, tokens.vendeur).expect(404);
+    const mine = await sell();
+    await prisma.sale.update({
+      where: { id: mine.sale.id },
+      data: { userId: userIds[1] },
+    });
+    const zero = await as(tokens.vendeur)
+      .put(`/api/sales/${mine.sale.id}/paid`)
+      .send({ paidAmount: 0 })
+      .expect(200);
+    expect(zero.body).toMatchObject({ paidAmount: 0, remainingAmount: 435000 });
+    const audit = await prisma.auditLog.findFirst({
+      where: { entityId: mine.sale.id, action: 'UPDATE' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(audit?.oldValue).toMatchObject({ paidAmount: 435000 });
+    expect(audit?.newValue).toMatchObject({ paidAmount: 0 });
+  });
+
+  it('annuler un retour : stock ressorti, caisse ou dette remises, plus compté', async () => {
+    // Espèces : l'argent rendu revient dans la caisse.
+    const cash = await sell();
+    const before = await drawer();
+    const r1 = await giveBack(cash.sale.id, cash.lineId, '2', 'ESPECES').expect(
+      201,
+    );
+    expect(await stockOf(cash.productId)).toBe('9.000');
+    expect(await drawer()).toBe(before - 290000);
+    const c1 = await as(tokens.admin)
+      .post(`/api/sales/returns/${r1.body.id}/cancel`)
+      .expect(201);
+    expect(c1.body.cancelledAt).toBeTruthy();
+    expect(await stockOf(cash.productId)).toBe('7.000');
+    expect(await drawer()).toBe(before);
+    const seen = (
+      await as(tokens.admin).get(`/api/sales/${cash.sale.id}`).expect(200)
+    ).body;
+    expect(seen.returnedTtc).toBe(0);
+    // Deux fois : 409 ; les quantités se rendent à nouveau.
+    await as(tokens.admin)
+      .post(`/api/sales/returns/${r1.body.id}/cancel`)
+      .expect(409);
+    await giveBack(cash.sale.id, cash.lineId, '3', 'ESPECES').expect(201);
+
+    // Dette : l'avoir est contre-passé, le reste dû remonte.
+    const credit = await sell(true);
+    const r2 = await giveBack(
+      credit.sale.id,
+      credit.lineId,
+      '1',
+      'DETTE',
+    ).expect(201);
+    const due = async () =>
+      (await as(tokens.admin).get(`/api/sales/${credit.sale.id}`).expect(200))
+        .body.remainingAmount as number;
+    expect(await due()).toBe(290000);
+    await as(tokens.admin)
+      .post(`/api/sales/returns/${r2.body.id}/cancel`)
+      .expect(201);
+    expect(await due()).toBe(435000);
+    expect(await stockOf(credit.productId)).toBe('7.000');
+
+    // Le vendeur : ses retours seulement.
+    const theirs = await sell();
+    const r3 = await giveBack(
+      theirs.sale.id,
+      theirs.lineId,
+      '1',
+      'ESPECES',
+    ).expect(201);
+    await as(tokens.vendeur)
+      .post(`/api/sales/returns/${r3.body.id}/cancel`)
+      .expect(404);
+  });
+
+  it('le vendeur fait les retours de SES ventes, et des retours libres', async () => {
+    const mine = await sell();
+    await prisma.sale.update({
+      where: { id: mine.sale.id },
+      data: { userId: userIds[1] },
+    });
+    const send = (saleId: string, lineId: string) =>
+      as(tokens.vendeur)
+        .post(`/api/sales/${saleId}/returns`)
+        .send({
+          id: randomUUID(),
+          lines: [{ saleLineId: lineId, quantity: '1' }],
+          refundMethod: 'ESPECES',
+          reason: 'Erreur',
+        });
+    const done = await send(mine.sale.id, mine.lineId).expect(201);
+    expect(await stockOf(mine.productId)).toBe('8.000');
+    await as(tokens.vendeur)
+      .post(`/api/sales/returns/${done.body.id}/cancel`)
+      .expect(201);
+    expect(await stockOf(mine.productId)).toBe('7.000');
+
+    const other = await sell();
+    await send(other.sale.id, other.lineId).expect(404);
+
+    const free = await as(tokens.vendeur)
+      .post('/api/sales/returns')
+      .send({
+        id: randomUUID(),
+        clientMutationId: randomUUID(),
+        purchasedAt: new Date().toLocaleDateString('en-CA', {
+          timeZone: 'Africa/Algiers',
+        }),
+        lines: [
+          { productId: other.productId, quantity: '1', unitPrice: 145000 },
+        ],
+        reason: 'Retour sans bon',
+      })
+      .expect(201);
+    expect(free.body.saleId).toBeNull();
+    expect(await stockOf(other.productId)).toBe('8.000');
   });
 
   it('historique = rapport : CA net des retours, bon modifié recompté', async () => {
@@ -474,7 +625,8 @@ describe('Modification de bon (e2e)', () => {
       lines: [{ productId: p, quantity: '2', unitPrice: 145000 }],
       reason: 'Sans ticket',
     };
-    await as(tokens.vendeur).post('/api/sales/returns').send(body).expect(403);
+    // Le vendeur aussi fait des retours libres depuis le 2026-12-19 (testé
+    // plus haut) ; ici l'admin.
     const res = await as(tokens.admin)
       .post('/api/sales/returns')
       .send(body)
@@ -492,9 +644,16 @@ describe('Modification de bon (e2e)', () => {
       .query({ from: day, to: day })
       .expect(200);
     expect(list.body.map((r: { id: string }) => r.id)).toContain(body.id);
+    await as(tokens.admin).get(`/api/sales/returns/${body.id}/pdf`).expect(200);
+    // Annulé (2026-12-19) : stock, caisse et CA du jour d'achat reviennent.
     await as(tokens.admin)
-      .get(`/api/sales/returns/${body.id}/pdf`)
-      .expect(200);
+      .post(`/api/sales/returns/${body.id}/cancel`)
+      .expect(201);
+    expect(await stockOf(p)).toBe('10.000');
+    expect(await drawer()).toBe(before);
+    expect(await reportOf(day)).toEqual(start);
+    // Toujours imprimable, marqué annulé.
+    await as(tokens.admin).get(`/api/sales/returns/${body.id}/pdf`).expect(200);
     // Date d'achat future : refusée.
     await as(tokens.admin)
       .post('/api/sales/returns')

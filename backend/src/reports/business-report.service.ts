@@ -81,6 +81,7 @@ export class BusinessReportService {
         FROM "SaleReturn" r
         WHERE "revenueAt" >= ${period.from}
           AND "revenueAt" < ${period.toExclusive}
+          AND r."cancelledAt" IS NULL
           AND (r."saleId" IS NULL OR EXISTS (SELECT 1 FROM "Sale" s WHERE s."id" = r."saleId" AND s."status"::text = 'VALIDEE'))
         GROUP BY 1
       `,
@@ -228,6 +229,8 @@ export class BusinessReportService {
   ): Prisma.SaleReturnWhereInput {
     return {
       ...(range && { revenueAt: range }),
+      // Retour annulé par l'admin (2026-12-19) : il ne baisse plus rien.
+      cancelledAt: null,
       OR: [
         { sale: { ...scope, status: 'VALIDEE' } },
         ...(free ? [{ saleId: null, ...free }] : []),

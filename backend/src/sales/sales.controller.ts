@@ -35,6 +35,7 @@ import { CanonicalUuidPipe } from '../common/canonical-uuid.pipe';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { PERMISSIONS } from '../common/permissions';
 import {
+  CorrectSalePaidDto,
   CreateSaleDto,
   EditSaleDto,
   SalePaymentDto,
@@ -149,8 +150,9 @@ export class SalesController {
 
   /// RETOUR LIBRE, sans bon (ADMIN, comme tout retour) : stock, remboursement
   /// en espèces, CA baissé au jour d'achat déclaré.
-  @Roles(RoleCode.ADMIN)
-  @RequirePermissions(PERMISSIONS.SALE_CANCEL)
+  // Vendeur compris, sur SES ventes (décision MEDMEDBEN du 2026-12-19).
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
   @Post('returns')
   @ApiOperation({ summary: 'Retour libre (sans bon)' })
   @ApiCreatedResponse({ type: SaleReturnDto })
@@ -160,6 +162,53 @@ export class SalesController {
     @Ip() ip: string,
   ): Promise<SaleReturnDto> {
     return this.returns.createFree(dto, user, {
+      userId: user.id,
+      ipAddress: ip,
+    });
+  }
+
+  /// ANNULER UN RETOUR (ADMIN, décision MEDMEDBEN du 2026-12-19) : stock
+  /// ressorti, argent remis (caisse ouverte ou dette), plus compté nulle part.
+  /// Déclarée AVANT `:id`.
+  // Vendeur compris, sur SES ventes (décision MEDMEDBEN du 2026-12-19).
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
+  @Post('returns/:returnId/cancel')
+  @ApiOperation({ summary: 'Annule un retour client (opérations inverses)' })
+  @ApiOkResponse({ type: SaleReturnDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  cancelReturn(
+    @Param('returnId', CanonicalUuidPipe) returnId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ): Promise<SaleReturnDto> {
+    return this.returns.cancel(returnId, user, {
+      userId: user.id,
+      ipAddress: ip,
+    });
+  }
+
+  /// CORRIGER L'ENCAISSÉ d'un bon (ADMIN, décision MEDMEDBEN du 2026-12-19) :
+  /// toute date, même avec des retours ; jusqu'à zéro.
+  // Vendeur compris, sur SES ventes (décision MEDMEDBEN du 2026-12-19).
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
+  @Put(':id/paid')
+  @ApiOperation({
+    summary: 'Corrige l’argent versé à la vente (0 = rien versé)',
+    description:
+      'L’écart passe par la caisse ouverte ; le reste dû devient une dette. ' +
+      'Ancienne et nouvelle valeur au journal d’audit.',
+  })
+  @ApiOkResponse({ type: SaleDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  correctPaid(
+    @Param('id', CanonicalUuidPipe) id: string,
+    @Body() dto: CorrectSalePaidDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ): Promise<SaleDto> {
+    return this.sales.correctPaid(id, dto.paidAmount, user, {
       userId: user.id,
       ipAddress: ip,
     });
@@ -288,8 +337,9 @@ export class SalesController {
 
   /// Retour d'articles d'une vente : ADMIN (`sale.cancel`) — de l'argent sort
   /// ou une dette baisse. Idempotent (`clientMutationId`).
-  @Roles(RoleCode.ADMIN)
-  @RequirePermissions(PERMISSIONS.SALE_CANCEL)
+  // Vendeur compris, sur SES ventes (décision MEDMEDBEN du 2026-12-19).
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
   @Post(':id/returns')
   @ApiOperation({
     summary: 'Retour client (partiel) : stock, remboursement, avoir',

@@ -185,6 +185,19 @@ class SalesApi {
   Future<Sale> cancelSale(String saleId) =>
       _post('/sales/$saleId/cancel', null, Sale.fromJson);
 
+  /// Corrige l'argent versé à la vente (ADMIN, 2026-12-19) : 0 = rien versé.
+  Future<Sale> correctPaid(String saleId, int paidAmount) => guardApi(() async {
+    final response = await _dio.put<Map<String, dynamic>>(
+      '/sales/$saleId/paid',
+      data: {'paidAmount': paidAmount},
+    );
+    return Sale.fromJson(response.data!);
+  });
+
+  /// Annule un retour (ADMIN, 2026-12-19) : stock ressorti, argent remis.
+  Future<SaleReturn> cancelReturn(String returnId) =>
+      _post('/sales/returns/$returnId/cancel', null, SaleReturn.fromJson);
+
   Future<Sale> issueInvoice(String saleId) =>
       _post('/sales/$saleId/invoice', null, Sale.fromJson);
 

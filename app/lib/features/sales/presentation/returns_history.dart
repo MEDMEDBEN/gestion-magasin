@@ -33,6 +33,9 @@ class ReturnRecord {
       revenueAt = DateTime.parse(
         (j['revenueAt'] ?? j['createdAt']) as String,
       ),
+      cancelledAt = j['cancelledAt'] == null
+          ? null
+          : DateTime.parse(j['cancelledAt'] as String),
       lines = [
         for (final l in j['lines'] as List)
           (
@@ -59,9 +62,13 @@ class ReturnRecord {
 
   /// Jour où il baisse le CA (date d'achat d'un retour libre).
   final DateTime revenueAt;
+
+  /// Retour annulé par l'admin (2026-12-19) : il ne compte plus.
+  final DateTime? cancelledAt;
   final List<({String name, String quantity, int total})> lines;
 
   String get label => creditNoteNumber ?? number;
+  bool get cancelled => cancelledAt != null;
 }
 
 typedef ReturnsFilter = ({String q, HistoryPeriod period});
@@ -120,6 +127,49 @@ Future<void> printReturnRecord(
 void _say(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
+/// ANNULER UN RETOUR (ADMIN, décision MEDMEDBEN du 2026-12-19) : le serveur
+/// ressort les articles du stock et remet l'argent (caisse ou dette).
+Future<void> cancelReturnRecord(
+  BuildContext context,
+  WidgetRef ref,
+  ReturnRecord r,
+) async {
+  final money = r.cash
+      ? 'les ${formatDA(r.totalTtc)} rendus reviennent dans la caisse ouverte'
+      : 'la dette du client remonte de ${formatDA(r.totalTtc)}';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Annuler le retour ${r.label} ?'),
+      content: Text(
+        'Les articles ressortent du stock et $money. '
+        'Le retour reste dans l’historique, marqué annulé.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Garder le retour'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Annuler le retour'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  try {
+    await ref.read(salesApiProvider).cancelReturn(r.id);
+    ref
+      ..invalidate(returnsHistoryProvider)
+      ..invalidate(salesHistoryProvider)
+      ..invalidate(currentCashSessionProvider);
+    if (context.mounted) _say(context, 'Retour ${r.label} annulé.');
+  } on ApiException catch (e) {
+    if (context.mounted) _say(context, e.userMessage);
+  }
+}
+
 /// « Nouveau retour » (ADMIN) depuis l'historique des ventes.
 Future<void> newSaleReturn(BuildContext context, WidgetRef ref) async {
   final done = await startSaleReturn(context, ref);
@@ -142,15 +192,24 @@ Future<void> newSaleReturn(BuildContext context, WidgetRef ref) async {
 
 /// Un RETOUR dans l'historique des ventes : en BLEU, montant en moins.
 class ReturnTile extends StatelessWidget {
-  const ReturnTile({super.key, required this.r, required this.onPrint});
+  const ReturnTile({
+    super.key,
+    required this.r,
+    required this.onPrint,
+    this.onCancel,
+  });
 
   final ReturnRecord r;
   final VoidCallback onPrint;
 
+  /// ADMIN seulement ; jamais sur un retour déjà annulé.
+  final VoidCallback? onCancel;
+
   @override
   Widget build(BuildContext context) {
     final colors = AmpereColors.of(context);
-    final tone = colors.info;
+    // Annulé : gris, il ne compte plus.
+    final tone = r.cancelled ? colors.ink3 : colors.info;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
@@ -182,7 +241,12 @@ class ReturnTile extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       '−${formatDA(r.totalTtc)}',
-                      style: AmpereType.bodyStrong.copyWith(color: tone),
+                      style: AmpereType.bodyStrong.copyWith(
+                        color: tone,
+                        decoration: r.cancelled
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
                     ),
                   ],
                 ),
@@ -208,6 +272,14 @@ class ReturnTile extends StatelessWidget {
                     'Motif : ${r.reason}',
                     style: AmpereType.meta.copyWith(color: colors.ink3),
                   ),
+                if (r.cancelledAt case final at?)
+                  Text(
+                    'Annulé le ${formatDateTime(at.toLocal())}',
+                    style: AmpereType.meta.copyWith(
+                      color: colors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -216,6 +288,12 @@ class ReturnTile extends StatelessWidget {
             onPressed: onPrint,
             icon: const Icon(LucideIcons.printer, size: 18),
           ),
+          if (onCancel != null && !r.cancelled)
+            IconButton(
+              tooltip: 'Annuler le retour',
+              onPressed: onCancel,
+              icon: Icon(LucideIcons.undo2, size: 18, color: colors.error),
+            ),
         ],
       ),
     );

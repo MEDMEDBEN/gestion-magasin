@@ -101,7 +101,11 @@ aucune migration destructive sans confirmation).
 | Voir le total acheté / payé d'un client (un chiffre d'affaires) | ✅ | ❌ (`null`) | ❌ (`null`) |
 | Historique des ventes (`GET /sales`, recherche `q`, export, retours) | ✅ toutes, toute période | ✅ les SIENNES, **du jour seulement** (période ignorée, décision du 2026-12-19) | ❌ |
 | Annuler une vente (`POST /sales/:id/cancel`) | ✅ (`sale.cancel`) | ❌ | ❌ |
-| Retour client partiel / facture d'avoir (`POST /sales/:id/returns`) | ✅ (`sale.cancel`) | ❌ (voit les retours de SES ventes) | ❌ |
+| Retour client partiel / facture d'avoir (`POST /sales/:id/returns`) | ✅ | ✅ sur SES ventes (2026-12-19) | ❌ |
+| Retour libre sans bon (`POST /sales/returns`) | ✅ | ✅ (2026-12-19) | ❌ |
+| Annuler un retour (`POST /sales/returns/:id/cancel`) | ✅ | ✅ ses retours (2026-12-19) | ❌ |
+| Modifier un bon (`PUT /sales/:id`), à toute date, y compris le baisser | ✅ tous | ✅ SES bons (2026-12-19 : plus de délai de 3 jours) | ❌ |
+| Corriger l'encaissé d'un bon (`PUT /sales/:id/paid`), même avec retours, jusqu'à 0 | ✅ tous | ✅ SES bons (2026-12-19) | ❌ |
 | Entrée / sortie / prélèvement d'espèces sur SA caisse ouverte (`POST /cash-sessions/:id/movements`) | ✅ (toutes les caisses) | ✅ (`cash.session.manage`, la sienne) | ❌ |
 | Enregistrer paiement client | ✅ | ✅ | ❌ |
 | Consulter l'historique des règlements d'un client | ✅ | ✅ | 👁️ |
@@ -527,3 +531,10 @@ API) ET app :
   produit en Vente.
 - Inchangé : le coût d'achat (`cost.read`, décision du 2026-09-22), le solde d'un client (vente à
   crédit), la caisse ouverte et le rapport Z pour le vendeur qui tient la caisse.
+
+## Main libre sur ventes et retours — décision MEDMEDBEN du 2026-12-19
+
+Qui vend (admin, vendeur) corrige librement : modifier un bon à toute date (le baisser compris), corriger
+l'argent versé (jusqu'à 0, même avec des retours), faire un retour avec ou sans bon, annuler un retour. Le
+vendeur sur SES ventes, l'admin sur toutes. Annuler ou supprimer un bon entier reste à l'admin. Chaque
+correction passe par des opérations inverses tracées (stock, caisse ouverte, dette), jamais par un écrasement.

@@ -403,7 +403,7 @@ export class SalesService {
     const paidLater = new Map(later.map((l) => [l.saleId, l._sum.amount ?? 0]));
     const returns = await this.prisma.saleReturn.groupBy({
       by: ['saleId'],
-      where: { saleId: { in: rows.map((r) => r.id) } },
+      where: { saleId: { in: rows.map((r) => r.id) }, cancelledAt: null },
       _sum: { totalTtc: true },
     });
     const returned = new Map(
@@ -615,7 +615,9 @@ export class SalesService {
     // Des articles sont déjà revenus sur ce ticket, SANS avoir (il n'était
     // pas facturé) : la facture porterait une TVA sur de la marchandise
     // rendue (règle 11). Sous le verrou de la vente, comme les retours.
-    if (await tx.saleReturn.count({ where: { saleId: id } })) {
+    if (
+      await tx.saleReturn.count({ where: { saleId: id, cancelledAt: null } })
+    ) {
       throw new BusinessException(
         ErrorCode.INVALID_STATE_TRANSITION,
         'Des articles de ce ticket ont été rendus : il ne se facture plus',
@@ -681,10 +683,12 @@ export class SalesService {
       };
       if (old.status !== 'VALIDEE')
         refuse('Vente annulée : bon non modifiable');
-      if (Date.now() > old.soldAt.getTime() + SALE_EDIT_WINDOW_MS) {
-        refuse('Plus de 3 jours après la vente : le bon est définitif');
-      }
-      if (await tx.saleReturn.count({ where: { saleId: id } })) {
+      // Plus de délai : un bon se modifie à TOUTE date (décision MEDMEDBEN
+      // du 2026-12-19, qui remplace les 3 jours du 2026-12-07) ; le vendeur
+      // sur ses bons, l'admin sur tous. Chaque modification reste tracée.
+      if (
+        await tx.saleReturn.count({ where: { saleId: id, cancelledAt: null } })
+      ) {
         refuse('Des retours existent sur ce bon : il n’est plus modifiable');
       }
 
@@ -756,29 +760,9 @@ export class SalesService {
 
       // Espèces : seul l'ÉCART passe par la caisse ouverte (caisse unique).
       const cashDelta = paid - old.paidAmount;
-      // BAISSER un bon (total, quantité rendue au stock, espèces rendues)
-      // vaut un retour : réservé à l'admin (`sale.cancel`), comme le retour
-      // et l'annulation — sinon un vendeur viderait la caisse (audit sécu).
-      const fewer = old.lines.some((o) => {
-        const now = lines
-          .filter((l) => l.productId === o.productId)
-          .reduce((sum, l) => sum.add(l.quantity), new Prisma.Decimal(0));
-        const was = old.lines
-          .filter((l) => l.productId === o.productId)
-          .reduce((sum, l) => sum.add(l.quantity), new Prisma.Decimal(0));
-        return now.lessThan(was);
-      });
-      if (
-        (cashDelta < 0 || fewer || totalTtc < old.totalTtc) &&
-        !user.permissions.includes(PERMISSIONS.SALE_CANCEL)
-      ) {
-        throw new BusinessException(
-          ErrorCode.FORBIDDEN_PERMISSION,
-          'Baisser un bon (moins d’articles, prix plus bas, argent rendu) : ' +
-            'réservé à l’administrateur',
-          HttpStatus.FORBIDDEN,
-        );
-      }
+      // BAISSER un bon (moins d'articles, prix plus bas, argent rendu) : permis
+      // au vendeur sur SES bons depuis la décision MEDMEDBEN du 2026-12-19
+      // (« main libre »), comme le retour ; tracé à l'audit (ancien / nouveau).
       let session: { id: string } | null = null;
       if (cashDelta !== 0) {
         const open = await CashSessionsService.ensureOpenSession(tx, user.id);
@@ -831,6 +815,15 @@ export class SalesService {
         });
       }
 
+      // Lignes de retours ANNULÉS (2026-12-19) : détachées des lignes vendues
+      // qui vont être remplacées (le produit et la quantité restent).
+      await tx.saleReturnLine.updateMany({
+        where: {
+          saleLine: { saleId: id },
+          saleReturn: { cancelledAt: { not: null } },
+        },
+        data: { saleLineId: null },
+      });
       await tx.saleLine.deleteMany({ where: { saleId: id } });
       const updated = await tx.sale.update({
         where: { id },
@@ -898,6 +891,125 @@ export class SalesService {
     });
   }
 
+  /// CORRECTION DE L'ENCAISSÉ d'un bon par l'admin (décision MEDMEDBEN du
+  /// 2026-12-19) : à toute date, même avec des retours — « le client n'a rien
+  /// versé », « il a versé 500 et pas 1 000 ». Une transaction : l'écart passe
+  /// par la caisse ouverte (entrée ou sortie nommée, le rapport Z d'une caisse
+  /// déjà clôturée ne change jamais), le reste dû devient une dette (échéance à
+  /// 30 jours si le bon n'en avait pas), ancienne et nouvelle valeur à l'audit.
+  async correctPaid(
+    id: string,
+    paidAmount: number,
+    user: AuthenticatedUser,
+    actor: ActorContext,
+  ): Promise<SaleDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const sale = await SalesService.lockSale(tx, id);
+      SalesService.assertCanSee(sale, user);
+      const old = sale!;
+      const refuse = (message: string): never => {
+        throw new BusinessException(
+          ErrorCode.INVALID_STATE_TRANSITION,
+          message,
+          HttpStatus.CONFLICT,
+        );
+      };
+      if (old.status !== 'VALIDEE' || old.deletedAt) {
+        refuse('Vente annulée : encaissé non modifiable');
+      }
+      if (old.customerId) {
+        await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${old.customerId}::uuid FOR UPDATE`;
+      }
+      const [later, refunded] = await Promise.all([
+        tx.customerPayment.aggregate({
+          where: { saleId: id },
+          _sum: { amount: true },
+        }),
+        tx.saleReturn.aggregate({
+          where: { saleId: id, cancelledAt: null, refundMethod: 'ESPECES' },
+          _sum: { totalTtc: true },
+        }),
+      ]);
+      const paidLater = later._sum.amount ?? 0;
+      const cashRefunded = refunded._sum.totalTtc ?? 0;
+      const ceiling = old.totalTtc - paidLater;
+      if (paidAmount > ceiling) {
+        refuse(
+          `Encaissé : au plus ${formatDA(Math.max(0, ceiling))} ` +
+            '(total du bon moins les règlements faits ensuite)',
+        );
+      }
+      if (paidAmount < cashRefunded) {
+        refuse(
+          `Encaissé : au moins ${formatDA(cashRefunded)}, déjà rendus en ` +
+            'espèces sur des retours de ce bon',
+        );
+      }
+      if (paidAmount === old.paidAmount) return this.toDto(tx, old);
+
+      const debtBefore = old.customerId
+        ? await SalesService.customerDebt(tx, old.customerId)
+        : 0;
+      const delta = paidAmount - old.paidAmount;
+      const session = await CashSessionsService.ensureOpenSession(tx, user.id);
+      if (delta > 0) {
+        await CashSessionsService.recordCashSale(tx, session, {
+          userId: user.id,
+          saleId: id,
+          amount: delta,
+        });
+      } else {
+        await CashSessionsService.withdraw(tx, session, {
+          userId: user.id,
+          amount: -delta,
+          saleId: id,
+          note: `Correction de l’encaissé ${old.number}`,
+        });
+      }
+      const credit = old.totalTtc - paidAmount - paidLater;
+      const updated = await tx.sale.update({
+        where: { id },
+        data: {
+          paidAmount,
+          receivedAmount: null,
+          paymentMethod: paidAmount > 0 ? 'ESPECES' : null,
+          dueDate: SalesService.dueDate(
+            old.dueDate ? localDate(old.dueDate) : undefined,
+            credit,
+            old.soldAt,
+          ),
+          cashSessionId: old.cashSessionId ?? session.id,
+          editedAt: new Date(),
+        },
+        include: SALE_INCLUDE,
+      });
+      // Un acompte général a pu solder ce bon : monter l'encaissé mettrait le
+      // client en avance sans argent reçu pour cela.
+      if (old.customerId) {
+        const after = await SalesService.customerDebt(tx, old.customerId);
+        if (after < 0 && after < debtBefore) {
+          refuse(
+            'Le client a déjà réglé ce bon par un acompte : ' +
+              'cet encaissé le mettrait en avance',
+          );
+        }
+      }
+      await writeAudit(tx, actor, {
+        action: 'UPDATE',
+        entityType: 'Sale',
+        entityId: id,
+        oldValue: { number: old.number, paidAmount: old.paidAmount },
+        newValue: {
+          number: old.number,
+          paidAmount,
+          cashSessionId: session.id,
+          reason: 'Correction de l’encaissé',
+        },
+      });
+      return this.toDto(tx, updated);
+    });
+  }
+
   /// Annulation ADMIN (règle 7) : jamais de suppression — mouvements inverses,
   /// sortie de caisse, statut ANNULEE. Une facture émise ne s'annule pas ici
   /// (document légal : avoir, hors P0).
@@ -931,7 +1043,9 @@ export class SalesService {
       }
       // Des articles sont déjà revenus : l'annulation totale doublerait leur
       // retour en stock et leur remboursement.
-      if (await tx.saleReturn.count({ where: { saleId: id } })) {
+      if (
+        await tx.saleReturn.count({ where: { saleId: id, cancelledAt: null } })
+      ) {
         throw new BusinessException(
           ErrorCode.INVALID_STATE_TRANSITION,
           'Des retours existent sur cette vente : rendez le reste par un retour',
@@ -1045,7 +1159,7 @@ export class SalesService {
         const [returnLines, payments, kept] = await Promise.all([
           tx.saleReturnLine.groupBy({
             by: ['saleLineId'],
-            where: { saleReturn: { saleId: id } },
+            where: { saleReturn: { saleId: id, cancelledAt: null } },
             _sum: { quantity: true },
           }),
           tx.customerPayment.findMany({ where: { saleId: id } }),
@@ -1563,7 +1677,7 @@ export class SalesService {
         _sum: { amount: true },
       }),
       db.saleReturn.aggregate({
-        where: { saleId: sale.id },
+        where: { saleId: sale.id, cancelledAt: null },
         _sum: { totalTtc: true },
       }),
     ]);

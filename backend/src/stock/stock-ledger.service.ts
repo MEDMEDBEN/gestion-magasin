@@ -127,11 +127,17 @@ export class StockLedgerService {
       input.operationType === 'SUPPLIER_RETURN';
     const finishingTransfer =
       location.type === 'TRANSIT' && input.operationType === 'TRANSFER';
+    // Annulation d'un retour client par l'admin (2026-12-19) : l'article
+    // ressort comme il était sorti à la vente — opération inverse, jamais
+    // bloquée (règle 7), ni par une désactivation ni par un stock à découvert.
+    const cancellingReturn =
+      input.operationType === 'SALE_RETURN' && input.quantity.isNegative();
     if (
       !product.isActive &&
       input.quantity.isNegative() &&
       !regularizing &&
-      !finishingTransfer
+      !finishingTransfer &&
+      !cancellingReturn
     ) {
       throw new BusinessException(
         ErrorCode.VALIDATION_FAILED,
@@ -188,6 +194,7 @@ export class StockLedgerService {
       input.quantity.isNegative() &&
       availableAfter.isNegative() &&
       input.operationType !== 'SALE' &&
+      !cancellingReturn &&
       // Transfert : le stock du dépôt peut être dépassé (décision du
       // 2026-11-07) — la marchandise est souvent là, la quantité pas à jour.
       input.operationType !== 'TRANSFER' &&
