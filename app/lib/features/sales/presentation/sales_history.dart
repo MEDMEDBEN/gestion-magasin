@@ -51,7 +51,11 @@ class SalesHistorySection extends ConsumerStatefulWidget {
 class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
   final _search = SearchField();
   String _query = '';
-  late HistoryPeriod _period = widget.initialPeriod ?? lastDays(7);
+  // Vendeur : le jour même seulement, sans choix de période (le serveur
+  // l'impose aussi, décision MEDMEDBEN du 2026-12-19).
+  late HistoryPeriod _period = widget.rights.canBrowseHistory
+      ? widget.initialPeriod ?? lastDays(7)
+      : lastDays(1);
 
   @override
   void dispose() {
@@ -90,10 +94,11 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                   onSubmitted: (value) => setState(() => _query = value),
                 ),
               ),
-              PeriodFilter(
-                value: _period,
-                onChanged: (p) => setState(() => _period = p),
-              ),
+              if (widget.rights.canBrowseHistory)
+                PeriodFilter(
+                  value: _period,
+                  onChanged: (p) => setState(() => _period = p),
+                ),
               if (widget.rights.canCancelSales)
                 FilledButton.icon(
                   style: FilledButton.styleFrom(

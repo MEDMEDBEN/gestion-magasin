@@ -333,7 +333,13 @@ export class SalesService {
     query: SaleListQueryDto,
     user: AuthenticatedUser,
   ): Promise<SaleListDto> {
-    const soldAt = localDayRange(query.from, query.to);
+    const admin = user.roles.includes(RoleCode.ADMIN);
+    // Vendeur : SES ventes DU JOUR seulement, sans historique (décision
+    // MEDMEDBEN du 2026-12-19) ; la période demandée est ignorée.
+    const today = localDate(new Date());
+    const soldAt = admin
+      ? localDayRange(query.from, query.to)
+      : localDayRange(today, today);
     const scope: Prisma.SaleWhereInput = {
       deletedAt: null,
       ...(query.customerId && { customerId: query.customerId }),
@@ -357,7 +363,7 @@ export class SalesService {
         ],
       }),
       // Le vendeur voit SES ventes ; l'admin toutes.
-      ...(!user.roles.includes(RoleCode.ADMIN) && { userId: user.id }),
+      ...(!admin && { userId: user.id }),
     };
     const where: Prisma.SaleWhereInput = {
       ...scope,
@@ -383,7 +389,7 @@ export class SalesService {
         soldAt,
         query.customerId || query.q?.trim()
           ? null
-          : user.roles.includes(RoleCode.ADMIN)
+          : admin
             ? {}
             : { userId: user.id },
       ),
@@ -404,16 +410,20 @@ export class SalesService {
       returns.map((r) => [r.saleId, r._sum.totalTtc ?? 0]),
     );
     const data = rows.map((row) =>
-      SalesService.toDtoWith(
-        row,
-        paidLater.get(row.id) ?? 0,
-        returned.get(row.id) ?? 0,
+      SalesService.forViewer(
+        SalesService.toDtoWith(
+          row,
+          paidLater.get(row.id) ?? 0,
+          returned.get(row.id) ?? 0,
+        ),
+        user,
       ),
     );
     return {
       data,
       meta: { page: query.page, limit: query.limit, total },
-      summary,
+      // Marge : ADMIN seul (décision MEDMEDBEN du 2026-12-19).
+      summary: admin ? summary : { ...summary, marginHt: null },
     };
   }
 
@@ -1380,6 +1390,15 @@ export class SalesService {
       line.lineTaxAmount = taxAmount(line.lineTotalHt, line.taxRate);
       line.lineTotalTtc = line.lineTotalHt + line.lineTaxAmount;
     });
+  }
+
+  /// Profit et marge : ADMIN seul (décision MEDMEDBEN du 2026-12-19, qui
+  /// remplace celle du 2026-10-12). Retiré de la RÉPONSE, pas seulement de
+  /// l'écran ; le coût d'achat des lignes reste (`cost.read`, plancher du prix).
+  static forViewer(sale: SaleDto, user: AuthenticatedUser): SaleDto {
+    return user.roles.includes(RoleCode.ADMIN)
+      ? sale
+      : { ...sale, profitHt: null };
   }
 
   /// Profit HT d'une vente : Σ (net HT − coût figé × quantité) des lignes au

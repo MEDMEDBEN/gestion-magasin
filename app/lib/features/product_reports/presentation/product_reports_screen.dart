@@ -15,6 +15,7 @@ import '../../../ui/theme/ampere_typography.dart';
 import '../../../ui/widgets/period_filter.dart';
 import '../../../ui/widgets/screen_state.dart';
 import '../../catalog/data/catalog_models.dart' show productUnitShort;
+import '../../stock/application/stock_value.dart' show isAdminProvider;
 import '../application/product_reports_controller.dart';
 import '../data/product_report_models.dart';
 
@@ -200,13 +201,13 @@ class _DormantTab extends ConsumerWidget {
   }
 }
 
-class _DormantTile extends StatelessWidget {
+class _DormantTile extends ConsumerWidget {
   const _DormantTile({super.key, required this.row});
 
   final DormantProduct row;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = AmpereColors.of(context);
     final value = row.sleepingValueHt;
 
@@ -231,8 +232,11 @@ class _DormantTile extends StatelessWidget {
           ].join(' · '),
           style: AmpereType.meta.copyWith(color: colors.ink3),
         ),
-        // Sans prix d'achat connu, aucune valeur n'est inventée.
-        trailing: value == null
+        // Sans prix d'achat connu, aucune valeur n'est inventée. Hors ADMIN,
+        // le serveur ne rend aucune valeur (décision du 2026-12-19) : rien.
+        trailing: !ref.watch(isAdminProvider)
+            ? null
+            : value == null
             ? Text(
                 'valeur inconnue',
                 style: AmpereType.meta.copyWith(color: colors.ink3),

@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion_magasin/features/stock/application/stock_value.dart'
+    show isAdminProvider;
 import 'package:gestion_magasin/core/dates.dart';
 import 'package:gestion_magasin/core/money.dart';
 import 'package:gestion_magasin/core/providers.dart';
@@ -108,6 +110,7 @@ Future<_FakeApi> _pump(
   WidgetTester tester, {
   List<DormantProduct> dormantRows = const [],
   ProductDemand? demand,
+  bool admin = true,
 }) async {
   useScreenSize(tester, const Size(900, 1400));
   final api = _FakeApi(dormantRows: dormantRows, demandData: demand);
@@ -116,6 +119,7 @@ Future<_FakeApi> _pump(
       overrides: [
         productReportsApiProvider.overrideWithValue(api),
         currentUserIdProvider.overrideWithValue('moi'),
+        isAdminProvider.overrideWithValue(admin),
       ],
       child: MaterialApp(
         theme: AppTheme.mobile(dark: true),
@@ -167,6 +171,22 @@ void main() {
     await _pump(tester, dormantRows: [_dormant(sleepingValueHt: null)]);
 
     expect(find.text('valeur inconnue'), findsOneWidget);
+    expect(find.textContaining('DA'), findsNothing);
+  });
+
+  /// Décision MEDMEDBEN du 2026-12-19 : l'argent qui dort est à l'ADMIN ; le
+  /// serveur ne le rend pas aux autres, l'écran n'affiche rien à sa place.
+  testWidgets('hors admin : la liste, sans valeur ni « valeur inconnue »', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      admin: false,
+      dormantRows: [_dormant(sleepingValueHt: null)],
+    );
+
+    expect(find.text('Câble 2,5 mm²'), findsOneWidget);
+    expect(find.text('valeur inconnue'), findsNothing);
     expect(find.textContaining('DA'), findsNothing);
   });
 

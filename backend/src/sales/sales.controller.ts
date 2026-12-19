@@ -87,7 +87,9 @@ export class SalesController {
     @Body() dto: CreateSaleDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<SaleDto> {
-    return this.sales.create(dto, user);
+    return this.sales
+      .create(dto, user)
+      .then((sale) => SalesService.forViewer(sale, user));
   }
 
   @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
@@ -172,7 +174,9 @@ export class SalesController {
     @Param('id', CanonicalUuidPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<SaleDto> {
-    return this.sales.findOne(id, user);
+    return this.sales
+      .findOne(id, user)
+      .then((sale) => SalesService.forViewer(sale, user));
   }
 
   @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
@@ -214,10 +218,9 @@ export class SalesController {
     @CurrentUser() user: AuthenticatedUser,
     @Ip() ip: string,
   ): Promise<SaleDto> {
-    return this.sales.issueInvoice(id, user, {
-      userId: user.id,
-      ipAddress: ip,
-    });
+    return this.sales
+      .issueInvoice(id, user, { userId: user.id, ipAddress: ip })
+      .then((sale) => SalesService.forViewer(sale, user));
   }
 
   /// Modification d'un bon, 3 jours après la vente (décision MEDMEDBEN du
@@ -239,7 +242,9 @@ export class SalesController {
     @CurrentUser() user: AuthenticatedUser,
     @Ip() ip: string,
   ): Promise<SaleDto> {
-    return this.sales.edit(id, dto, user, { userId: user.id, ipAddress: ip });
+    return this.sales
+      .edit(id, dto, user, { userId: user.id, ipAddress: ip })
+      .then((sale) => SalesService.forViewer(sale, user));
   }
 
   @Roles(RoleCode.ADMIN)

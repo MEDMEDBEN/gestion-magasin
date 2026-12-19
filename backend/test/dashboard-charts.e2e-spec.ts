@@ -83,7 +83,7 @@ describe('Tableau de bord — graphiques (e2e)', () => {
 
   /// Graphiques de l'accueil (2026-10-05) : 30 jours et meilleurs produits,
   /// MÊME cloisonnement que le CA du jour (le vendeur ne voit que les siennes).
-  it('30 jours et meilleurs produits : cloisonnés par vendeur', async () => {
+  it('30 jours et meilleurs produits : admin seul ; le vendeur, le jour même', async () => {
     const produit = await prisma.product.create({
       data: {
         sku: `E2E-DASHG-TOP-${suffix}`,
@@ -106,18 +106,18 @@ describe('Tableau de bord — graphiques (e2e)', () => {
       },
     });
 
+    // Vendeur : le jour même seulement, pas d'historique (décision MEDMEDBEN
+    // du 2026-12-19) — sa vente d'il y a 10 jours n'apparaît nulle part.
     const corps = (await dashboard(tokens.vendeur).expect(200)).body;
     const mien = corps.sales;
-    expect(mien.last30Days).toHaveLength(30);
-    expect(mien.last30Days.at(-1).day).toBe(corps.day);
-    // Les 7 derniers jours sont la fin des 30.
-    expect(mien.last7Days).toEqual(mien.last30Days.slice(-7));
-    expect(mien.topProducts[0]).toEqual({
-      productId: produit.id,
-      name: produit.name,
-      revenueTtc: 9_000_000,
-      quantity: '3.000',
-    });
+    expect(mien.last30Days).toHaveLength(1);
+    expect(mien.last30Days[0].day).toBe(corps.day);
+    expect(mien.last7Days).toEqual(mien.last30Days);
+    expect(
+      mien.topProducts.some(
+        (p: { productId: string }) => p.productId === produit.id,
+      ),
+    ).toBe(false);
 
     const autre = (await dashboard(tokens.autreVendeur).expect(200)).body.sales;
     expect(
@@ -125,7 +125,12 @@ describe('Tableau de bord — graphiques (e2e)', () => {
         (p: { productId: string }) => p.productId === produit.id,
       ),
     ).toBe(false);
-    const admin = (await dashboard(tokens.admin).expect(200)).body.sales;
+    // L'admin garde ses 30 jours, et le produit y est.
+    const corpsAdmin = (await dashboard(tokens.admin).expect(200)).body;
+    const admin = corpsAdmin.sales;
+    expect(admin.last30Days).toHaveLength(30);
+    expect(admin.last30Days.at(-1).day).toBe(corpsAdmin.day);
+    expect(admin.last7Days).toEqual(admin.last30Days.slice(-7));
     expect(
       admin.topProducts.some(
         (p: { productId: string }) => p.productId === produit.id,

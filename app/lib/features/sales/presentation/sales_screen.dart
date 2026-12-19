@@ -77,11 +77,13 @@ class SalesRights {
           user.hasRole('ADMIN') && user.can('price.manage'),
       // Relevé de compte : ADMIN + customer.read (tout le CA d'un client).
       canReadStatements = user.hasRole('ADMIN') && user.can('customer.read'),
-      // Profit d'une vente (décision MEDMEDBEN du 2026-10-12) : admin et
-      // vendeur, qui voient déjà le prix d'achat (`cost.read`).
-      canSeeProfit =
-          (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
-          user.can('cost.read'),
+      // Profit et marge : ADMIN seul (décision MEDMEDBEN du 2026-12-19, qui
+      // remplace celle du 2026-10-12) ; le serveur ne les envoie plus au
+      // vendeur. Le prix d'achat reste visible (`cost.read`, plancher du prix).
+      canSeeProfit = user.hasRole('ADMIN') && user.can('cost.read'),
+      // Historique des ventes : l'admin choisit la période ; le vendeur ne voit
+      // que SES ventes du jour (miroir de `GET /sales`, 2026-12-19).
+      canBrowseHistory = user.hasRole('ADMIN'),
       // `/confreres` : ADMIN|VENDEUR + customer.read (2026-10-08).
       canSeeConfreres =
           (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
@@ -114,6 +116,7 @@ class SalesRights {
   final bool canManageCustomerTerms;
   final bool canReadStatements;
   final bool canSeeProfit;
+  final bool canBrowseHistory;
 }
 
 enum _Section { sale, history, customers, confreres, cashSessions }
@@ -3080,7 +3083,8 @@ class _CustomersSectionState extends ConsumerState<_CustomersSection> {
             label: 'Encaisser un règlement',
             value: 'pay',
           ),
-        if (rights.canSell)
+        // Historique : ADMIN seul (le vendeur n'a que ses ventes du jour).
+        if (rights.canSell && rights.canBrowseHistory)
           (
             icon: LucideIcons.shoppingBag,
             label: 'Historique des achats',

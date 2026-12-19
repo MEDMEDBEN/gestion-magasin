@@ -73,6 +73,7 @@ describe('Remise sur facture, profit, vente à un fournisseur (e2e)', () => {
     for (const [key, role] of [
       ['vendeur', RoleCode.VENDEUR],
       ['magasinier', RoleCode.MAGASINIER],
+      ['admin', RoleCode.ADMIN],
     ] as const) {
       const email = `e2e-remise-${key}-${suffix}@test.local`;
       const user = await createTestUser(prisma, {
@@ -137,13 +138,18 @@ describe('Remise sur facture, profit, vente à un fournisseur (e2e)', () => {
     expect(res.body).toMatchObject({
       totalTtc: 28000,
       discountAmount: 2000,
-      // 280,00 vendus − 2 × 100,00 de coût figé.
-      profitHt: 8000,
+      // Profit : ADMIN seul (décision MEDMEDBEN du 2026-12-19).
+      profitHt: null,
     });
     expect(res.body.lines[0]).toMatchObject({
       discountAmount: 2000,
       costHt: 10000,
     });
+    // L'admin, lui, voit le profit : 280,00 vendus − 2 × 100,00 de coût figé.
+    const seen = await as(tokens.admin)
+      .get(`/api/sales/${res.body.id}`)
+      .expect(200);
+    expect(seen.body.profitHt).toBe(8000);
   });
 
   it('remise sur facture sous le coût → 422 PRICE_BELOW_COST', async () => {
