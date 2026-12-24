@@ -8,7 +8,7 @@
 - `TopBar.tsx` : le bouton blanc « LOOKMAN ELEC » est remplacé par le médaillon or `assets/images/logo_lokman_badge.jpg` (288 px, 22 Ko), 56 px mobile / 72 px desktop, liseré or + halo ; aussi dans le menu mobile.
 - `HeroUnmask.tsx` : dégradé blanc du bas plus doux (26 % de haut, 0.82 → 0) + léger halo blanc derrière le texte pour rester lisible.
 - Vérifié : `tsc` 0 erreur, `npm run build` OK. Déploiement : site seul.
-- Hero téléphone = même scène que sur PC : photo sur toute la hauteur avec les étiquettes à loupe, qui glisse seule de gauche à droite (arrêt au premier toucher, défilement au doigt) ; texte + boutons en bas sur la photo. L'ancien bloc à part (photo 16:9 + puces numérotées) est retiré.
+- Hero téléphone = même scène que sur PC : photo sur toute la hauteur avec les étiquettes à loupe, qui glisse seule de gauche à droite (arrêt au toucher, défilement au doigt, reprise après 4 s sans geste) ; texte + boutons en bas sur la photo. L'ancien bloc à part (photo 16:9 + puces numérotées) est retiré.
 
 ### Boîte à outils « comme Shopify » ; nouvelle hero à luminaires repérés — 2026-12-24 (MEDMEDBEN, Claude)
 - Logiciel, Site › Mise en page : « Ajouter une zone » ouvre une boîte à outils en grille (groupes Mise en avant / Produits / Contenu / Images), chaque composant avec son schéma et son icône ; au survol, grand aperçu à droite + « Ajouter cette zone » (`site_zone_visuals.dart` : `ZoneMockup`). L'éditeur d'une zone montre en tête son APERÇU RÉEL (fenêtre de navigateur, contenu, images, couleurs, cadre), mis à jour en direct (`ZonePreview`).

@@ -263,7 +263,8 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
     };
   }, [scaleMetrics.isMobile, reducedMotion]);
 
-  // Téléphone : départ centré sur le lustre, puis va-et-vient lent.
+  // Téléphone : départ centré sur le lustre, puis va-et-vient lent ; un
+  // toucher l'arrête, il reprend après 4 s sans geste (ni défilement).
   useEffect(() => {
     const el = panRef.current;
     if (!el || !scaleMetrics.isMobile) return;
@@ -273,7 +274,9 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
     if (reducedMotion) return;
     let dir = 1;
     let rafId = 0;
-    let last = performance.now();
+    let timer = 0;
+    let running = false;
+    let last = 0;
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
@@ -283,16 +286,34 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
       el.scrollLeft = pos;
       rafId = requestAnimationFrame(tick);
     };
-    const startId = window.setTimeout(() => { last = performance.now(); rafId = requestAnimationFrame(tick); }, 1400);
-    const stop = () => { window.clearTimeout(startId); cancelAnimationFrame(rafId); };
-    el.addEventListener('pointerdown', stop, { once: true });
-    el.addEventListener('touchstart', stop, { once: true, passive: true });
-    el.addEventListener('wheel', stop, { once: true, passive: true });
+    const resume = () => {
+      pos = el.scrollLeft;
+      running = true;
+      last = performance.now();
+      rafId = requestAnimationFrame(tick);
+    };
+    const pause = () => {
+      running = false;
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(resume, 4000);
+    };
+    // Défilement au doigt (et son élan) : repousse la reprise.
+    const onScroll = () => { if (!running) pause(); };
+    timer = window.setTimeout(resume, 1400);
+    el.addEventListener('pointerdown', pause);
+    el.addEventListener('touchstart', pause, { passive: true });
+    el.addEventListener('touchmove', pause, { passive: true });
+    el.addEventListener('wheel', pause, { passive: true });
+    el.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      stop();
-      el.removeEventListener('pointerdown', stop);
-      el.removeEventListener('touchstart', stop);
-      el.removeEventListener('wheel', stop);
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+      el.removeEventListener('pointerdown', pause);
+      el.removeEventListener('touchstart', pause);
+      el.removeEventListener('touchmove', pause);
+      el.removeEventListener('wheel', pause);
+      el.removeEventListener('scroll', onScroll);
     };
   }, [scaleMetrics.isMobile, scaleMetrics.s, reducedMotion]);
 
