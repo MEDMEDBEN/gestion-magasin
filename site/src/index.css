@@ -225,7 +225,8 @@
   height: 100svh;
   min-height: 580px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 38%, #f3f4f1 0%, #eaece9 56%, #dce0db 100%);
+  /* Photo du salon LOKMAN en fond (demande du 2026-12-24), barre du bas coupée. */
+  background: #eaece9 url('./assets/images/hero_salon_lokman.jpg') center / cover no-repeat;
   touch-action: none;
   cursor: crosshair;
   user-select: none;
