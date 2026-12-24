@@ -135,7 +135,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
                 src={current.image}
                 alt={current.title}
                 referrerPolicy="no-referrer"
-                className="product-photo select-none pointer-events-none"
+                className="product-photo-fit select-none pointer-events-none"
               />
             </motion.div>
           </AnimatePresence>

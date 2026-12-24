@@ -134,7 +134,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenProduct(product)}
-                className="relative aspect-[4/3] w-full overflow-hidden bg-white cursor-pointer text-left"
+                className="relative w-full overflow-hidden cursor-pointer text-left"
               >
                 <img loading="lazy" decoding="async"
                   src={product.image}

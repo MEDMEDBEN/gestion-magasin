@@ -164,7 +164,7 @@ function Heading({ s, dark, center }: { s: PageSection; dark: boolean; center?: 
 function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onAdd: () => void }) {
   return (
     <div className="group flex flex-col bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden min-w-0 text-[#1B231E]">
-      <button type="button" onClick={onOpen} className="relative aspect-[4/3] w-full overflow-hidden bg-white cursor-pointer">
+      <button type="button" onClick={onOpen} className="relative w-full overflow-hidden cursor-pointer">
         {p.image && <img loading="lazy" decoding="async" src={p.image} alt={p.name} className="product-photo" />}
         {p.promoPercent && (
           <span className="absolute top-2.5 right-2.5 rounded-full bg-[#C29B52] px-2 py-0.5 text-[11px] font-semibold text-[#1B231E]">
@@ -436,7 +436,7 @@ export function PageSectionView({ section: s, onOpenProduct, onAddToCart, onLink
                 }}
                 className="group text-left bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden hover:border-[#74967F]/60 transition-colors cursor-pointer min-w-0 text-[#1B231E]"
               >
-                <div className="aspect-[4/3] bg-white">
+                <div className="overflow-hidden">
                   {list[0]?.image && <img src={list[0].image} alt="" loading="lazy" className="product-photo" />}
                 </div>
                 <div className="p-3 sm:p-4 flex items-center justify-between gap-2">
