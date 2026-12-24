@@ -129,6 +129,13 @@ export interface PageSection {
   speed: 'slow' | 'normal' | 'fast';
   /// Fin du compte à rebours (ISO).
   endsAt: string | null;
+  /// Style du panneau (2026-12-24) : cadre, couleurs, coins, espacement, ombre.
+  frame: 'none' | 'thin' | 'thick' | 'double' | 'dashed';
+  frameColor: string | null;
+  panelColor: string | null;
+  corners: 'square' | 'soft' | 'round';
+  spacing: 'compact' | 'normal' | 'large';
+  shadow: boolean;
   /// `image` : carte de la zone « Cartes catégories ».
   items: { title: string; text: string | null; image?: string | null }[];
 }

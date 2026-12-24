@@ -10,6 +10,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -142,6 +143,18 @@ export const SECTION_TONES = [
   'gold',
 ] as const;
 export const SECTION_ALIGNS = ['left', 'center', 'right'] as const;
+/// Style du panneau d'une zone (2026-12-24) : cadre, coins, espacement.
+export const SECTION_FRAMES = [
+  'none',
+  'thin',
+  'thick',
+  'double',
+  'dashed',
+] as const;
+export const SECTION_CORNERS = ['square', 'soft', 'round'] as const;
+export const SECTION_SPACINGS = ['compact', 'normal', 'large'] as const;
+/// Couleur libre, mais uniquement « #RRGGBB » (posée dans un style CSS).
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 /// Où mène le bouton d'une zone.
 export const SECTION_LINKS = [
   '',
@@ -234,6 +247,30 @@ export class SiteSectionDto {
   @IsOptional()
   @IsDateString()
   endsAt?: string;
+  @ApiPropertyOptional({ enum: SECTION_FRAMES })
+  @IsOptional()
+  @IsIn(SECTION_FRAMES)
+  frame?: string;
+  @ApiPropertyOptional({ example: '#C29B52' })
+  @IsOptional()
+  @Matches(HEX_COLOR)
+  frameColor?: string;
+  @ApiPropertyOptional({ example: '#FBF7EE' })
+  @IsOptional()
+  @Matches(HEX_COLOR)
+  panelColor?: string;
+  @ApiPropertyOptional({ enum: SECTION_CORNERS })
+  @IsOptional()
+  @IsIn(SECTION_CORNERS)
+  corners?: string;
+  @ApiPropertyOptional({ enum: SECTION_SPACINGS })
+  @IsOptional()
+  @IsIn(SECTION_SPACINGS)
+  spacing?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  shadow?: boolean;
   @ApiPropertyOptional({ type: [SiteSectionItemDto] })
   @IsOptional()
   @IsArray()

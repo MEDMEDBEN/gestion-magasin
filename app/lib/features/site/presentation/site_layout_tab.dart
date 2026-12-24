@@ -8,6 +8,7 @@ import '../data/site_api.dart';
 import '../data/site_shop_api.dart';
 import 'site_theme.dart';
 import 'site_widgets.dart';
+import 'site_zone_visuals.dart';
 
 /// Une sorte de zone : libellé, icône, rôle (miroir de `SECTION_TYPES`).
 class _Kind {
@@ -32,7 +33,7 @@ const _kinds = [
     'hero',
     'Photo d’accueil',
     LucideIcons.sparkles,
-    'La grande photo du haut du site.',
+    'La photo du salon avec ses luminaires repérés.',
     builtIn: true,
   ),
   _Kind(
@@ -375,41 +376,9 @@ class _SiteLayoutTabState extends ConsumerState<SiteLayoutTab> {
   }
 
   Future<void> _addZone() async {
-    final kind = await showModalBottomSheet<_Kind>(
+    final kind = await showDialog<_Kind>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                child: Text(
-                  'Ajouter une zone',
-                  style: siteDisplay.copyWith(fontSize: 18),
-                ),
-              ),
-              for (final k in _kinds)
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: SiteColors.sageSoft,
-                    foregroundColor: SiteColors.sageDeep,
-                    child: Icon(k.icon, size: 19),
-                  ),
-                  title: Text(k.label),
-                  subtitle: Text(k.help),
-                  onTap: () => Navigator.pop(context, k),
-                ),
-            ],
-          ),
-        ),
-      ),
+      builder: (context) => const _ZonePicker(),
     );
     if (kind == null) return;
     _touch(() {
@@ -921,6 +890,198 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
     if (result != null) _set('mediaIds', result);
   }
 
+  /// Couleurs : palette, « aucune » et une couleur libre (#RRGGBB).
+  Widget _swatches(String key, {required bool allowNone}) {
+    final current = z[key] as String?;
+    Widget dot(String? hex, String label, {Widget? child}) {
+      final selected = current?.toUpperCase() == hex?.toUpperCase();
+      return Tooltip(
+        message: label,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => _set(key, hex),
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: hexColor(hex) ?? Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected ? SiteColors.ink : SiteColors.line,
+                width: selected ? 3 : 1,
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      );
+    }
+
+    final custom =
+        current != null &&
+        !zoneSwatches.keys.any((h) => h.toUpperCase() == current.toUpperCase());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (allowNone)
+            dot(
+              null,
+              'Aucune',
+              child: const Icon(
+                LucideIcons.ban,
+                size: 16,
+                color: SiteColors.mid,
+              ),
+            ),
+          for (final e in zoneSwatches.entries) dot(e.key, e.value),
+          if (custom) dot(current, current),
+          Tooltip(
+            message: 'Couleur libre',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => _customColor(key),
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const SweepGradient(
+                    colors: [
+                      Colors.red,
+                      Colors.yellow,
+                      Colors.green,
+                      Colors.cyan,
+                      Colors.blue,
+                      Colors.purple,
+                      Colors.red,
+                    ],
+                  ),
+                  border: Border.all(color: SiteColors.line),
+                ),
+                child: const Icon(
+                  LucideIcons.plus,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _customColor(String key) async {
+    var text = (z[key] as String?) ?? '#';
+    final hex = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) {
+          final color = hexColor(text);
+          return AlertDialog(
+            title: const Text('Couleur libre'),
+            content: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: color ?? Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: SiteColors.line),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    initialValue: text,
+                    autofocus: true,
+                    maxLength: 7,
+                    decoration: const InputDecoration(
+                      labelText: 'Code couleur',
+                      hintText: '#C29B52',
+                      counterText: '',
+                    ),
+                    onChanged: (v) => setLocal(() => text = v.trim()),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: color == null
+                    ? null
+                    : () => Navigator.pop(context, text.toUpperCase()),
+                child: const Text('Appliquer'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (hex != null) _set(key, hex);
+  }
+
+  /// Cadre, couleurs du panneau, coins, espacement, ombre (2026-12-24).
+  List<Widget> _styleControls() {
+    final frame = (z['frame'] as String?) ?? 'none';
+    final framed =
+        frame != 'none' || z['panelColor'] != null || z['shadow'] == true;
+    return [
+      const Divider(height: 28),
+      Row(
+        children: [
+          const Icon(LucideIcons.palette, size: 18, color: SiteColors.gold),
+          const SizedBox(width: 8),
+          Text('Style du panneau', style: siteDisplay.copyWith(fontSize: 16)),
+        ],
+      ),
+      const SizedBox(height: 10),
+      _label('Cadre'),
+      _choices<String>('frame', const {
+        'none': 'Aucun',
+        'thin': 'Trait fin',
+        'thick': 'Trait épais',
+        'double': 'Double',
+        'dashed': 'Tirets',
+      }, 'none'),
+      if (frame != 'none') ...[
+        _label('Couleur du cadre'),
+        _swatches('frameColor', allowNone: false),
+      ],
+      _label('Couleur du panneau'),
+      _swatches('panelColor', allowNone: true),
+      if (framed) ...[
+        _label('Coins'),
+        _choices<String>('corners', const {
+          'square': 'Droits',
+          'soft': 'Arrondis',
+          'round': 'Très arrondis',
+        }, 'soft'),
+      ],
+      _label('Espacement'),
+      _choices<String>('spacing', const {
+        'compact': 'Serré',
+        'normal': 'Normal',
+        'large': 'Aéré',
+      }, 'normal'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Ombre portée'),
+        subtitle: const Text('Le panneau se détache du fond.'),
+        value: z['shadow'] == true,
+        onChanged: (v) => _set('shadow', v ? true : null),
+      ),
+    ];
+  }
+
   /// Zone « Cartes catégories » : une image et un nom par carte (12 au plus).
   /// Le nom doit être celui d'une catégorie de la boutique pour la filtrer.
   List<Widget> _categoryCards(List<SitePublication> pubs) {
@@ -1085,7 +1246,29 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
           ),
         ],
       ),
-      const Divider(height: 28),
+      const SizedBox(height: 14),
+      Row(
+        children: [
+          const Icon(LucideIcons.eye, size: 16, color: SiteColors.sageDeep),
+          const SizedBox(width: 6),
+          const Text(
+            'Aperçu sur le site',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const Spacer(),
+          Text(
+            'se met à jour en direct',
+            style: TextStyle(color: SiteColors.mid, fontSize: 12),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      ZonePreview(
+        zone: z,
+        publications: pubs,
+        media: (id, fit) => _MediaThumb(id: id, fit: fit),
+      ),
+      const Divider(height: 32),
     ];
 
     if (kind.builtIn) {
@@ -1365,6 +1548,7 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
           ),
         ],
         if (type != 'banner') ...[_label('Fond de la zone'), _tone()],
+        if (type != 'marquee' && type != 'logos') ..._styleControls(),
         if (const [
           'banner',
           'imageText',
@@ -1394,23 +1578,23 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
 // ─── Médiathèque ───────────────────────────────────────────────────────
 
 class _MediaThumb extends ConsumerWidget {
-  const _MediaThumb({required this.id});
+  const _MediaThumb({required this.id, this.fit = BoxFit.contain});
   final String id;
+  final BoxFit fit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => switch (ref.watch(
-    siteMediaImageProvider(id),
-  )) {
-    AsyncData(:final value) => ColoredBox(
-      color: Colors.white,
-      child: Image.memory(value, fit: BoxFit.contain, gaplessPlayback: true),
-    ),
-    AsyncError() => const ColoredBox(
-      color: SiteColors.sageSoft,
-      child: Icon(LucideIcons.imageOff, color: SiteColors.mid, size: 18),
-    ),
-    _ => const ColoredBox(color: SiteColors.sageSoft),
-  };
+  Widget build(BuildContext context, WidgetRef ref) =>
+      switch (ref.watch(siteMediaImageProvider(id))) {
+        AsyncData(:final value) => ColoredBox(
+          color: Colors.white,
+          child: Image.memory(value, fit: fit, gaplessPlayback: true),
+        ),
+        AsyncError() => const ColoredBox(
+          color: SiteColors.sageSoft,
+          child: Icon(LucideIcons.imageOff, color: SiteColors.mid, size: 18),
+        ),
+        _ => const ColoredBox(color: SiteColors.sageSoft),
+      };
 }
 
 /// Choisir dans la médiathèque, y envoyer une image, en supprimer.
@@ -1605,4 +1789,262 @@ class _MediaPickerState extends ConsumerState<_MediaPicker> {
       ],
     );
   }
+}
+
+// ─── Boîte à outils ────────────────────────────────────────────────────
+
+/// Rangement des composants par usage, comme l'éditeur de thème Shopify.
+const _groups = <(String, List<String>)>[
+  ('Mise en avant', ['banner', 'slideshow', 'countdown', 'marquee']),
+  ('Produits', ['products', 'categoryCards', 'categories', 'trending', 'shop']),
+  ('Contenu', ['text', 'imageText', 'features', 'testimonials', 'contact']),
+  ('Images', ['gallery', 'logos', 'concept', 'hero']),
+];
+
+class _ZonePicker extends StatefulWidget {
+  const _ZonePicker();
+
+  @override
+  State<_ZonePicker> createState() => _ZonePickerState();
+}
+
+class _ZonePickerState extends State<_ZonePicker> {
+  _Kind _hovered = _kinds.firstWhere((k) => k.type == 'banner');
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width >= 900;
+    final grid = ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      children: [
+        for (final (group, types) in _groups) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 14, bottom: 10),
+            child: Text(
+              group.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 12,
+                letterSpacing: 1.3,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF9A7A3C),
+              ),
+            ),
+          ),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final t in types)
+                _PickerCard(
+                  kind: _kindOf(t),
+                  width: wide ? 176 : (size.width - 88) / 2,
+                  hovered: _hovered.type == t,
+                  onHover: () => setState(() => _hovered = _kindOf(t)),
+                  onTap: () => Navigator.pop(context, _kindOf(t)),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+    return Dialog(
+      insetPadding: const EdgeInsets.all(20),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: wide ? 1120 : size.width,
+        height: size.height * 0.86,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 8, 4),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.blocks, color: SiteColors.gold),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Ajouter une zone',
+                      style: siteDisplay.copyWith(fontSize: 20),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Fermer',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(LucideIcons.x),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                wide
+                    ? 'Survolez un composant pour le voir en grand, cliquez pour l’ajouter.'
+                    : 'Touchez un composant pour l’ajouter.',
+                style: const TextStyle(color: SiteColors.mid, fontSize: 13),
+              ),
+            ),
+            Expanded(
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: grid),
+                        Container(
+                          width: 360,
+                          margin: const EdgeInsets.fromLTRB(0, 12, 20, 20),
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: SiteColors.line),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 180),
+                                  child: ZoneMockup(
+                                    key: ValueKey(_hovered.type),
+                                    type: _hovered.type,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    backgroundColor: SiteColors.sageSoft,
+                                    foregroundColor: SiteColors.sageDeep,
+                                    child: Icon(_hovered.icon, size: 19),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _hovered.label,
+                                      style: siteDisplay.copyWith(fontSize: 18),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                _hovered.help,
+                                style: const TextStyle(
+                                  color: SiteColors.mid,
+                                  height: 1.45,
+                                ),
+                              ),
+                              if (_hovered.builtIn) ...[
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Bloc d’origine du site : son contenu se gère '
+                                  'dans les autres onglets.',
+                                  style: TextStyle(
+                                    color: SiteColors.mid,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                              const Spacer(),
+                              FilledButton.icon(
+                                onPressed: () =>
+                                    Navigator.pop(context, _hovered),
+                                icon: const Icon(LucideIcons.plus, size: 18),
+                                label: const Text('Ajouter cette zone'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : grid,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Un composant dans la boîte à outils : schéma, icône, nom ; s'anime au survol.
+class _PickerCard extends StatelessWidget {
+  const _PickerCard({
+    required this.kind,
+    required this.width,
+    required this.hovered,
+    required this.onHover,
+    required this.onTap,
+  });
+
+  final _Kind kind;
+  final double width;
+  final bool hovered;
+  final VoidCallback onHover;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => onHover(),
+    cursor: SystemMouseCursors.click,
+    child: GestureDetector(
+      onTap: onTap,
+      child: AnimatedScale(
+        scale: hovered ? 1.03 : 1,
+        duration: const Duration(milliseconds: 150),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: width,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: hovered ? SiteColors.gold : SiteColors.line,
+              width: hovered ? 2 : 1,
+            ),
+            boxShadow: hovered
+                ? const [
+                    BoxShadow(
+                      color: Color(0x261B231E),
+                      blurRadius: 18,
+                      offset: Offset(0, 8),
+                    ),
+                  ]
+                : null,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ZoneMockup(type: kind.type),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+                child: Row(
+                  children: [
+                    Icon(kind.icon, size: 16, color: SiteColors.sageDeep),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        kind.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

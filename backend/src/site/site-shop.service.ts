@@ -183,6 +183,12 @@ export class SiteShopService {
       columns: x.columns ?? 3,
       speed: x.speed ?? 'normal',
       endsAt: x.endsAt ?? null,
+      frame: x.frame ?? 'none',
+      frameColor: x.frameColor ?? null,
+      panelColor: x.panelColor ?? null,
+      corners: x.corners ?? 'soft',
+      spacing: x.spacing ?? 'normal',
+      shadow: x.shadow ?? false,
       items: (x.items ?? []).map((i) => ({
         title: i.title,
         text: i.text ?? null,

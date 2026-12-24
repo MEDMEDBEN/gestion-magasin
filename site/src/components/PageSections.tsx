@@ -118,6 +118,16 @@ const TONES: Record<PageSection['tone'], { box: string; dark: boolean }> = {
   gold: { box: 'bg-[#C29B52] text-[#1B231E]', dark: false },
 };
 
+const FRAME: Record<string, string> = { thin: '1px solid', thick: '3px solid', double: '5px double', dashed: '2px dashed' };
+const CORNERS: Record<string, string> = { square: 'rounded-none', soft: 'rounded-2xl', round: 'rounded-[2rem]' };
+const SPACING: Record<string, string> = { compact: 'py-6 sm:py-8', normal: 'py-12 sm:py-16', large: 'py-16 sm:py-24' };
+
+/// Couleur foncée ? (texte clair dessus)
+function isDark(hex: string): boolean {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 140;
+}
+
 const ALIGN = { left: 'text-left items-start', center: 'text-center items-center', right: 'text-right items-end' };
 const COLS: Record<number, string> = {
   2: 'md:grid-cols-2',
@@ -205,10 +215,28 @@ export function PageSectionView({ section: s, onOpenProduct, onAddToCart, onLink
     for (const p of products) map.set(p.category, [...(map.get(p.category) ?? []), p]);
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   }, [products]);
-  const tone = TONES[s.tone] ?? TONES.light;
+  const base = TONES[s.tone] ?? TONES.light;
+  // Panneau coloré : le texte suit sa couleur (clair sur foncé).
+  const tone = s.panelColor ? { ...base, dark: isDark(s.panelColor) } : base;
+  const framed = (s.frame && s.frame !== 'none') || !!s.panelColor || s.shadow;
   const wrap = (children: ReactNode, id?: string) => (
-    <section id={id} className={`w-full ${tone.box}`}>
-      <div className="mx-auto max-w-[1320px] px-4 sm:px-10 py-12 sm:py-16 min-w-0">{children}</div>
+    <section id={id} className={`w-full ${base.box}`}>
+      <div className={`mx-auto max-w-[1320px] px-4 sm:px-10 ${SPACING[s.spacing] ?? SPACING.normal} min-w-0`}>
+        {framed ? (
+          <div
+            className={`${CORNERS[s.corners] ?? CORNERS.soft} p-5 sm:p-8 lg:p-10 min-w-0 ${s.shadow ? 'shadow-[0_24px_60px_-28px_rgba(27,35,30,0.35)]' : ''}`}
+            style={{
+              background: s.panelColor ?? undefined,
+              color: s.panelColor ? (tone.dark ? '#F4F6F4' : '#1B231E') : undefined,
+              border: FRAME[s.frame] ? `${FRAME[s.frame]} ${s.frameColor ?? '#C29B52'}` : undefined,
+            }}
+          >
+            {children}
+          </div>
+        ) : (
+          children
+        )}
+      </div>
     </section>
   );
   const body = s.body && (

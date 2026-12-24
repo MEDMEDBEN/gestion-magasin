@@ -1,3 +1,17 @@
+import HERO_PHOTO from '../assets/images/hero_salon_lokman.jpg';
+
+/// Luminaire repéré sur la photo de l'accueil (2026-12-24). `area` : zone
+/// cliquable dans la scène 1600 × 900 (photo en « cover »).
+export interface KitPiece {
+  id: string;
+  label: string;
+  code: string;
+  specs: string[];
+  area:
+    | { type: 'rect'; x1: number; y1: number; x2: number; y2: number }
+    | { type: 'ellipse'; cx: number; cy: number; rx: number; ry: number };
+}
+
 export type CategoryKey =
   | 'Suspensions'
   | 'Appliques'
@@ -51,6 +65,80 @@ export interface MaterialSpec {
   description: string;
   stats: { label: string; value: string }[];
 }
+
+export const HERO_MEDIA = {
+  portrait: HERO_PHOTO,
+  alt: 'Salon éclairé par LOKMAN : lustre LED à anneaux cristal, rails Track Light, spots encastrés, appliques murales et profilés LED',
+};
+
+export const KIT_PIECES: KitPiece[] = [
+  {
+    id: 'lustre-led',
+    label: 'Lustre LED',
+    code: 'Anneaux cristal · doré',
+    specs: [
+      'Double anneau cristal et métal doré',
+      'Pièce maîtresse au-dessus du salon',
+      'Lumière chaude, sans éblouissement',
+    ],
+    area: { type: 'ellipse', cx: 857, cy: 285, rx: 160, ry: 120 },
+  },
+  {
+    id: 'track-light',
+    label: 'Track Light',
+    code: 'Rail magnétique 48 V',
+    specs: [
+      'Spots orientables sur rail magnétique',
+      'Met en valeur murs, tableaux et vitrines',
+      'Se déplacent et s’ajoutent sans travaux',
+    ],
+    area: { type: 'rect', x1: 340, y1: 40, x2: 600, y2: 350 },
+  },
+  {
+    id: 'applique-murale',
+    label: 'Applique murale',
+    code: 'Laiton · haut / bas',
+    specs: [
+      'Faisceau vers le haut et vers le bas',
+      'Ambiance douce pour salons et couloirs',
+      'Finition dorée assortie au lustre',
+    ],
+    area: { type: 'rect', x1: 90, y1: 310, x2: 165, y2: 470 },
+  },
+  {
+    id: 'led-profile',
+    label: 'LED Profile',
+    code: 'Profilé aluminium',
+    specs: [
+      'Ligne de lumière continue',
+      'Encastré dans le mur ou le plafond',
+      'Diffuseur opale, sans points lumineux',
+    ],
+    area: { type: 'rect', x1: 295, y1: 240, x2: 350, y2: 610 },
+  },
+  {
+    id: 'led-lister',
+    label: 'LED Lister',
+    code: 'Éclairage indirect',
+    specs: [
+      'Ruban LED caché dans le faux plafond',
+      'Lumière indirecte qui agrandit la pièce',
+      'Compatible variateur selon le modèle',
+    ],
+    area: { type: 'ellipse', cx: 1144, cy: 204, rx: 70, ry: 45 },
+  },
+  {
+    id: 'spot-led',
+    label: 'Spot LED',
+    code: 'Encastré plafond',
+    specs: [
+      'Spot rond encastré, discret',
+      'Éclairage général uniforme',
+      'Basse consommation, longue durée',
+    ],
+    area: { type: 'ellipse', cx: 1382, cy: 200, rx: 48, ry: 36 },
+  },
+];
 
 export const ARTICLE_MEDIA = {
   atelier: '/src/assets/images/article_atelier_sage_1796037657877.jpg',

@@ -250,6 +250,18 @@ describe('Boutique en ligne — commandes (e2e)', () => {
           { title: 'Spots', mediaId: '01a00000-0000-7000-8000-000000000002' },
         ],
       },
+      {
+        id: 't',
+        type: 'text',
+        visible: true,
+        title: 'Cadre',
+        frame: 'double',
+        frameColor: '#C29B52',
+        panelColor: '#fbf7ee',
+        corners: 'round',
+        spacing: 'large',
+        shadow: true,
+      },
       { id: 'x', type: 'text', visible: false, title: 'Masquée' },
     ];
     await as('vendeur')
@@ -266,6 +278,15 @@ describe('Boutique en ligne — commandes (e2e)', () => {
         sections: [{ id: 'z', type: 'text', visible: true, html: '<b>' }],
       })
       .expect(400);
+    // Couleur : « #RRGGBB » seulement (elle finit dans un style CSS).
+    for (const bad of ['red', '#fff', '#C29B52;x:1', 'url(x)']) {
+      await as('admin')
+        .put('/api/site/admin/settings')
+        .send({
+          sections: [{ id: 'z', type: 'text', visible: true, panelColor: bad }],
+        })
+        .expect(400);
+    }
     await as('admin')
       .put('/api/site/admin/settings')
       .send({ sections })
@@ -281,7 +302,16 @@ describe('Boutique en ligne — commandes (e2e)', () => {
       buttonLink: string | null;
       items: { title: string; image: string | null }[];
     }[];
-    expect(out.map((x) => x.id)).toEqual(['h', 'b', 'p', 'c']); // masquée retirée
+    expect(out.map((x) => x.id)).toEqual(['h', 'b', 'p', 'c', 't']); // masquée retirée
+    expect(out[4]).toMatchObject({
+      frame: 'double',
+      frameColor: '#C29B52',
+      panelColor: '#fbf7ee',
+      corners: 'round',
+      spacing: 'large',
+      shadow: true,
+    });
+    expect(out[0]).toMatchObject({ frame: 'none', panelColor: null });
     expect(out[1].images).toEqual([`/api/storefront/media/${media.body.id}`]);
     expect(out[1].buttonLink).toBe(`produit/${slug}`);
     expect(out[2].products).toEqual([slug]); // fiche inconnue ignorée
