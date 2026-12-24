@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Info, PhoneCall, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { formatDA, Product } from '../data/catalog';
 import { placeOrder, useCatalog } from '../data/storefront';
@@ -31,6 +31,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [customerWilaya, setCustomerWilaya] = useState('');
   const [sending, setSending] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  // Guide d'achat (2026-12-24) : 1 panier + infos → 2 vérification → 3 appel.
+  const [reviewing, setReviewing] = useState(false);
   const { settings } = useCatalog();
   // Livraison offerte : seuil réglé dans le logiciel (sinon, pas de barre).
   const FREE_SHIP_DA = settings.freeShippingFrom ?? 0;
@@ -48,9 +50,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const progress = FREE_SHIP_DA > 0 ? Math.min(100, (subtotal / FREE_SHIP_DA) * 100) : 0;
   const remaining = Math.max(0, FREE_SHIP_DA - subtotal);
 
-  // Vraie commande : enregistrée par le logiciel, prix recalculés par lui.
-  const handleConfirm = async (e: React.FormEvent) => {
+  const goToReview = (e: React.FormEvent) => {
     e.preventDefault();
+    setOrderError(null);
+    setReviewing(true);
+  };
+
+  // Vraie commande : enregistrée par le logiciel, prix recalculés par lui.
+  const handleConfirm = async () => {
     setSending(true);
     setOrderError(null);
     try {
@@ -65,6 +72,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         })),
       });
       setSubmittedOrder(number);
+      setReviewing(false);
       onClearCart();
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : 'Commande impossible.');
@@ -124,6 +132,25 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </button>
             </div>
 
+            {(items.length > 0 || submittedOrder) && (
+              <ol aria-label="Étapes de la commande" className="px-5 sm:px-6 py-2.5 flex items-center gap-1.5 border-b border-[#1B231E]/8 text-[11px]">
+                {['Panier & infos', 'Vérification', 'Appel de confirmation'].map((label, i) => {
+                  const current = submittedOrder ? 2 : reviewing ? 1 : 0;
+                  const done = i < current;
+                  const active = i === current;
+                  return (
+                    <li key={label} aria-current={active ? 'step' : undefined} className="flex items-center gap-1.5 min-w-0">
+                      {i > 0 && <span aria-hidden="true" className={`w-4 h-px ${done || active ? 'bg-[#C29B52]' : 'bg-[#1B231E]/15'}`} />}
+                      <span className={`w-[18px] h-[18px] shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? 'bg-[#4E6C58] text-white' : done ? 'bg-[#C29B52] text-[#1B231E]' : 'bg-[#1B231E]/10 text-[#536058]'}`}>
+                        {done ? '✓' : i + 1}
+                      </span>
+                      <span className={`truncate ${active ? 'font-semibold text-[#1B231E]' : 'text-[#536058]'}`}>{label}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
             {FREE_SHIP_DA > 0 && (
             <div className="px-5 sm:px-6 py-3 bg-[#EAECE9]/75 border-b border-[#1B231E]/8">
               <div className="flex justify-between text-[12px] text-[#536058] mb-1.5">
@@ -167,6 +194,53 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     className="mt-2 btn-gold w-full min-h-[44px]"
                   >
                     Fermer
+                  </button>
+                </div>
+              ) : reviewing && items.length > 0 ? (
+                <div className="space-y-4">
+                  <h3 className="font-display text-[18px] font-semibold text-[#1B231E]">Vérifiez votre commande</h3>
+                  <ul className="rounded-2xl border border-[#1B231E]/10 bg-white divide-y divide-[#1B231E]/8">
+                    {items.map((it) => (
+                      <li key={`${it.product.id}-${it.finish}`} className="px-4 py-2.5 flex items-center justify-between gap-3 text-[13px]">
+                        <span className="min-w-0 truncate text-[#1B231E]">
+                          {it.product.name}
+                          {it.finish ? <span className="text-[#536058]"> · {it.finish}</span> : null}
+                          <span className="text-[#536058]"> × {it.qty}</span>
+                        </span>
+                        <span className="num-soft shrink-0 text-[#4E6C58]">{formatDA(it.product.price * it.qty)}</span>
+                      </li>
+                    ))}
+                    <li className="px-4 py-3 flex items-baseline justify-between">
+                      <span className="text-[13px] font-medium text-[#536058]">Total · paiement à la livraison</span>
+                      <span className="num-soft text-[19px] text-[#1B231E]">{formatDA(subtotal)}</span>
+                    </li>
+                  </ul>
+                  <div className="rounded-2xl border border-[#1B231E]/10 bg-white px-4 py-3 text-[13px] leading-[1.6] text-[#1B231E]">
+                    <p className="text-[11px] font-semibold tracking-[0.06em] text-[#4E6C58] mb-0.5">LIVRAISON</p>
+                    <p>{customerName}</p>
+                    <p>{customerPhone} · {customerWilaya}</p>
+                  </div>
+                  <div className="flex gap-3 rounded-2xl border border-[#C29B52]/50 bg-[#C29B52]/10 px-4 py-3">
+                    <PhoneCall className="w-4 h-4 mt-0.5 shrink-0 text-[#A9802F]" aria-hidden="true" />
+                    <p className="text-[12.5px] leading-[1.55] text-[#1B231E]">
+                      En confirmant, votre commande est <strong>enregistrée directement</strong>. Notre équipe vous
+                      <strong> appelle ensuite</strong> pour la confirmer définitivement.
+                    </p>
+                  </div>
+                  {orderError && (
+                    <p role="alert" className="text-[13px] text-[#B4533A] font-medium">{orderError}</p>
+                  )}
+                  {settings.closed ? (
+                    <p className="text-[13px] text-[#B4533A] font-medium">
+                      {settings.closedMessage ?? 'La boutique est fermée pour le moment.'}
+                    </p>
+                  ) : (
+                    <button type="button" onClick={handleConfirm} disabled={sending} className="w-full btn-sage min-h-[48px] disabled:opacity-60">
+                      {sending ? 'Envoi…' : 'Confirmer la commande'}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setReviewing(false)} disabled={sending} className="w-full btn-outline-calm min-h-[44px]">
+                    ← Modifier
                   </button>
                 </div>
               ) : items.length === 0 ? (
@@ -227,9 +301,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               )}
             </div>
 
-            {items.length > 0 && !submittedOrder && (
+            {items.length > 0 && !submittedOrder && !reviewing && (
               <form
-                onSubmit={handleConfirm}
+                onSubmit={goToReview}
                 className="p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] border-t border-[#1B231E]/10 bg-[#EAECE9]/75 space-y-2.5"
               >
                 <div className="flex items-baseline justify-between mb-1">
@@ -268,11 +342,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 </div>
 
-                {orderError && (
-                  <p role="alert" className="text-[13px] text-[#B4533A] font-medium">
-                    {orderError}
-                  </p>
-                )}
+                <p className="flex items-start gap-1.5 text-[11.5px] leading-[1.5] text-[#536058]">
+                  <Info className="w-3.5 h-3.5 mt-[2px] shrink-0 text-[#C29B52]" aria-hidden="true" />
+                  Commande enregistrée dès votre confirmation, puis un appel de notre équipe pour la valider.
+                </p>
                 {settings.closed ? (
                   <p className="text-[13px] text-[#B4533A] font-medium">
                     {settings.closedMessage ?? 'La boutique est fermée pour le moment.'}
@@ -280,10 +353,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 ) : (
                   <button
                     type="submit"
-                    disabled={sending}
-                    className="w-full btn-sage min-h-[46px] disabled:opacity-60"
+                    className="w-full btn-sage min-h-[46px]"
                   >
-                    {sending ? 'Envoi…' : 'Valider la commande · paiement à la livraison'}
+                    Passer à l'achat · paiement à la livraison
                   </button>
                 )}
               </form>

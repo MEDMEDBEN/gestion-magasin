@@ -10,6 +10,8 @@ interface TopBarProps {
   activeView: RouteView;
   onNavigate: (view: RouteView) => void;
   cartCount: number;
+  /// Change à chaque ajout : le bouton rebondit et la bulle apparaît.
+  cartNudge?: number;
   onOpenCart: () => void;
 }
 
@@ -17,9 +19,18 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   onNavigate,
   cartCount,
+  cartNudge = 0,
   onOpenCart,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [nudgeShown, setNudgeShown] = useState(false);
+
+  useEffect(() => {
+    if (!cartNudge) return;
+    setNudgeShown(true);
+    const t = window.setTimeout(() => setNudgeShown(false), 6000);
+    return () => window.clearTimeout(t);
+  }, [cartNudge]);
   const { settings } = useCatalog();
 
   const navItems: { id: RouteView; num: string; label: string }[] = [
@@ -121,10 +132,18 @@ export const TopBar: React.FC<TopBarProps> = ({
           </nav>
 
           {/* Zone 3 : Panier (Bouton arrondi sauge & or) */}
-          <div className="pointer-events-auto flex items-center shrink-0">
-            <button
+          <div className="pointer-events-auto relative flex items-center shrink-0">
+            <motion.button
+              key={cartNudge}
+              data-cart-target
+              initial={cartNudge ? { scale: 1.18 } : false}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 12 }}
               type="button"
-              onClick={onOpenCart}
+              onClick={() => {
+                setNudgeShown(false);
+                onOpenCart();
+              }}
               className="inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[44px] md:min-h-[40px] rounded-full bg-[#4E6C58] text-[#F7F8F6] border border-[#4E6C58] font-display text-[12.5px] font-semibold shadow-[0_8px_20px_-8px_rgba(78,108,88,0.45)] hover:bg-[#3f5948] active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <ShoppingBag className="w-4 h-4 text-[#E5C98A]" />
@@ -132,7 +151,26 @@ export const TopBar: React.FC<TopBarProps> = ({
               <span className="num-soft text-[12px] px-1.5 py-0.5 rounded-full bg-white/16 text-[#F7F8F6]">
                 {cartCount}
               </span>
-            </button>
+            </motion.button>
+            <AnimatePresence>
+              {nudgeShown && cartCount > 0 && (
+                <motion.button
+                  type="button"
+                  initial={{ opacity: 0, y: -6, scale: 0.92 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.92 }}
+                  transition={{ duration: 0.22 }}
+                  onClick={() => {
+                    setNudgeShown(false);
+                    onOpenCart();
+                  }}
+                  className="absolute right-0 top-full mt-2.5 whitespace-nowrap rounded-full bg-[#1B231E] text-[#F7F8F6] border border-[#C29B52]/70 px-3.5 py-1.5 text-[12px] font-display font-semibold shadow-[0_10px_24px_-10px_rgba(13,17,15,0.6)] cursor-pointer"
+                >
+                  <span aria-hidden="true" className="absolute -top-1 right-6 w-2 h-2 rotate-45 bg-[#1B231E] border-l border-t border-[#C29B52]/70" />
+                  Terminez votre achat ! <span className="text-[#E5C98A]">→</span>
+                </motion.button>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </header>

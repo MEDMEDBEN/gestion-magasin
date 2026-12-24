@@ -4,6 +4,12 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : photo hero nette ; guide d'achat ; envol vers le panier — 2026-12-24 (MEDMEDBEN, Claude)
+- `hero_salon_lokman.jpg` refaite depuis l'originale (Downloads, 708 Ko) : 2752×1536 (×2 Lanczos + netteté légère), 789 Ko — l'ancienne était trop compressée (177 Ko).
+- Ajout au panier (`App.tsx` `flyToCart`) : la photo de l'article vole du point touché au bouton Panier, qui rebondit ; bulle « Terminez votre achat ! » 6 s sous le bouton (ouvre le panier). Le panier ne s'ouvre plus tout seul.
+- Panier (`CartDrawer.tsx`) : étapes 1 Panier & infos → 2 Vérification → 3 Appel ; mini-notice sous le formulaire ; « Passer à l'achat » ouvre une fiche récap (articles, total, livraison, notice d'appel) avec « Confirmer la commande » (seul ce bouton envoie la commande) et « Modifier ».
+- Vérifié : `tsc` 0, `npm run build` OK. Rien côté serveur.
+
 ### Site : logo LOKMAN en haut à gauche ; voile de la hero adouci — 2026-12-24 (MEDMEDBEN, Claude)
 - `TopBar.tsx` : le bouton blanc « LOOKMAN ELEC » est remplacé par le médaillon or `assets/images/logo_lokman_badge.jpg` (288 px, 22 Ko), 56 px mobile / 72 px desktop, liseré or + halo ; aussi dans le menu mobile.
 - `HeroUnmask.tsx` : dégradé blanc du bas plus doux (26 % de haut, 0.82 → 0) + léger halo blanc derrière le texte pour rester lisible.

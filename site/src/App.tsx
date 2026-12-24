@@ -18,6 +18,44 @@ const HOME_TITLE = document.title;
 const DEFAULT_LAYOUT = (['hero', 'trending', 'shop', 'concept'] as const).map(
   (type) => ({ id: type, type }) as PageSection,
 );
+/// Ajout au panier (2026-12-24) : la photo de l'article s'envole du point
+/// touché jusqu'au bouton Panier, puis `done` (bulle « Terminez votre achat »).
+function flyToCart(image: string, from: { x: number; y: number } | null, done: () => void) {
+  const target = document.querySelector('[data-cart-target]')?.getBoundingClientRect();
+  if (!from || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    done();
+    return;
+  }
+  const size = 64;
+  const img = document.createElement('img');
+  img.src = image;
+  img.alt = '';
+  Object.assign(img.style, {
+    position: 'fixed', left: '0', top: '0', width: `${size}px`, height: `${size}px`,
+    objectFit: 'cover', borderRadius: '9999px', border: '2px solid #C29B52',
+    boxShadow: '0 12px 28px -8px rgba(13,17,15,0.5)', background: '#fff',
+    zIndex: '60', pointerEvents: 'none',
+  });
+  document.body.appendChild(img);
+  const x0 = from.x - size / 2;
+  const y0 = from.y - size / 2;
+  const x1 = target.left + target.width / 2 - size / 2;
+  const y1 = target.top + target.height / 2 - size / 2;
+  const midY = Math.min(y0, y1) - 90;
+  const anim = img.animate(
+    [
+      { transform: `translate(${x0}px, ${y0}px) scale(0.6)`, opacity: 0.9 },
+      { transform: `translate(${(x0 + x1) / 2}px, ${midY}px) scale(1.1)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${x1}px, ${y1}px) scale(0.25)`, opacity: 0.4 },
+    ],
+    { duration: 800, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
+  );
+  anim.onfinish = () => {
+    img.remove();
+    done();
+  };
+}
+
 const VIEWS: RouteView[] = ['home', 'boutique', 'journal', 'produit'];
 function readUrl(): { view: RouteView; slug: string | null } {
   const [, first = '', second] = window.location.pathname.split('/');
@@ -45,6 +83,16 @@ export default function App() {
   const activeProduct = chosenProduct ?? products[0] ?? null;
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartNudge, setCartNudge] = useState(0);
+  // Dernier point touché : départ de l'envol vers le panier.
+  const lastPoint = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      lastPoint.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, []);
 
   const totalItems = cart.reduce((acc, it) => acc + it.qty, 0);
 
@@ -130,7 +178,7 @@ export default function App() {
       }
       return [...prev, { product, finish, qty }];
     });
-    setCartOpen(true);
+    flyToCart(product.image, lastPoint.current, () => setCartNudge(Date.now()));
   };
 
   const updateCartQty = (productId: string, finish: string, delta: number) => {
@@ -169,6 +217,7 @@ export default function App() {
         activeView={view}
         onNavigate={navigate}
         cartCount={totalItems}
+        cartNudge={cartNudge}
         onOpenCart={() => setCartOpen(true)}
       />
 
