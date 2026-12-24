@@ -12,7 +12,12 @@ import {
   Post,
   Put,
   Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ActorContext } from '../audit/audit-writer';
@@ -26,6 +31,7 @@ import {
 } from '../common/auth.decorators';
 import { CanonicalUuidPipe } from '../common/canonical-uuid.pipe';
 import { PERMISSIONS } from '../common/permissions';
+import { IMAGE_UPLOAD_LIMITS, sendPhoto } from '../common/uploads';
 import { SiteOrderStatus } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -37,6 +43,7 @@ import {
   UpdateSiteOrderDto,
   VisitDto,
 } from './dto/site-shop.dto';
+import { SiteMediaService } from './site-media.service';
 import { SiteShopService } from './site-shop.service';
 
 const actorOf = (user: AuthenticatedUser, ip?: string): ActorContext => ({
@@ -109,7 +116,43 @@ export class SiteAdminController {
   constructor(
     private readonly shop: SiteShopService,
     private readonly prisma: PrismaService,
+    private readonly media: SiteMediaService,
   ) {}
+
+  // ─── Médiathèque (images des zones de l'accueil) ───
+
+  @Get('media')
+  mediaList() {
+    return this.media.list();
+  }
+
+  @Post('media')
+  @UseInterceptors(FileInterceptor('image', { limits: IMAGE_UPLOAD_LIMITS }))
+  mediaAdd(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ) {
+    return this.media.add(file, actorOf(user, ip));
+  }
+
+  @Get('media/:id')
+  async mediaOpen(
+    @Param('id', CanonicalUuidPipe) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    sendPhoto(await this.media.open(id), res);
+  }
+
+  @Delete('media/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async mediaRemove(
+    @Param('id', CanonicalUuidPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ): Promise<void> {
+    await this.media.remove(id, actorOf(user, ip));
+  }
 
   @Get('settings')
   settings() {

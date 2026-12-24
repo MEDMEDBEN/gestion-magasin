@@ -4,6 +4,28 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : photos au bon format, prix du site, mise en page en zones — 2026-12-24 (MEDMEDBEN, Claude)
+- **Photos** : le site les affiche ENTIÈRES (`.product-photo` = `object-fit: contain`, fond blanc, plus de zoom au
+  survol) au lieu de les rogner en 4/3. Logiciel : `pickSitePhotoProvider` / `compressSitePhoto` (`core/photos.dart`)
+  redresse l'orientation (EXIF), garde la transparence (PNG), ≤ 1 600 px, < 2 Mo ; aperçus `SitePhoto` en contain.
+- **Prix du site** : `SitePublication.sitePrice` (centimes, null = tarif par défaut), champ « Prix sur le site » de la
+  fiche. Vitrine ET commandes (`placeOrder`) prennent `sitePrice ?? tarif` ; promo calculée dessus. ≤ 1 M DA ; total
+  de commande > Int refusé (422).
+- **Mise en page** (onglet admin « Mise en page », `site_layout_tab.dart`) : `SiteSettings.sections` (Json, null =
+  accueil d'origine), validé par `SiteSectionDto` ; zones hero / trending / shop / concept (blocs d'origine) +
+  bannière, image et texte, sélection de produits, galerie, texte, points forts, contact ; ajout, glisser, masquer,
+  dupliquer, modèles (Classique, Vitrine promo, Magazine, Page vide). Public : `GET /storefront/settings` rend
+  `sections` résolues (`publicSections` : masquées retirées, fiches publiées → slugs, médias → URL). Site :
+  `PageSections.tsx` + `App.tsx`.
+- **Médiathèque** `SiteMedia` : `GET/POST/DELETE /site/admin/media` (ADMIN, `site.manage`), public
+  `GET /storefront/media/:id`. Migration `20261224090000_site_builder` (ajouts seulement).
+- Audit `security-reviewer` : rien de critique/important ; 3 mineurs corrigés (plafond prix, total Int, suppression
+  média tolérante, ids de zone uniques). Le vendeur (`site.publish`) peut poser le prix du site (tracé).
+- Preuves : unit 197/197 ; `tsc` + eslint OK ; `vite build` OK ; `flutter analyze` 0 problème ; flutter test 597 OK (92 ignorés).
+  e2e écrits (`site-orders.e2e-spec.ts` : prix du site, mise en page + médiathèque + droits) mais NON
+  lancés : Docker Desktop ne répondait plus sur le poste.
+- **Prochaine étape** : lancer `npm run test:e2e -- site-orders` dès que Docker répond ; déployer logiciel + site.
+
 ### Main libre sur ventes et retours — 2026-12-19 (MEDMEDBEN, Claude)
 - Demande MEDMEDBEN : modifier librement ventes et retours déjà enregistrés, pour qui vend (admin et vendeur).
 - **Annuler un retour** : `POST /sales/returns/:id/cancel` → `SaleReturnsService.cancel` : une transaction, articles

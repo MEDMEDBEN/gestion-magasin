@@ -69,13 +69,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 lg:gap-12 items-start">
         <div className="lg:col-span-7 lg:sticky lg:top-24 space-y-3 min-w-0">
-          <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-[#1B231E]/10 bg-[#EAECE9] shadow-[0_14px_36px_-18px_rgba(27,35,30,0.16)]">
+          <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-[#1B231E]/10 bg-white shadow-[0_14px_36px_-18px_rgba(27,35,30,0.16)]">
             {photo && (
               <img
                 src={photo}
                 alt={product.name}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                className="product-photo p-4 sm:p-6"
               />
             )}
             {!!product.badges?.length && (
@@ -100,7 +100,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     photo === src ? 'border-[#4E6C58]' : 'border-transparent opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="product-photo p-1" />
                 </button>
               ))}
             </div>
@@ -248,12 +248,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               onClick={() => onSelectProduct(item)}
               className="group text-left bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden hover:border-[#74967F]/50 hover:shadow-[0_14px_30px_-16px_rgba(27,35,30,0.18)] transition-all cursor-pointer min-w-0"
             >
-              <div className="aspect-[4/3] overflow-hidden bg-[#EAECE9]">
+              <div className="aspect-[4/3] overflow-hidden bg-white">
                 <img loading="lazy" decoding="async"
                   src={item.image}
                   alt={item.name}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                  className="product-photo"
                 />
               </div>
               <div className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-3 min-w-0">

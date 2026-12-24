@@ -111,6 +111,16 @@ export class SitePublicationFieldsDto {
   @Max(90)
   promoPercent?: number | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Prix du site, centimes ; null = tarif par défaut.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100_000_000)
+  sitePrice?: number | null;
+
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsDateString()
@@ -228,6 +238,8 @@ export class SitePublicationDto {
   @ApiProperty({ nullable: true }) category!: string | null;
   @ApiProperty({ enum: SITE_STATUSES }) status!: SiteStatus;
   @ApiProperty({ nullable: true }) promoPercent!: number | null;
+  @ApiProperty({ nullable: true, description: 'Prix du site, centimes.' })
+  sitePrice!: number | null;
   @ApiProperty({ nullable: true }) promoStartsAt!: Date | null;
   @ApiProperty({ nullable: true }) promoEndsAt!: Date | null;
   @ApiProperty({ type: [String] }) badges!: string[];
@@ -260,7 +272,9 @@ export class StorefrontProductDto {
   @ApiProperty({ nullable: true }) tagline!: string | null;
   @ApiProperty({ nullable: true }) description!: string | null;
   @ApiProperty({ nullable: true }) category!: string | null;
-  @ApiProperty({ description: 'Prix TTC en centimes (tarif par défaut).' })
+  @ApiProperty({
+    description: 'Prix en centimes : prix du site, sinon tarif par défaut.',
+  })
   price!: number;
   @ApiProperty({ nullable: true, description: 'Prix promo, centimes.' })
   promoPrice!: number | null;

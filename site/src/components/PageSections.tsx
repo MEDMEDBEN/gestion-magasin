@@ -1,0 +1,278 @@
+// ZONES DE L'ACCUEIL (2026-12-24) : composées dans le logiciel (Gestion du
+// site → Mise en page), affichées ici dans l'ordre. Les photos gardent
+// TOUJOURS leur format d'origine (jamais rognées).
+import type { ReactNode } from 'react';
+import { MessageCircle, Phone, MapPin, Clock, ShoppingBag } from 'lucide-react';
+import { formatDA, Product } from '../data/catalog';
+import { PageSection, useCatalog } from '../data/storefront';
+
+interface Props {
+  section: PageSection;
+  onOpenProduct: (p: Product) => void;
+  onAddToCart: (p: Product) => void;
+  onLink: (link: string) => void;
+}
+
+const TONES: Record<PageSection['tone'], { box: string; dark: boolean }> = {
+  light: { box: 'bg-[#EAECE9] text-[#1B231E]', dark: false },
+  white: { box: 'bg-[#F7F8F6] text-[#1B231E]', dark: false },
+  sage: { box: 'bg-[#4E6C58] text-[#F4F6F4]', dark: true },
+  dark: { box: 'bg-[#212B25] text-[#F4F6F4]', dark: true },
+  gold: { box: 'bg-[#C29B52] text-[#1B231E]', dark: false },
+};
+
+const ALIGN = { left: 'text-left items-start', center: 'text-center items-center', right: 'text-right items-end' };
+const COLS: Record<number, string> = {
+  2: 'md:grid-cols-2',
+  3: 'md:grid-cols-3',
+  4: 'md:grid-cols-2 lg:grid-cols-4',
+};
+const MASONRY: Record<number, string> = { 2: 'md:columns-2', 3: 'md:columns-3', 4: 'md:columns-4' };
+
+function Button({ s, onLink, dark }: { s: PageSection; onLink: Props['onLink']; dark: boolean }) {
+  if (!s.buttonLabel || !s.buttonLink) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onLink(s.buttonLink!)}
+      className={`mt-6 inline-flex items-center justify-center h-11 px-6 rounded-full font-display font-semibold text-[14px] transition-colors cursor-pointer ${
+        dark
+          ? 'bg-[#DFC07C] text-[#1B231E] hover:bg-[#F0D59B]'
+          : 'bg-[#1B231E] text-[#F4F6F4] hover:bg-[#4E6C58]'
+      }`}
+    >
+      {s.buttonLabel}
+    </button>
+  );
+}
+
+function Heading({ s, dark, center }: { s: PageSection; dark: boolean; center?: boolean }) {
+  if (!s.title && !s.subtitle) return null;
+  return (
+    <div className={`flex flex-col ${center ? 'items-center text-center' : ALIGN[s.align]} mb-6 sm:mb-8`}>
+      {s.subtitle && (
+        <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${dark ? 'text-[#DFC07C]' : 'text-[#4E6C58]'}`}>
+          {s.subtitle}
+        </p>
+      )}
+      {s.title && (
+        <h2 className="mt-1.5 font-display font-semibold text-[clamp(24px,3vw,36px)] leading-[1.1] tracking-[-0.02em] break-words max-w-3xl">
+          {s.title}
+        </h2>
+      )}
+    </div>
+  );
+}
+
+function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onAdd: () => void }) {
+  return (
+    <div className="group flex flex-col bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden min-w-0 text-[#1B231E]">
+      <button type="button" onClick={onOpen} className="relative aspect-[4/3] w-full overflow-hidden bg-white cursor-pointer">
+        {p.image && <img loading="lazy" decoding="async" src={p.image} alt={p.name} className="product-photo" />}
+        {p.promoPercent && (
+          <span className="absolute top-2.5 right-2.5 rounded-full bg-[#C29B52] px-2 py-0.5 text-[11px] font-semibold text-[#1B231E]">
+            −{p.promoPercent} %
+          </span>
+        )}
+      </button>
+      <div className="p-3 sm:p-4 flex flex-col gap-2 flex-1">
+        <button type="button" onClick={onOpen} className="text-left font-display font-semibold text-[14px] sm:text-[15px] leading-snug line-clamp-2 cursor-pointer hover:text-[#4E6C58]">
+          {p.name}
+        </button>
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="font-semibold text-[14px] sm:text-[15px]">{formatDA(p.price)}</span>
+            {p.oldPrice && (
+              <span className="ml-1.5 text-[12px] text-[#536058] line-through">{formatDA(p.oldPrice)}</span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label={`Ajouter ${p.name} au panier`}
+            className="shrink-0 w-9 h-9 rounded-full bg-[#1B231E] text-[#F4F6F4] flex items-center justify-center hover:bg-[#4E6C58] transition-colors cursor-pointer"
+          >
+            <ShoppingBag className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PageSectionView({ section: s, onOpenProduct, onAddToCart, onLink }: Props) {
+  const { products, settings } = useCatalog();
+  const tone = TONES[s.tone] ?? TONES.light;
+  const wrap = (children: ReactNode, id?: string) => (
+    <section id={id} className={`w-full ${tone.box}`}>
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-10 py-12 sm:py-16 min-w-0">{children}</div>
+    </section>
+  );
+  const body = s.body && (
+    <p className={`mt-3 text-[15px] sm:text-[16px] leading-relaxed whitespace-pre-line break-words max-w-2xl ${tone.dark ? 'text-[#CBD7CE]' : 'text-[#3E4A43]'}`}>
+      {s.body}
+    </p>
+  );
+
+  switch (s.type) {
+    case 'banner': {
+      const img = s.images[0];
+      const text = (
+        <div className={`flex flex-col ${ALIGN[s.align]}`}>
+          {s.subtitle && <p className="text-[12.5px] font-medium tracking-[0.08em] uppercase text-[#DFC07C]">{s.subtitle}</p>}
+          {s.title && (
+            <h2 className="mt-1.5 font-display font-semibold text-[clamp(26px,4vw,48px)] leading-[1.05] tracking-[-0.025em] break-words max-w-2xl">
+              {s.title}
+            </h2>
+          )}
+          {s.body && <p className="mt-3 text-[15px] sm:text-[17px] leading-relaxed whitespace-pre-line max-w-xl opacity-90">{s.body}</p>}
+          <Button s={s} onLink={onLink} dark />
+        </div>
+      );
+      if (!img) return wrap(<div className="rounded-3xl bg-[#212B25] text-[#F4F6F4] p-8 sm:p-14">{text}</div>);
+      return wrap(
+        <div className="rounded-3xl overflow-hidden bg-[#212B25] text-[#F4F6F4]">
+          <div className="relative">
+            {/* Image entière : la bannière prend la hauteur de la photo. */}
+            <img loading="lazy" decoding="async" src={img} alt={s.title ?? ''} className="block w-full h-auto" />
+            <div className="hidden md:flex absolute inset-0 bg-gradient-to-r from-[#0D110F]/75 via-[#0D110F]/35 to-transparent p-10 lg:p-14 items-center">
+              <div className={`w-full flex flex-col ${ALIGN[s.align]}`}>{text}</div>
+            </div>
+          </div>
+          <div className="md:hidden p-6">{text}</div>
+        </div>,
+      );
+    }
+
+    case 'imageText': {
+      const img = s.images[0];
+      return wrap(
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-14 items-center">
+          <div className={`min-w-0 ${s.align === 'right' ? 'md:order-2' : ''}`}>
+            {img ? (
+              <img loading="lazy" decoding="async" src={img} alt={s.title ?? ''} className="block w-full h-auto rounded-3xl border border-[#1B231E]/10" />
+            ) : (
+              <div className="aspect-[4/3] rounded-3xl bg-[#DCE0DB]" />
+            )}
+          </div>
+          <div className="min-w-0 flex flex-col items-start">
+            {s.subtitle && (
+              <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[#DFC07C]' : 'text-[#4E6C58]'}`}>{s.subtitle}</p>
+            )}
+            {s.title && (
+              <h2 className="mt-1.5 font-display font-semibold text-[clamp(24px,3vw,36px)] leading-[1.1] tracking-[-0.02em] break-words">{s.title}</h2>
+            )}
+            {body}
+            <Button s={s} onLink={onLink} dark={tone.dark} />
+          </div>
+        </div>,
+      );
+    }
+
+    case 'products': {
+      const list = s.products
+        .map((slug) => products.find((p) => p.id === slug))
+        .filter((p): p is Product => !!p);
+      if (list.length === 0) return null;
+      return wrap(
+        <>
+          <Heading s={s} dark={tone.dark} />
+          <div className={`grid grid-cols-2 ${COLS[s.columns] ?? COLS[3]} gap-3 sm:gap-5`}>
+            {list.map((p) => (
+              <ProductCard key={p.id} p={p} onOpen={() => onOpenProduct(p)} onAdd={() => onAddToCart(p)} />
+            ))}
+          </div>
+          <div className={`flex ${s.align === 'center' ? 'justify-center' : s.align === 'right' ? 'justify-end' : ''}`}>
+            <Button s={s} onLink={onLink} dark={tone.dark} />
+          </div>
+        </>,
+      );
+    }
+
+    case 'gallery':
+      if (s.images.length === 0) return null;
+      return wrap(
+        <>
+          <Heading s={s} dark={tone.dark} />
+          {/* Mosaïque : chaque photo à son format, sans rognage. */}
+          <div className={`columns-2 ${MASONRY[s.columns] ?? MASONRY[3]} gap-3 sm:gap-4`}>
+            {s.images.map((src) => (
+              <img key={src} loading="lazy" decoding="async" src={src} alt="" className="block w-full h-auto mb-3 sm:mb-4 rounded-2xl break-inside-avoid border border-[#1B231E]/10" />
+            ))}
+          </div>
+        </>,
+      );
+
+    case 'text':
+      return wrap(
+        <div className={`flex flex-col ${ALIGN[s.align]} max-w-3xl ${s.align === 'center' ? 'mx-auto' : s.align === 'right' ? 'ml-auto' : ''}`}>
+          {s.subtitle && (
+            <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[#DFC07C]' : 'text-[#4E6C58]'}`}>{s.subtitle}</p>
+          )}
+          {s.title && (
+            <h2 className="mt-1.5 font-display font-semibold text-[clamp(24px,3vw,36px)] leading-[1.1] tracking-[-0.02em] break-words">{s.title}</h2>
+          )}
+          {body}
+          <Button s={s} onLink={onLink} dark={tone.dark} />
+        </div>,
+      );
+
+    case 'features':
+      if (s.items.length === 0) return null;
+      return wrap(
+        <>
+          <Heading s={s} dark={tone.dark} />
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${COLS[s.columns] ?? COLS[3]} gap-4 sm:gap-5`}>
+            {s.items.map((it, i) => (
+              <div
+                key={i}
+                className={`rounded-2xl p-5 sm:p-6 min-w-0 border ${tone.dark ? 'border-white/12 bg-white/5' : 'border-[#1B231E]/10 bg-[#F7F8F6]/70'}`}
+              >
+                <span className="block w-2.5 h-2.5 rounded-full bg-[#C29B52]" />
+                <h3 className="mt-3 font-display font-semibold text-[16px] break-words">{it.title}</h3>
+                {it.text && (
+                  <p className={`mt-1.5 text-[14px] leading-relaxed break-words ${tone.dark ? 'text-[#CBD7CE]' : 'text-[#536058]'}`}>{it.text}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </>,
+      );
+
+    case 'contact': {
+      const wa = settings.whatsapp?.replace(/[^\d]/g, '').replace(/^0/, '213');
+      const rows = [
+        settings.phone && { icon: Phone, text: settings.phone, href: `tel:${settings.phone.replace(/\s/g, '')}` },
+        wa && { icon: MessageCircle, text: 'WhatsApp', href: `https://wa.me/${wa}` },
+        settings.address && { icon: MapPin, text: settings.address },
+        settings.hours && { icon: Clock, text: settings.hours },
+      ].filter(Boolean) as { icon: typeof Phone; text: string; href?: string }[];
+      return wrap(
+        <div className={`flex flex-col ${ALIGN[s.align]}`}>
+          <Heading s={{ ...s, title: s.title ?? 'Nous contacter' }} dark={tone.dark} center={s.align === 'center'} />
+          {body}
+          <div className={`mt-5 flex flex-wrap gap-3 ${s.align === 'center' ? 'justify-center' : s.align === 'right' ? 'justify-end' : ''}`}>
+            {rows.map(({ icon: Icon, text, href }) => {
+              const cls = `inline-flex items-center gap-2 rounded-full px-4 h-11 text-[14px] font-medium border ${
+                tone.dark ? 'border-white/20 bg-white/5' : 'border-[#1B231E]/12 bg-[#F7F8F6]'
+              }`;
+              return href ? (
+                <a key={text} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`${cls} hover:border-[#C29B52]`}>
+                  <Icon className="w-4 h-4" /> {text}
+                </a>
+              ) : (
+                <span key={text} className={cls}>
+                  <Icon className="w-4 h-4 shrink-0" /> <span className="break-words">{text}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>,
+        'contact',
+      );
+    }
+
+    default:
+      return null;
+  }
+}

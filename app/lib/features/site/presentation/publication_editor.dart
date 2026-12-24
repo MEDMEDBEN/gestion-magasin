@@ -97,6 +97,11 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
     text: _p.promoPercent?.toString() ?? '',
   );
   late final _dimensions = TextEditingController(text: _p.dimensions ?? '');
+  late final _sitePrice = TextEditingController(
+    text: _p.sitePrice == null
+        ? ''
+        : formatDA(_p.sitePrice!, withSymbol: false),
+  );
   late final _slug = TextEditingController(text: _p.slug);
   late final _seoTitle = TextEditingController(text: _p.seoTitle ?? '');
   late final _seoDescription = TextEditingController(
@@ -120,7 +125,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
   @override
   void initState() {
     super.initState();
-    for (final c in [_title, _tagline, _promo]) {
+    for (final c in [_title, _tagline, _promo, _sitePrice]) {
       c.addListener(() => setState(() {}));
     }
   }
@@ -133,6 +138,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
       _category,
       _description,
       _promo,
+      _sitePrice,
       _dimensions,
       _slug,
       _seoTitle,
@@ -149,6 +155,12 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
       c.text.trim().isEmpty ? null : c.text.trim();
 
   int? get _promoValue => int.tryParse(_promo.text.trim());
+
+  /// Prix du site saisi (centimes) ; vide = le tarif.
+  int? get _sitePriceValue => parseDA(_sitePrice.text);
+
+  /// Prix que le site affichera (saisi, sinon le tarif).
+  int? get _shownPrice => _sitePriceValue ?? _p.priceHt;
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() {
@@ -175,6 +187,10 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
       setState(() => _error = 'Donnez un nom à la fiche.');
       return;
     }
+    if (_sitePrice.text.trim().isNotEmpty && (_sitePriceValue ?? 0) <= 0) {
+      setState(() => _error = 'Prix du site : un montant en DA (ex. 4 500).');
+      return;
+    }
     await _run(() async {
       final saved = await ref.read(siteApiProvider).update(_p.id, {
         'title': _title.text.trim(),
@@ -184,6 +200,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
         'description': _nullIfEmpty(_description),
         'status': _status.code,
         'promoPercent': promo,
+        'sitePrice': _sitePriceValue,
         'promoStartsAt': _promoStart?.toUtc().toIso8601String(),
         'promoEndsAt': _promoEnd?.toUtc().toIso8601String(),
         'badges': [..._badges],
@@ -225,7 +242,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
   }
 
   Future<void> _addPhoto() async {
-    final bytes = await ref.read(pickPhotoProvider)();
+    final bytes = await ref.read(pickSitePhotoProvider)();
     if (bytes == null) return;
     await _run(() async {
       final updated = await ref.read(siteApiProvider).addImage(_p.id, bytes);
@@ -316,7 +333,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
       title: _title.text,
       tagline: _tagline.text,
       imageId: _images.isEmpty ? null : _images.first,
-      priceHt: _p.priceHt,
+      priceHt: _shownPrice,
       promoPercent: _promoValue,
       colors: [for (final v in _variants) v.hex],
       status: _status,
@@ -433,7 +450,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
               title: _title.text,
               tagline: _tagline.text,
               imageId: _images.isEmpty ? null : _images.first,
-              priceHt: _p.priceHt,
+              priceHt: _shownPrice,
               promoPercent: _promoValue,
               colors: [for (final v in _variants) v.hex],
               status: _status,
@@ -514,20 +531,50 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
         _Section(
           icon: LucideIcons.badgePercent,
           title: 'Prix et promo',
-          subtitle: 'Le prix suit le tarif du logiciel.',
+          subtitle:
+              'Prix libre pour le site ; vide = le prix de vente du magasin.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Wrap(
+                spacing: 14,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 200,
+                    child: TextField(
+                      controller: _sitePrice,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Prix sur le site',
+                        suffixText: 'DA',
+                        hintText: _p.priceHt == null
+                            ? null
+                            : formatDA(_p.priceHt!, withSymbol: false),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _p.priceHt == null
+                        ? 'Prix magasin : aucun'
+                        : 'Prix magasin : ${formatDA(_p.priceHt!)}',
+                    style: const TextStyle(color: SiteColors.mid),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               Text(
-                _p.priceHt == null
-                    ? 'Cet article n’a pas de prix au tarif : il n’apparaîtra '
-                          'pas sur le site.'
-                    : 'Prix : ${formatDA(_p.priceHt!)}',
+                _shownPrice == null
+                    ? 'Sans prix : la fiche n’apparaîtra pas sur le site.'
+                    : 'Affiché sur le site : ${formatDA(_shownPrice!)}',
                 style: TextStyle(
-                  color: _p.priceHt == null
+                  color: _shownPrice == null
                       ? SiteColors.danger
-                      : SiteColors.ink,
-                  fontWeight: FontWeight.w600,
+                      : SiteColors.sageDeep,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 12),
@@ -571,12 +618,12 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
                     ),
                 ],
               ),
-              if (_p.priceHt != null &&
+              if (_shownPrice != null &&
                   (_promoValue ?? 0) >= 1 &&
                   (_promoValue ?? 0) <= 90) ...[
                 const SizedBox(height: 10),
                 Text(
-                  'Prix promo : ${formatDA(((_p.priceHt! * (100 - _promoValue!)) / 100).round())}',
+                  'Prix promo : ${formatDA(((_shownPrice! * (100 - _promoValue!)) / 100).round())}',
                   style: const TextStyle(
                     color: SiteColors.gold,
                     fontWeight: FontWeight.w700,
@@ -1131,7 +1178,7 @@ class _Preview extends StatelessWidget {
     final photo = ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: AspectRatio(
-        aspectRatio: compact ? 1 : 4 / 5,
+        aspectRatio: compact ? 1 : 4 / 3,
         child: Stack(
           fit: StackFit.expand,
           children: [

@@ -16,7 +16,13 @@ describe('Boutique en ligne — commandes (e2e)', () => {
   const productIds: string[] = [];
   const tokens: Record<string, string> = {};
   let slug = '';
+  const mediaIds: string[] = [];
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
   const phone = `055${String(suffix).slice(-7)}`;
+  const phone2 = `056${String(suffix).slice(-7)}`;
 
   const as = (who: string) => ({
     get: (url: string) =>
@@ -27,6 +33,8 @@ describe('Boutique en ligne — commandes (e2e)', () => {
       request(server).put(url).set('Authorization', `Bearer ${tokens[who]}`),
     post: (url: string) =>
       request(server).post(url).set('Authorization', `Bearer ${tokens[who]}`),
+    delete: (url: string) =>
+      request(server).delete(url).set('Authorization', `Bearer ${tokens[who]}`),
   });
   const order = (body: object) =>
     request(server).post('/api/storefront/orders').send(body);
@@ -79,11 +87,14 @@ describe('Boutique en ligne — commandes (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.siteOrder.deleteMany({ where: { phone } });
+    await prisma.siteOrder.deleteMany({
+      where: { phone: { in: [phone, phone2] } },
+    });
     await prisma.siteBlockedPhone.deleteMany({
       where: { phone: '0661000000' },
     });
     await prisma.siteSettings.deleteMany({ where: { id: 1 } });
+    await prisma.siteMedia.deleteMany({ where: { id: { in: mediaIds } } });
     await prisma.sitePublication.deleteMany({
       where: { productId: { in: productIds } },
     });
@@ -127,6 +138,137 @@ describe('Boutique en ligne — commandes (e2e)', () => {
       .put('/api/site/admin/settings')
       .send({ globalPromoPercent: null })
       .expect(200);
+  });
+
+  it('prix du SITE : affiché par la vitrine ET appliqué à la commande', async () => {
+    const pub = await prisma.sitePublication.findUniqueOrThrow({
+      where: { slug },
+    });
+    await as('vendeur')
+      .patch(`/api/site/publications/${pub.id}`)
+      .send({ sitePrice: 0 })
+      .expect(400);
+    const saved = await as('vendeur')
+      .patch(`/api/site/publications/${pub.id}`)
+      .send({ sitePrice: 75000 })
+      .expect(200);
+    expect(saved.body.sitePrice).toBe(75000);
+    expect(saved.body.product.priceHt).toBe(100000); // le tarif reste
+    const shown = await request(server)
+      .get(`/api/storefront/products/${slug}`)
+      .expect(200);
+    expect(shown.body.price).toBe(75000);
+    const ok = await order({
+      customerName: 'Lokman Test',
+      phone: phone2,
+      wilaya: 'Oran',
+      lines: [{ slug, quantity: 2 }],
+    }).expect(201);
+    expect(ok.body.total).toBe(150000);
+    // Vidé : retour au tarif.
+    await as('vendeur')
+      .patch(`/api/site/publications/${pub.id}`)
+      .send({ sitePrice: null })
+      .expect(200);
+    const back = await request(server)
+      .get(`/api/storefront/products/${slug}`)
+      .expect(200);
+    expect(back.body.price).toBe(100000);
+  });
+
+  it('mise en page : admin seul, zones résolues pour le site, médiathèque', async () => {
+    const pub = await prisma.sitePublication.findUniqueOrThrow({
+      where: { slug },
+    });
+    // Médiathèque : admin seul ; format contrôlé.
+    await as('vendeur')
+      .post('/api/site/admin/media')
+      .attach('image', png, 'a.png')
+      .expect(403);
+    await as('admin')
+      .post('/api/site/admin/media')
+      .attach('image', Buffer.from('pas une image'), 'a.png')
+      .expect(422);
+    const media = await as('admin')
+      .post('/api/site/admin/media')
+      .attach('image', png, 'a.png')
+      .expect(201);
+    mediaIds.push(media.body.id);
+    const pic = await request(server)
+      .get(`/api/storefront/media/${media.body.id}`)
+      .expect(200);
+    expect(pic.headers['content-type']).toBe('image/png');
+
+    const sections = [
+      { id: 'h', type: 'hero', visible: true },
+      {
+        id: 'b',
+        type: 'banner',
+        visible: true,
+        title: 'Soldes',
+        buttonLabel: 'Voir',
+        buttonLink: 'produit',
+        buttonPublicationId: pub.id,
+        mediaIds: [media.body.id, '01a00000-0000-7000-8000-000000000000'],
+      },
+      {
+        id: 'p',
+        type: 'products',
+        visible: true,
+        publicationIds: [pub.id, '01a00000-0000-7000-8000-000000000001'],
+      },
+      { id: 'x', type: 'text', visible: false, title: 'Masquée' },
+    ];
+    await as('vendeur')
+      .put('/api/site/admin/settings')
+      .send({ sections })
+      .expect(403);
+    await as('admin')
+      .put('/api/site/admin/settings')
+      .send({ sections: [{ id: 'z', type: 'script', visible: true }] })
+      .expect(400);
+    await as('admin')
+      .put('/api/site/admin/settings')
+      .send({
+        sections: [{ id: 'z', type: 'text', visible: true, html: '<b>' }],
+      })
+      .expect(400);
+    await as('admin')
+      .put('/api/site/admin/settings')
+      .send({ sections })
+      .expect(200);
+
+    const site = await request(server)
+      .get('/api/storefront/settings')
+      .expect(200);
+    const out = site.body.sections as {
+      id: string;
+      images: string[];
+      products: string[];
+      buttonLink: string | null;
+    }[];
+    expect(out.map((x) => x.id)).toEqual(['h', 'b', 'p']); // masquée retirée
+    expect(out[1].images).toEqual([`/api/storefront/media/${media.body.id}`]);
+    expect(out[1].buttonLink).toBe(`produit/${slug}`);
+    expect(out[2].products).toEqual([slug]); // fiche inconnue ignorée
+
+    // Retour à l'origine.
+    await as('admin')
+      .put('/api/site/admin/settings')
+      .send({ sections: null })
+      .expect(200);
+    const reset = await request(server)
+      .get('/api/storefront/settings')
+      .expect(200);
+    expect(reset.body.sections).toBeNull();
+
+    // Suppression : l'image n'est plus servie.
+    await as('admin')
+      .delete(`/api/site/admin/media/${media.body.id}`)
+      .expect(204);
+    await request(server)
+      .get(`/api/storefront/media/${media.body.id}`)
+      .expect(404);
   });
 
   // Limite publique (5 commandes / 10 min) remise à zéro entre deux tests.

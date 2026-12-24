@@ -41,6 +41,7 @@ import {
   SitePublicationFieldsDto,
   StorefrontProductDto,
 } from './dto/site.dto';
+import { SiteMediaService } from './site-media.service';
 import { SiteService } from './site.service';
 
 const actorOf = (user: AuthenticatedUser, ip?: string): ActorContext => ({
@@ -155,7 +156,25 @@ export class SiteController {
 @Throttle({ default: { ttl: 60_000, limit: 300 } })
 @Controller('storefront')
 export class StorefrontController {
-  constructor(private readonly site: SiteService) {}
+  constructor(
+    private readonly site: SiteService,
+    private readonly media: SiteMediaService,
+  ) {}
+
+  /// Images des zones de l'accueil (médiathèque, publique par nature).
+  @Get('media/:id')
+  @Throttle({ default: { ttl: 60_000, limit: 2_000 } })
+  async mediaFile(
+    @Param('id', CanonicalUuidPipe) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const photo = await this.media.open(id);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Content-Type', photo.contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    photo.stream.on('error', () => res.destroy());
+    photo.stream.pipe(res);
+  }
 
   @Get('products')
   @ApiOkResponse({ type: [StorefrontProductDto] })

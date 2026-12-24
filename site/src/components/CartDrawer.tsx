@@ -189,7 +189,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         src={it.product.image}
                         alt={it.product.name}
                         referrerPolicy="no-referrer"
-                        className="w-16 h-14 object-cover rounded-xl border border-[#1B231E]/10 shrink-0 bg-[#EAECE9]"
+                        className="w-16 h-14 object-contain p-1 rounded-xl border border-[#1B231E]/10 shrink-0 bg-white"
                       />
                       <div className="flex-1 min-w-0">
                         <h3 className="font-display font-semibold text-[14.5px] text-[#1B231E] truncate">

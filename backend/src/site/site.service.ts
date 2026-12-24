@@ -472,6 +472,7 @@ export class SiteService {
       'category',
       'status',
       'promoPercent',
+      'sitePrice',
       'dimensions',
       'seoTitle',
       'seoDescription',
@@ -497,10 +498,15 @@ export class SiteService {
     return out;
   }
 
-  private static priceOf(row: Loaded, tierId: string | null): number | null {
+  private static tariffOf(row: Loaded, tierId: string | null): number | null {
     return (
       row.product.prices.find((p) => p.priceTierId === tierId)?.priceHt ?? null
     );
+  }
+
+  /// Prix affiché sur le site : celui posé pour le site, sinon le tarif.
+  static priceOf(row: Loaded, tierId: string | null): number | null {
+    return row.sitePrice ?? SiteService.tariffOf(row, tierId);
   }
 
   static toDto(row: Loaded, tierId: string | null): SitePublicationDto {
@@ -513,6 +519,7 @@ export class SiteService {
       category: row.category,
       status: row.status as SiteStatus,
       promoPercent: row.promoPercent,
+      sitePrice: row.sitePrice,
       promoStartsAt: row.promoStartsAt,
       promoEndsAt: row.promoEndsAt,
       badges: row.badges,
@@ -527,7 +534,7 @@ export class SiteService {
         name: row.product.name,
         sku: row.product.sku,
         isActive: row.product.isActive,
-        priceHt: SiteService.priceOf(row, tierId),
+        priceHt: SiteService.tariffOf(row, tierId),
       },
       images: row.images.map((i) => ({
         id: i.id,

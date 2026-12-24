@@ -199,13 +199,13 @@ export const TrendingCarousel: React.FC<TrendingCarouselProps> = ({
                 type="button"
                 onClick={() => openById(item.productId)}
                 aria-label={item.alt}
-                className="group relative block w-[235px] sm:w-[320px] md:w-[360px] aspect-[4/3] rounded-2xl overflow-hidden bg-[#EAECE9] border border-[#1B231E]/10 shadow-[0_10px_24px_-14px_rgba(27,35,30,0.14)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4E6C58]"
+                className="group relative block w-[235px] sm:w-[320px] md:w-[360px] aspect-[4/3] rounded-2xl overflow-hidden bg-white border border-[#1B231E]/10 shadow-[0_10px_24px_-14px_rgba(27,35,30,0.14)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4E6C58]"
               >
                 <img loading="lazy" decoding="async"
                   src={item.image}
                   alt={item.alt}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] pointer-events-none select-none"
+                  className="product-photo pointer-events-none select-none"
                 />
               </button>
             </div>

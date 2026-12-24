@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -184,6 +186,34 @@ class SiteShopApi {
   Future<void> unblockPhone(String id) =>
       guardApi(() => _dio.delete<void>('/site/admin/blocked-phones/$id'));
 
+  // ─── Médiathèque (images des zones de l'accueil) ───
+
+  Future<List<String>> media() => guardApi(() async {
+    final res = await _dio.get<List<dynamic>>('/site/admin/media');
+    return [for (final m in res.data!) (m as Map)['id'] as String];
+  });
+
+  Future<String> addMedia(Uint8List photo) => guardApi(() async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/site/admin/media',
+      data: FormData.fromMap({
+        'image': MultipartFile.fromBytes(photo, filename: 'image'),
+      }),
+    );
+    return res.data!['id'] as String;
+  });
+
+  Future<void> removeMedia(String id) =>
+      guardApi(() => _dio.delete<void>('/site/admin/media/$id'));
+
+  Future<Uint8List> mediaBytes(String id) => guardApi(() async {
+    final res = await _dio.get<List<int>>(
+      '/site/admin/media/$id',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(res.data!);
+  });
+
   Future<Map<String, dynamic>> stats(int days) => guardApi(() async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/site/admin/stats',
@@ -226,3 +256,15 @@ final siteStatsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
   final days = ref.watch(siteStatsDaysProvider);
   return ref.watch(siteShopApiProvider).stats(days);
 });
+
+final siteMediaProvider = FutureProvider.autoDispose<List<String>>(
+  (ref) => ref.watch(siteShopApiProvider).media(),
+);
+
+/// Image de la médiathèque, gardée pour la session.
+final siteMediaImageProvider = FutureProvider.autoDispose
+    .family<Uint8List, String>((ref, id) async {
+      final bytes = await ref.watch(siteShopApiProvider).mediaBytes(id);
+      ref.keepAlive();
+      return bytes;
+    });

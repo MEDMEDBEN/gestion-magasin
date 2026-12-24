@@ -7,6 +7,7 @@ import { SiteOrderStatus } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   PlaceOrderDto,
+  SiteSectionDto,
   SiteSettingsInputDto,
   UpdateSiteOrderDto,
 } from './dto/site-shop.dto';
@@ -43,6 +44,15 @@ export class SiteShopService {
   }
 
   async updateSettings(dto: SiteSettingsInputDto, actor: ActorContext) {
+    if (
+      dto.sections &&
+      new Set(dto.sections.map((x) => x.id)).size !== dto.sections.length
+    ) {
+      throw new BusinessException(
+        ErrorCode.VALIDATION_FAILED,
+        'Mise en page : deux zones ont le même identifiant',
+      );
+    }
     await this.settings();
     const data: Prisma.SiteSettingsUpdateInput = {};
     for (const [key, value] of Object.entries(dto)) {
@@ -53,6 +63,14 @@ export class SiteShopService {
         ['announcementActive', 'closed', 'trendingIds'].includes(key)
       )
         continue;
+      if (key === 'sections') {
+        // `null` = retour à la mise en page d'origine.
+        data.sections =
+          value === null
+            ? Prisma.DbNull
+            : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue);
+        continue;
+      }
       (data as Record<string, unknown>)[key] =
         key.endsWith('At') && value ? new Date(value as string) : value;
     }
@@ -96,7 +114,70 @@ export class SiteShopService {
       freeShippingFrom: s.freeShippingFrom,
       // Tendances de l'accueil : seulement des fiches publiées, dans l'ordre.
       trending: await this.trendingSlugs(s.trendingIds),
+      sections: await this.publicSections(s.sections),
     };
+  }
+
+  /// « produit » → « produit/<slug> » si la fiche est en ligne, sinon rien.
+  private static linkOf(x: SiteSectionDto, slugs: Map<string, string>) {
+    if (x.buttonLink !== 'produit') return x.buttonLink || null;
+    const slug = slugs.get(x.buttonPublicationId ?? '');
+    return slug ? `produit/${slug}` : null;
+  }
+
+  /// Zones de l'accueil telles que le site les affiche : zones masquées
+  /// retirées, fiches → adresses (publiées seulement), images → URL.
+  /// `null` = le site garde sa mise en page d'origine.
+  private async publicSections(raw: Prisma.JsonValue | null) {
+    if (!Array.isArray(raw)) return null;
+    const sections = (raw as unknown as SiteSectionDto[]).filter(
+      (x) => x.visible,
+    );
+    const pubIds = new Set<string>();
+    const mediaIds = new Set<string>();
+    for (const x of sections) {
+      x.publicationIds?.forEach((id) => pubIds.add(id));
+      if (x.buttonPublicationId) pubIds.add(x.buttonPublicationId);
+      x.mediaIds?.forEach((id) => mediaIds.add(id));
+    }
+    const [pubs, media] = await Promise.all([
+      this.prisma.sitePublication.findMany({
+        where: {
+          id: { in: [...pubIds] },
+          status: 'PUBLIE',
+          product: { isActive: true },
+        },
+        select: { id: true, slug: true },
+      }),
+      this.prisma.siteMedia.findMany({
+        where: { id: { in: [...mediaIds] } },
+        select: { id: true },
+      }),
+    ]);
+    const slug = new Map(pubs.map((p) => [p.id, p.slug]));
+    const known = new Set(media.map((m) => m.id));
+    return sections.map((x) => ({
+      id: x.id,
+      type: x.type,
+      title: x.title ?? null,
+      subtitle: x.subtitle ?? null,
+      body: x.body ?? null,
+      buttonLabel: x.buttonLabel ?? null,
+      buttonLink: SiteShopService.linkOf(x, slug),
+      images: (x.mediaIds ?? [])
+        .filter((id) => known.has(id))
+        .map((id) => `/api/storefront/media/${id}`),
+      products: (x.publicationIds ?? [])
+        .map((id) => slug.get(id))
+        .filter((v): v is string => !!v),
+      align: x.align ?? 'left',
+      tone: x.tone ?? 'light',
+      columns: x.columns ?? 3,
+      items: (x.items ?? []).map((i) => ({
+        title: i.title,
+        text: i.text ?? null,
+      })),
+    }));
   }
 
   private async trendingSlugs(ids: string[]): Promise<string[]> {
@@ -177,9 +258,10 @@ export class SiteShopService {
     const global = await this.globalPromo();
     const lines = dto.lines.map((l) => {
       const pub = pubs.find((p) => p.slug === l.slug);
-      const base = pub?.product.prices.find(
-        (p) => p.priceTierId === tier?.id,
-      )?.priceHt;
+      // Même prix que la vitrine : celui du site, sinon le tarif.
+      const base =
+        pub?.sitePrice ??
+        pub?.product.prices.find((p) => p.priceTierId === tier?.id)?.priceHt;
       if (!pub || base === undefined) {
         throw new BusinessException(
           ErrorCode.VALIDATION_FAILED,
@@ -211,6 +293,14 @@ export class SiteShopService {
       };
     });
     const total = lines.reduce((sum, l) => sum + l.lineTotal, 0);
+    // Colonnes Int (32 bits) : un total hors borne est refusé proprement.
+    if (total > 2_147_483_647) {
+      throw new BusinessException(
+        ErrorCode.VALIDATION_FAILED,
+        'Commande trop importante : appelez-nous.',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
 
     for (let attempt = 0; ; attempt++) {
       try {

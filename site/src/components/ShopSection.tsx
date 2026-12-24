@@ -260,13 +260,13 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenProduct(product)}
-                className="relative aspect-[4/3] w-full overflow-hidden bg-[#EAECE9] cursor-pointer text-left"
+                className="relative aspect-[4/3] w-full overflow-hidden bg-white cursor-pointer text-left"
               >
                 <img loading="lazy" decoding="async"
                   src={product.image}
                   alt={product.name}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                  className="product-photo"
                 />
                 <span className="hidden sm:inline-block absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#F7F8F6]/90 backdrop-blur-xs border border-[#1B231E]/10 text-[#4E6C58] text-[11px] font-medium">
                   {product.category}

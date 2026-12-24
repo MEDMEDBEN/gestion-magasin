@@ -160,9 +160,14 @@ class SiteStatusPill extends StatelessWidget {
   }
 }
 
-/// Photo d'une fiche (chargée à la demande), ou un fond sauge.
+/// Photo d'une fiche (chargée à la demande), ou un fond sauge. ENTIÈRE sur
+/// fond blanc par défaut, comme le site l'affiche (2026-12-24).
 class SitePhoto extends ConsumerWidget {
-  const SitePhoto({super.key, required this.imageId, this.fit = BoxFit.cover});
+  const SitePhoto({
+    super.key,
+    required this.imageId,
+    this.fit = BoxFit.contain,
+  });
 
   final String? imageId;
   final BoxFit fit;
@@ -177,10 +182,9 @@ class SitePhoto extends ConsumerWidget {
     );
     if (id == null) return placeholder;
     return switch (ref.watch(siteImageProvider(id))) {
-      AsyncData(:final value) => Image.memory(
-        value,
-        fit: fit,
-        gaplessPlayback: true,
+      AsyncData(:final value) => ColoredBox(
+        color: Colors.white,
+        child: Image.memory(value, fit: fit, gaplessPlayback: true),
       ),
       AsyncError() => placeholder,
       _ => Container(
@@ -279,7 +283,7 @@ class PublicationCard extends StatelessWidget {
                       bottom: 10,
                       child: _warn('Article désactivé'),
                     )
-                  else if (p.priceHt == null)
+                  else if (p.price == null)
                     Positioned(left: 10, bottom: 10, child: _warn('Sans prix')),
                 ],
               ),
@@ -311,18 +315,18 @@ class PublicationCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        p.priceHt == null
+                        p.price == null
                             ? '—'
-                            : formatDA(p.promoPrice ?? p.priceHt!),
+                            : formatDA(p.promoPrice ?? p.price!),
                         style: const TextStyle(
                           color: SiteColors.sageDeep,
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
                         ),
                       ),
-                      if (promo != null && p.priceHt != null)
+                      if (promo != null && p.price != null)
                         Text(
-                          formatDA(p.priceHt!),
+                          formatDA(p.price!),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

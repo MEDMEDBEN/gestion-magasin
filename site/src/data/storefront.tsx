@@ -97,13 +97,38 @@ export interface SiteSettings {
   freeShippingFrom: number | null;
   /// Fiches « Tendances » (slugs), dans l'ordre.
   trending: string[];
+  /// Zones de l'accueil composées dans le logiciel ; `null` = mise en page
+  /// d'origine (2026-12-24).
+  sections: PageSection[] | null;
+}
+
+export type SectionType =
+  | 'hero' | 'trending' | 'shop' | 'concept' | 'banner' | 'imageText'
+  | 'products' | 'gallery' | 'text' | 'features' | 'contact';
+
+/// Une zone de l'accueil (déjà filtrée et résolue par le serveur).
+export interface PageSection {
+  id: string;
+  type: SectionType;
+  title: string | null;
+  subtitle: string | null;
+  body: string | null;
+  buttonLabel: string | null;
+  /// « boutique », « journal », « contact » ou « produit/<slug> ».
+  buttonLink: string | null;
+  images: string[];
+  products: string[];
+  align: 'left' | 'center' | 'right';
+  tone: 'light' | 'white' | 'sage' | 'dark' | 'gold';
+  columns: number;
+  items: { title: string; text: string | null }[];
 }
 
 const EMPTY_SETTINGS: SiteSettings = {
   phone: null, whatsapp: null, email: null, address: null, hours: null,
   facebook: null, instagram: null, announcement: null, closed: false,
   closedMessage: null, globalPromoPercent: null, freeShippingFrom: null,
-  trending: [],
+  trending: [], sections: null,
 };
 
 async function fetchSettings(): Promise<SiteSettings> {
@@ -112,6 +137,9 @@ async function fetchSettings(): Promise<SiteSettings> {
   const s = (await res.json()) as SiteSettings;
   return {
     ...s,
+    sections: Array.isArray(s.sections)
+      ? s.sections.map((x) => ({ ...x, images: x.images.map(media) }))
+      : null,
     freeShippingFrom:
       s.freeShippingFrom == null ? null : Math.round(s.freeShippingFrom / 100),
   };

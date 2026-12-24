@@ -119,7 +119,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
         <div
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="relative aspect-[16/10] sm:aspect-[16/9] rounded-3xl overflow-hidden bg-[#DCE0DB] shadow-[0_18px_44px_-20px_rgba(27,35,30,0.2)] touch-pan-y"
+          className="relative aspect-[16/10] sm:aspect-[16/9] rounded-3xl overflow-hidden bg-white shadow-[0_18px_44px_-20px_rgba(27,35,30,0.2)] touch-pan-y"
         >
           <AnimatePresence initial={false} custom={direction} mode="wait">
             <motion.div
@@ -135,7 +135,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
                 src={current.image}
                 alt={current.title}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover select-none pointer-events-none"
+                className="product-photo select-none pointer-events-none"
               />
             </motion.div>
           </AnimatePresence>

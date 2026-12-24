@@ -109,6 +109,116 @@ export class UpdateSiteOrderDto {
   cancelReason?: string;
 }
 
+/// Types de zones de l'accueil (2026-12-24). Les quatre premiers sont les
+/// blocs d'origine du site ; les autres se remplissent depuis le logiciel.
+export const SECTION_TYPES = [
+  'hero',
+  'trending',
+  'shop',
+  'concept',
+  'banner',
+  'imageText',
+  'products',
+  'gallery',
+  'text',
+  'features',
+  'contact',
+] as const;
+export const SECTION_TONES = [
+  'light',
+  'white',
+  'sage',
+  'dark',
+  'gold',
+] as const;
+export const SECTION_ALIGNS = ['left', 'center', 'right'] as const;
+/// Où mène le bouton d'une zone.
+export const SECTION_LINKS = [
+  '',
+  'boutique',
+  'journal',
+  'contact',
+  'produit',
+] as const;
+
+export class SiteSectionItemDto {
+  @ApiProperty() @IsString() @MaxLength(80) title!: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  text?: string;
+}
+
+/// Une zone de l'accueil. Tout est borné : c'est affiché sur Internet.
+export class SiteSectionDto {
+  @ApiProperty() @IsString() @MinLength(1) @MaxLength(40) id!: string;
+  @ApiProperty({ enum: SECTION_TYPES }) @IsIn(SECTION_TYPES) type!: string;
+  @ApiProperty() @IsBoolean() visible!: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  title?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  subtitle?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(3000)
+  body?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  buttonLabel?: string;
+  @ApiPropertyOptional({ enum: SECTION_LINKS })
+  @IsOptional()
+  @IsIn(SECTION_LINKS)
+  buttonLink?: string;
+  /// Fiche visée quand `buttonLink` = « produit ».
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsCanonicalUuid()
+  buttonPublicationId?: string;
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @IsCanonicalUuid({ each: true })
+  mediaIds?: string[];
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(24)
+  @IsCanonicalUuid({ each: true })
+  publicationIds?: string[];
+  @ApiPropertyOptional({ enum: SECTION_ALIGNS })
+  @IsOptional()
+  @IsIn(SECTION_ALIGNS)
+  align?: string;
+  @ApiPropertyOptional({ enum: SECTION_TONES })
+  @IsOptional()
+  @IsIn(SECTION_TONES)
+  tone?: string;
+  @ApiPropertyOptional({ minimum: 2, maximum: 4 })
+  @IsOptional()
+  @IsInt()
+  @Min(2)
+  @Max(4)
+  columns?: number;
+  @ApiPropertyOptional({ type: [SiteSectionItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => SiteSectionItemDto)
+  items?: SiteSectionItemDto[];
+}
+
 export class SiteSettingsInputDto {
   @ApiPropertyOptional()
   @IsOptional()
@@ -185,6 +295,13 @@ export class SiteSettingsInputDto {
   @ArrayMaxSize(24)
   @IsCanonicalUuid({ each: true })
   trendingIds?: string[];
+  @ApiPropertyOptional({ type: [SiteSectionDto], nullable: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => SiteSectionDto)
+  sections?: SiteSectionDto[] | null;
 }
 
 export class BlockPhoneDto {

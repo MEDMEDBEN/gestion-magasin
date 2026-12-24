@@ -3,16 +3,21 @@ import { ArticlePage } from './components/ArticlePage';
 import { CartDrawer, CartItem } from './components/CartDrawer';
 import { ConceptPreviewSection } from './components/ConceptPreviewSection';
 import { HeroUnmask } from './components/HeroUnmask';
+import { PageSectionView } from './components/PageSections';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { ShopSection } from './components/ShopSection';
 import { RouteView, TopBar } from './components/TopBar';
 import { TrendingCarousel } from './components/TrendingCarousel';
 import { Product } from './data/catalog';
-import { trackVisit, useCatalog } from './data/storefront';
+import { PageSection, trackVisit, useCatalog } from './data/storefront';
 
 /// Adresses partageables (2026-12-07) : chaque article a son lien
 /// `/produit/<slug>`, à poster sur les réseaux ; Nginx renvoie index.html.
 const HOME_TITLE = document.title;
+/// Mise en page d'origine, tant que rien n'est composé dans le logiciel.
+const DEFAULT_LAYOUT = (['hero', 'trending', 'shop', 'concept'] as const).map(
+  (type) => ({ id: type, type }) as PageSection,
+);
 const VIEWS: RouteView[] = ['home', 'boutique', 'journal', 'produit'];
 function readUrl(): { view: RouteView; slug: string | null } {
   const [, first = '', second] = window.location.pathname.split('/');
@@ -96,6 +101,19 @@ export default function App() {
     }
   };
 
+  /// Bouton d'une zone : « boutique », « journal », « contact », « produit/<slug> ».
+  const followLink = (link: string) => {
+    if (link.startsWith('produit/')) {
+      const found = products.find((p) => p.id === link.slice(8));
+      if (found) openProduct(found);
+    } else if (link === 'boutique') scrollToSection('boutique', 'boutique');
+    else if (link === 'journal') navigate('journal');
+    else if (link === 'contact') {
+      (document.getElementById('contact') ?? document.querySelector('footer'))
+        ?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   const addToCart = (
     product: Product,
     qty = 1,
@@ -160,19 +178,46 @@ export default function App() {
         <div
           className={`w-full max-w-full overflow-x-clip ${view === 'home' ? 'anim-fade-in' : 'hidden'}`}
         >
-            <HeroUnmask
-              onExploreShop={() => scrollToSection('boutique', 'boutique')}
-              onExploreConcept={() => scrollToSection('concept', 'journal')}
-            />
-            <TrendingCarousel onOpenProduct={openProduct} />
-            <ShopSection
-              onAddToCart={(p) => addToCart(p)}
-              onOpenProduct={openProduct}
-            />
-            <ConceptPreviewSection
-              onOpenProduct={openProduct}
-              onExploreShop={() => scrollToSection('boutique', 'boutique')}
-            />
+            {(settings.sections ?? DEFAULT_LAYOUT).map((section) => {
+              switch (section.type) {
+                case 'hero':
+                  return (
+                    <HeroUnmask
+                      key={section.id}
+                      onExploreShop={() => scrollToSection('boutique', 'boutique')}
+                      onExploreConcept={() => scrollToSection('concept', 'journal')}
+                    />
+                  );
+                case 'trending':
+                  return <TrendingCarousel key={section.id} onOpenProduct={openProduct} />;
+                case 'shop':
+                  return (
+                    <ShopSection
+                      key={section.id}
+                      onAddToCart={(p) => addToCart(p)}
+                      onOpenProduct={openProduct}
+                    />
+                  );
+                case 'concept':
+                  return (
+                    <ConceptPreviewSection
+                      key={section.id}
+                      onOpenProduct={openProduct}
+                      onExploreShop={() => scrollToSection('boutique', 'boutique')}
+                    />
+                  );
+                default:
+                  return (
+                    <PageSectionView
+                      key={section.id}
+                      section={section}
+                      onOpenProduct={openProduct}
+                      onAddToCart={(p) => addToCart(p)}
+                      onLink={followLink}
+                    />
+                  );
+              }
+            })}
         </div>
           {view === 'boutique' && (
             <div

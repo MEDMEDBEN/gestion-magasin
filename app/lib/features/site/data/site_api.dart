@@ -56,7 +56,7 @@ class SiteVariant {
   };
 }
 
-/// Une fiche du site, vue du logiciel. Prix en CENTIMES (tarif par défaut).
+/// Une fiche du site, vue du logiciel. Prix en CENTIMES.
 class SitePublication {
   const SitePublication({
     required this.id,
@@ -82,6 +82,7 @@ class SitePublication {
     this.seoDescription,
     this.position = 0,
     this.priceHt,
+    this.sitePrice,
     this.imageIds = const [],
     this.variants = const [],
   });
@@ -107,7 +108,15 @@ class SitePublication {
   final String productName;
   final String productSku;
   final bool productActive;
+
+  /// Tarif par défaut du logiciel (centimes).
   final int? priceHt;
+
+  /// Prix propre au site (centimes) ; `null` = le tarif (2026-12-24).
+  final int? sitePrice;
+
+  /// Prix affiché sur le site.
+  int? get price => sitePrice ?? priceHt;
 
   /// Photos, dans l'ordre (la première est la principale).
   final List<String> imageIds;
@@ -124,7 +133,7 @@ class SitePublication {
   }
 
   /// Prix promo, centimes entiers.
-  int? get promoPrice => switch ((priceHt, activePromo)) {
+  int? get promoPrice => switch ((price, activePromo)) {
     (final int p, final int pct) => ((p * (100 - pct)) / 100).round(),
     _ => null,
   };
@@ -158,6 +167,7 @@ class SitePublication {
       productSku: product['sku'] as String,
       productActive: product['isActive'] as bool? ?? true,
       priceHt: product['priceHt'] as int?,
+      sitePrice: j['sitePrice'] as int?,
       imageIds: [
         for (final i in j['images'] as List? ?? const [])
           (i as Map)['id'] as String,
@@ -200,12 +210,13 @@ class SiteApi {
   Future<void> remove(String id) =>
       guardApi(() => _dio.delete<void>('/site/publications/$id'));
 
-  Future<SitePublication> addImage(String id, Uint8List jpeg) =>
+  /// JPEG, ou PNG s'il garde un fond transparent (le serveur lit le format).
+  Future<SitePublication> addImage(String id, Uint8List photo) =>
       guardApi(() async {
         final res = await _dio.post<Map<String, dynamic>>(
           '/site/publications/$id/images',
           data: FormData.fromMap({
-            'image': MultipartFile.fromBytes(jpeg, filename: 'photo.jpg'),
+            'image': MultipartFile.fromBytes(photo, filename: 'photo'),
           }),
         );
         return SitePublication.fromJson(res.data!);

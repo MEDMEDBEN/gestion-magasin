@@ -4,6 +4,7 @@ import {
   SiteOrdersController,
   StorefrontShopController,
 } from './site-shop.controller';
+import { SiteMediaService } from './site-media.service';
 import { SiteShopService } from './site-shop.service';
 import { SiteController, StorefrontController } from './site.controller';
 import { SiteService } from './site.service';
@@ -17,6 +18,6 @@ import { SiteService } from './site.service';
     SiteOrdersController,
     SiteAdminController,
   ],
-  providers: [SiteService, SiteShopService],
+  providers: [SiteService, SiteShopService, SiteMediaService],
 })
 export class SiteModule {}

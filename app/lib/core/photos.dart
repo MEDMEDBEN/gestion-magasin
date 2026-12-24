@@ -78,10 +78,55 @@ Uint8List? compressPhoto(Uint8List bytes) {
     return null;
   }
   if (decoded == null) return null;
-  final resized = decoded.width >= decoded.height
-      ? (decoded.width > 1024 ? img.copyResize(decoded, width: 1024) : decoded)
-      : (decoded.height > 1024
-            ? img.copyResize(decoded, height: 1024)
-            : decoded);
+  final upright = img.bakeOrientation(decoded);
+  final resized = upright.width >= upright.height
+      ? (upright.width > 1024 ? img.copyResize(upright, width: 1024) : upright)
+      : (upright.height > 1024
+            ? img.copyResize(upright, height: 1024)
+            : upright);
   return img.encodeJpg(resized, quality: 80);
+}
+
+/// Photo du SITE (2026-12-24) : format d'origine gardé (jamais rognée),
+/// redressée selon l'appareil, ≤ 1 600 px pour rester nette sur grand écran.
+/// Fond transparent (détourage) → PNG, sinon JPEG. Toujours < 2 Mo.
+final pickSitePhotoProvider = Provider<Future<Uint8List?> Function()>(
+  (ref) => () async {
+    // Sur téléphone, le système réencode (HEIC lisible), comme plus haut.
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: kIsWeb ? null : 1600,
+      maxHeight: kIsWeb ? null : 1600,
+      imageQuality: kIsWeb ? null : 92,
+    );
+    if (file == null) return null;
+    final out = await compute(compressSitePhoto, await file.readAsBytes());
+    if (out == null) throw const FormatException('Image illisible');
+    return out;
+  },
+);
+
+Uint8List? compressSitePhoto(Uint8List bytes) {
+  final img.Image? decoded;
+  try {
+    decoded = img.decodeImage(bytes);
+  } catch (_) {
+    return null;
+  }
+  if (decoded == null) return null;
+  final upright = img.bakeOrientation(decoded);
+  final transparent =
+      upright.hasAlpha && upright.any((p) => p.a < p.maxChannelValue);
+  for (final max in [1600, 1280, 1024, 800]) {
+    final fit = upright.width >= upright.height
+        ? (upright.width > max ? img.copyResize(upright, width: max) : upright)
+        : (upright.height > max
+              ? img.copyResize(upright, height: max)
+              : upright);
+    final out = transparent
+        ? img.encodePng(fit, level: 7)
+        : img.encodeJpg(fit, quality: 85);
+    if (out.length < 1900 * 1024) return out;
+  }
+  return null;
 }
