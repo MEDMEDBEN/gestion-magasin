@@ -449,6 +449,38 @@ export function PageSectionView({ section: s, onOpenProduct, onAddToCart, onLink
         </>,
       );
 
+    // Cartes catégories (2026-12-24) : image + nom choisis dans le logiciel ;
+    // la carte ouvre la boutique filtrée sur ce nom.
+    case 'categoryCards':
+      if (s.items.length === 0) return null;
+      return wrap(
+        <>
+          <Heading s={s} dark={tone.dark} />
+          <div className={`grid grid-cols-2 ${COLS[s.columns] ?? COLS[3]} gap-3 sm:gap-5`}>
+            {s.items.map((item, i) => (
+              <button
+                key={`${item.title}-${i}`}
+                type="button"
+                onClick={() => {
+                  showCategory(item.title);
+                  onLink('boutique');
+                }}
+                className="group relative aspect-[4/5] rounded-2xl overflow-hidden border border-[#C29B52]/35 hover:border-[#C29B52] bg-gradient-to-br from-[#2A332D] to-[#1B231E] transition-colors cursor-pointer min-w-0"
+              >
+                {item.image && (
+                  <img src={item.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+                )}
+                <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
+                <span className="absolute inset-x-0 bottom-0 p-3 sm:p-5 text-left">
+                  <span className="block font-display font-semibold text-white text-[16px] sm:text-[22px] leading-tight break-words">{item.title}</span>
+                  <span className="mt-2 block h-[2px] w-8 bg-[#C29B52] transition-all duration-300 group-hover:w-14" />
+                </span>
+              </button>
+            ))}
+          </div>
+        </>,
+      );
+
     case 'countdown':
       if (!countdown) return null;
       return wrap(

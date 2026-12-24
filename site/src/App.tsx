@@ -176,7 +176,7 @@ export default function App() {
         {/* Accueil TOUJOURS monté (caché ailleurs) : l'animation du haut reste
             prête, l'image n'est pas rechargée à chaque retour. */}
         <div
-          className={`w-full max-w-full overflow-x-clip ${view === 'home' ? 'anim-fade-in' : 'hidden'}`}
+          className={`home-flow w-full max-w-full overflow-x-clip ${view === 'home' ? 'anim-fade-in' : 'hidden'}`}
         >
             {(settings.sections ?? DEFAULT_LAYOUT).map((section) => {
               switch (section.type) {

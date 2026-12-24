@@ -129,6 +129,7 @@ export const SECTION_TYPES = [
   'categories',
   'countdown',
   'testimonials',
+  'categoryCards',
 ] as const;
 export const SECTION_SPEEDS = ['slow', 'normal', 'fast'] as const;
 /// Ordre de la boutique sur le site.
@@ -157,6 +158,11 @@ export class SiteSectionItemDto {
   @IsString()
   @MaxLength(300)
   text?: string;
+  /// Image de la carte (zone « Cartes catégories »), de la médiathèque.
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsCanonicalUuid()
+  mediaId?: string;
 }
 
 /// Une zone de l'accueil. Tout est borné : c'est affiché sur Internet.

@@ -146,6 +146,7 @@ export class SiteShopService {
       x.publicationIds?.forEach((id) => pubIds.add(id));
       if (x.buttonPublicationId) pubIds.add(x.buttonPublicationId);
       x.mediaIds?.forEach((id) => mediaIds.add(id));
+      x.items?.forEach((i) => i.mediaId && mediaIds.add(i.mediaId));
     }
     const [pubs, media] = await Promise.all([
       this.prisma.sitePublication.findMany({
@@ -185,6 +186,10 @@ export class SiteShopService {
       items: (x.items ?? []).map((i) => ({
         title: i.title,
         text: i.text ?? null,
+        image:
+          i.mediaId && known.has(i.mediaId)
+            ? `/api/storefront/media/${i.mediaId}`
+            : null,
       })),
     }));
   }

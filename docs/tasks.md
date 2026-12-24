@@ -4,6 +4,12 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : hero = photo seule ; cartes catégories ; séparations dorées — 2026-12-24 (MEDMEDBEN, Claude)
+- Hero (`site/src/components/HeroUnmask.tsx`) : la photo du salon seule, entière (luminaires WebGL, variateur, carte d'info, logo, chevrons retirés ; `utils/contours.ts`, `HERO_MEDIA`, `KIT_PIECES` supprimés). Dans le logiciel la zone s'appelle « Photo d'accueil ».
+- Nouvelle zone « Cartes catégories » (`categoryCards`) : par carte, une image de la médiathèque (`items[].mediaId`) et un nom ; clic = boutique filtrée sur ce nom. Serveur : `SiteSectionItemDto.mediaId` (UUID), `publicSections` sort `items[].image` (média existant seulement). Logiciel : éditeur avec raccourcis vers les catégories des fiches publiées ; modèle « Classique » la place avant la boutique.
+- Séparations dorées : `.home-flow > * + *::before` (filet or + losange) entre deux zones de l'accueil.
+- Preuves : backend jest 198/198, e2e `site-orders` 5/5 (cartes catégories couvertes), flutter test 600 OK, `flutter analyze` site OK, site `tsc` + `npm run build` OK.
+
 ### Site : photo du salon en fond de hero ; photos produits telles qu'envoyées — 2026-12-24 (MEDMEDBEN, Claude)
 - Hero : `site/src/assets/images/hero_salon_lokman.jpg` (photo fournie, barre de textes du bas coupée) en fond de `.hero-stage` (`site/src/index.css`).
 - Photos produits : plus de boîte 4:3 sur fond blanc ni de marge ; `.product-photo` = largeur 100 %, hauteur naturelle (boutique, fiche, tendances, zones). `.product-photo-fit` (contain, sans marge) reste pour les boîtes fixes (vignettes de la fiche, diaporama du concept).

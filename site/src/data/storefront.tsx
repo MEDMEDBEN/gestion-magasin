@@ -108,7 +108,8 @@ export type SectionType =
   | 'hero' | 'trending' | 'shop' | 'concept' | 'banner' | 'imageText'
   | 'products' | 'gallery' | 'text' | 'features' | 'contact'
   | 'logos' | 'marquee' | 'slideshow' | 'categories' | 'countdown'
-  | 'testimonials';
+  | 'testimonials'
+  | 'categoryCards';
 
 /// Une zone de l'accueil (déjà filtrée et résolue par le serveur).
 export interface PageSection {
@@ -128,7 +129,8 @@ export interface PageSection {
   speed: 'slow' | 'normal' | 'fast';
   /// Fin du compte à rebours (ISO).
   endsAt: string | null;
-  items: { title: string; text: string | null }[];
+  /// `image` : carte de la zone « Cartes catégories ».
+  items: { title: string; text: string | null; image?: string | null }[];
 }
 
 /// Zone « Catégories » → boutique filtrée (même montée plus tard).

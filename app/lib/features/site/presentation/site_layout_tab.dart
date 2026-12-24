@@ -30,9 +30,9 @@ class _Kind {
 const _kinds = [
   _Kind(
     'hero',
-    'Accueil animé',
+    'Photo d’accueil',
     LucideIcons.sparkles,
-    'Le grand visuel du haut avec le logo.',
+    'La grande photo du haut du site.',
     builtIn: true,
   ),
   _Kind(
@@ -123,6 +123,12 @@ const _kinds = [
     'Une vignette par type d’article, qui ouvre la boutique filtrée.',
   ),
   _Kind(
+    'categoryCards',
+    'Cartes catégories',
+    LucideIcons.layoutDashboard,
+    'Une image et un nom par catégorie ; ouvre la boutique filtrée.',
+  ),
+  _Kind(
     'countdown',
     'Compte à rebours',
     LucideIcons.timer,
@@ -156,7 +162,11 @@ final _templates = <(String, String, List<Map<String, dynamic>> Function())>[
     'Classique',
     'La mise en page d’origine du site, plus le contact.',
     () => [
-      for (final t in ['hero', 'trending', 'shop', 'concept']) _zone(t),
+      _zone('hero'),
+      _zone('trending'),
+      _zone('categoryCards', {'title': 'Nos catégories', 'columns': 4}),
+      _zone('shop'),
+      _zone('concept'),
       _zone('contact', {'align': 'center', 'tone': 'white'}),
     ],
   ),
@@ -206,7 +216,7 @@ final _templates = <(String, String, List<Map<String, dynamic>> Function())>[
   ),
   (
     'Magazine',
-    'Accueil animé, histoire de la maison, galerie, sélection.',
+    'Photo d’accueil, histoire de la maison, galerie, sélection.',
     () => [
       _zone('hero'),
       _zone('imageText', {
@@ -407,7 +417,11 @@ class _SiteLayoutTabState extends ConsumerState<SiteLayoutTab> {
         if (kind.type == 'products') 'columns': 4,
         if (kind.type == 'gallery' || kind.type == 'features') 'columns': 3,
         if (kind.type == 'contact') 'align': 'center',
-        if (const ['categories', 'testimonials'].contains(kind.type))
+        if (const [
+          'categories',
+          'testimonials',
+          'categoryCards',
+        ].contains(kind.type))
           'columns': 3,
         if (kind.type == 'marquee') 'tone': 'dark',
         if (kind.type == 'marquee') 'title': 'Livraison partout en Algérie',
@@ -654,7 +668,11 @@ class _ZoneTile extends StatelessWidget {
     final kind = _kindOf(zone['type'] as String);
     final visible = (zone['visible'] as bool?) ?? true;
     final title = (zone['title'] as String?)?.trim();
-    final media = (zone['mediaIds'] as List?)?.cast<String>() ?? const [];
+    final media = [
+      ...?(zone['mediaIds'] as List?)?.cast<String>(),
+      for (final i in (zone['items'] as List?) ?? const [])
+        if ((i as Map)['mediaId'] case final String id) id,
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -903,6 +921,130 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
     if (result != null) _set('mediaIds', result);
   }
 
+  /// Zone « Cartes catégories » : une image et un nom par carte (12 au plus).
+  /// Le nom doit être celui d'une catégorie de la boutique pour la filtrer.
+  List<Widget> _categoryCards(List<SitePublication> pubs) {
+    final items = [
+      for (final i in (z['items'] as List?) ?? const [])
+        Map<String, dynamic>.from(i as Map),
+    ];
+    final known = {
+      for (final p in pubs)
+        if (p.category?.trim() case final c? when c.isNotEmpty) c,
+    }.toList()..sort();
+    final unused = [
+      for (final c in known)
+        if (!items.any((i) => i['title'] == c)) c,
+    ];
+    Future<void> pick(int i) async {
+      final id = items[i]['mediaId'] as String?;
+      final result = await showDialog<List<String>>(
+        context: context,
+        builder: (context) => _MediaPicker(initial: [?id], multiple: false),
+      );
+      if (result == null) return;
+      items[i]['mediaId'] = result.firstOrNull;
+      _set('items', items);
+    }
+
+    return [
+      _label('Cartes (${items.length}/12)'),
+      for (final (i, item) in items.indexed)
+        Padding(
+          key: ValueKey('card-${z['id']}-$i-${items.length}'),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => pick(i),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 64,
+                    height: 80,
+                    child: switch (item['mediaId']) {
+                      final String id => _MediaThumb(id: id),
+                      _ => const ColoredBox(
+                        color: SiteColors.sageSoft,
+                        child: Icon(
+                          LucideIcons.imagePlus,
+                          color: SiteColors.sageDeep,
+                        ),
+                      ),
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextFormField(
+                  initialValue: item['title'] as String? ?? '',
+                  maxLength: 80,
+                  decoration: const InputDecoration(
+                    labelText: 'Nom de la catégorie',
+                    counterText: '',
+                  ),
+                  onChanged: (v) {
+                    items[i]['title'] = v;
+                    z['items'] = items;
+                    widget.onChanged();
+                  },
+                ),
+              ),
+              IconButton(
+                tooltip: 'Retirer',
+                onPressed: () => _set('items', [...items]..removeAt(i)),
+                icon: const Icon(LucideIcons.x, size: 18),
+              ),
+            ],
+          ),
+        ),
+      if (items.length < 12) ...[
+        if (unused.isNotEmpty) ...[
+          const Text(
+            'Ajouter une catégorie de la boutique :',
+            style: TextStyle(color: SiteColors.mid, fontSize: 12.5),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in unused)
+                ActionChip(
+                  avatar: const Icon(LucideIcons.plus, size: 15),
+                  label: Text(c),
+                  onPressed: () => _set('items', [
+                    ...items,
+                    {'title': c},
+                  ]),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _set('items', [
+              ...items,
+              {'title': 'Catégorie'},
+            ]),
+            icon: const Icon(LucideIcons.plus, size: 17),
+            label: const Text('Ajouter une carte'),
+          ),
+        ),
+      ],
+      const SizedBox(height: 6),
+      const Text(
+        'Touchez la vignette pour choisir l’image (médiathèque).',
+        style: TextStyle(color: SiteColors.mid, fontSize: 12),
+      ),
+      const SizedBox(height: 14),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final type = z['type'] as String;
@@ -1100,6 +1242,7 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
           const SizedBox(height: 14),
         ]);
       }
+      if (type == 'categoryCards') children.addAll(_categoryCards(pubs));
       final itemsLabels = switch (type) {
         'features' => ('Points', 'Titre', 'Texte', 'Ajouter un point'),
         'testimonials' => ('Avis', 'Nom du client', 'Avis', 'Ajouter un avis'),
@@ -1191,6 +1334,7 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
         'features',
         'categories',
         'testimonials',
+        'categoryCards',
       ].contains(type)) {
         children.addAll([
           _label('Colonnes (ordinateur)'),

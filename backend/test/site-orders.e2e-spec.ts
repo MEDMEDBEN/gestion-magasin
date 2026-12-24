@@ -241,6 +241,15 @@ describe('Boutique en ligne — commandes (e2e)', () => {
         visible: true,
         publicationIds: [pub.id, '01a00000-0000-7000-8000-000000000001'],
       },
+      {
+        id: 'c',
+        type: 'categoryCards',
+        visible: true,
+        items: [
+          { title: 'Lustres', mediaId: media.body.id },
+          { title: 'Spots', mediaId: '01a00000-0000-7000-8000-000000000002' },
+        ],
+      },
       { id: 'x', type: 'text', visible: false, title: 'Masquée' },
     ];
     await as('vendeur')
@@ -270,11 +279,21 @@ describe('Boutique en ligne — commandes (e2e)', () => {
       images: string[];
       products: string[];
       buttonLink: string | null;
+      items: { title: string; image: string | null }[];
     }[];
-    expect(out.map((x) => x.id)).toEqual(['h', 'b', 'p']); // masquée retirée
+    expect(out.map((x) => x.id)).toEqual(['h', 'b', 'p', 'c']); // masquée retirée
     expect(out[1].images).toEqual([`/api/storefront/media/${media.body.id}`]);
     expect(out[1].buttonLink).toBe(`produit/${slug}`);
     expect(out[2].products).toEqual([slug]); // fiche inconnue ignorée
+    // Cartes catégories : image de la médiathèque, inconnue → null.
+    expect(out[3].items).toEqual([
+      {
+        title: 'Lustres',
+        text: null,
+        image: `/api/storefront/media/${media.body.id}`,
+      },
+      { title: 'Spots', text: null, image: null },
+    ]);
 
     // Retour à l'origine.
     await as('admin')
