@@ -1,13 +1,3 @@
-export interface KitPiece {
-  id: string;
-  label: string;
-  code: string;
-  specs: [string, string, string];
-  area:
-    | { type: 'rect'; x1: number; y1: number; x2: number; y2: number }
-    | { type: 'ellipse'; cx: number; cy: number; rx: number; ry: number };
-}
-
 export type CategoryKey =
   | 'Suspensions'
   | 'Appliques'
@@ -61,11 +51,6 @@ export interface MaterialSpec {
   description: string;
   stats: { label: string; value: string }[];
 }
-
-export const HERO_MEDIA = {
-  portrait: '/src/assets/images/hero_flagship_modern_1796050747630.jpg',
-  alt: 'Suspension cylindrique noir mat et sauge, colonne LED linéaire et variateur rotatif laiton sur platine noire',
-};
 
 export const ARTICLE_MEDIA = {
   atelier: '/src/assets/images/article_atelier_sage_1796037657877.jpg',
@@ -167,42 +152,6 @@ export const CONCEPT_PILLARS = [
     text: 'Boîtiers encastrés 50 mm compatibles Phase, DALI et domotique KNX.',
   },
 ] as const;
-
-export const KIT_PIECES: KitPiece[] = [
-  {
-    id: 'suspension-hybride',
-    label: 'Suspension Noir & Sauge',
-    code: '01 / PENDANT',
-    specs: [
-      'Module noir mat + corps sauge #74967F',
-      'Collier laiton brossé · Optique opale 2 700 K',
-      'Driver DALI intégré · IRC 97',
-    ],
-    area: { type: 'rect', x1: 180, y1: 140, x2: 348, y2: 720 },
-  },
-  {
-    id: 'colonne-lame',
-    label: 'Colonne Lame LED 2700K',
-    code: '02 / COLONNE LED',
-    specs: [
-      'Diffuseur linéaire 1 400 lm · UGR < 13',
-      'Profilé bicolore noir obsidienne & sauge',
-      'Embase acier lestée · Câble invisible',
-    ],
-    area: { type: 'rect', x1: 660, y1: 50, x2: 780, y2: 920 },
-  },
-  {
-    id: 'variateur-noir-or',
-    label: 'Platine Noire & Variateur Or',
-    code: '03 / VARIATEUR',
-    specs: [
-      'Platine carrée 86×86 mm noir mat 4 mm',
-      'Molette laiton moletée Ø 38 mm · 3 scènes',
-      '5 → 400 W · Phase / DALI · NF C 15-100',
-    ],
-    area: { type: 'rect', x1: 1035, y1: 315, x2: 1295, y2: 640 },
-  },
-];
 
 export const FREE_SHIP_DA = 180000;
 

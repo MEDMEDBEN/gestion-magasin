@@ -182,11 +182,7 @@ export default function App() {
               switch (section.type) {
                 case 'hero':
                   return (
-                    <HeroUnmask
-                      key={section.id}
-                      onExploreShop={() => scrollToSection('boutique', 'boutique')}
-                      onExploreConcept={() => scrollToSection('concept', 'journal')}
-                    />
+                    <HeroUnmask key={section.id} />
                   );
                 case 'trending':
                   return <TrendingCarousel key={section.id} onOpenProduct={openProduct} />;
