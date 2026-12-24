@@ -96,13 +96,15 @@ function buildLoupeImgStyle(cropX: number, cropY: number, zoomH: number): React.
 
 /// HERO (2026-12-24) : la photo du salon avec ses luminaires repérés.
 /// Ordinateur : étiquettes à loupe reliées à chaque luminaire, effet de
-/// profondeur à la souris. Téléphone : la photo ENTIÈRE (paysage) avec des
-/// repères numérotés, et les étiquettes numérotées juste en dessous.
+/// profondeur à la souris. Téléphone : même scène, sur toute la hauteur de
+/// l'écran ; la photo glisse seule de gauche à droite (et se fait défiler au
+/// doigt) pour montrer tous les luminaires ; texte et boutons en bas.
 export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExploreConcept }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneBoxRef = useRef<HTMLDivElement>(null);
   const bgPlaneRef = useRef<HTMLDivElement>(null);
   const calloutLayerRef = useRef<HTMLDivElement>(null);
+  const panRef = useRef<HTMLDivElement>(null);
 
   const [introDone, setIntroDone] = useState(false);
   const [loaderGone, setLoaderGone] = useState(false);
@@ -162,7 +164,10 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
       let s = 1;
       let fx = 0;
       let fy = 0;
-      if (!portrait) {
+      if (portrait) {
+        // La scène prend toute la hauteur ; la largeur en trop se fait glisser.
+        s = Math.max(stageRef.current?.clientHeight || vh, 560) / DESK_H;
+      } else {
         const stageH = Math.max(vh, 520);
         s = Math.max(vw / DESK_W, stageH / DESK_H);
         fx = (vw - DESK_W * s) * 0.5;
@@ -258,6 +263,39 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
     };
   }, [scaleMetrics.isMobile, reducedMotion]);
 
+  // Téléphone : départ centré sur le lustre, puis va-et-vient lent.
+  useEffect(() => {
+    const el = panRef.current;
+    if (!el || !scaleMetrics.isMobile) return;
+    const max = () => el.scrollWidth - el.clientWidth;
+    let pos = clamp(766 * scaleMetrics.s - el.clientWidth / 2, 0, max());
+    el.scrollLeft = pos;
+    if (reducedMotion) return;
+    let dir = 1;
+    let rafId = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      pos += dir * dt * 0.028;
+      if (pos >= max()) { pos = max(); dir = -1; }
+      if (pos <= 0) { pos = 0; dir = 1; }
+      el.scrollLeft = pos;
+      rafId = requestAnimationFrame(tick);
+    };
+    const startId = window.setTimeout(() => { last = performance.now(); rafId = requestAnimationFrame(tick); }, 1400);
+    const stop = () => { window.clearTimeout(startId); cancelAnimationFrame(rafId); };
+    el.addEventListener('pointerdown', stop, { once: true });
+    el.addEventListener('touchstart', stop, { once: true, passive: true });
+    el.addEventListener('wheel', stop, { once: true, passive: true });
+    return () => {
+      stop();
+      el.removeEventListener('pointerdown', stop);
+      el.removeEventListener('touchstart', stop);
+      el.removeEventListener('wheel', stop);
+    };
+  }, [scaleMetrics.isMobile, scaleMetrics.s, reducedMotion]);
+
   // Clic sur la photo : la fiche du luminaire touché (même scène 1600 × 900
   // sur téléphone, la photo y étant aussi en 16:9).
   const handleStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -299,9 +337,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
       ref={stageRef}
       onClick={handleStageClick}
       aria-label="Boutique LOOKMAN ELEC éclairage et matériel électrique"
-      className={`hero-stage cursor-default bg-white ${
-        isMobile ? 'flex flex-col !h-auto !min-h-0 pt-[calc(62px+env(safe-area-inset-top))] pb-[calc(22px+env(safe-area-inset-bottom))]' : 'block'
-      }`}
+      className="hero-stage cursor-default bg-white block"
     >
       {!loaderGone && (
         <div aria-hidden="true" className="fixed inset-0 z-50 pointer-events-none flex flex-col">
@@ -332,75 +368,12 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
         </div>
       )}
 
-      {isMobile && (
-        <>
-          <div ref={sceneBoxRef} className="relative w-full aspect-[16/9] overflow-hidden shrink-0">
-            <img src={HERO_MEDIA.portrait} alt={HERO_MEDIA.alt} className="w-full h-full object-cover object-center" />
-            <svg viewBox={`0 0 ${DESK_W} ${DESK_H}`} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none z-[8]">
-              {DESKTOP_CALLOUTS.map((c, i) => {
-                const isActive = spec?.piece.id === c.pieceId;
-                return (
-                  <g key={c.pieceId}>
-                    <circle cx={c.anchorX} cy={c.anchorY} r={isActive ? 46 : 38} fill="rgba(223, 192, 124, 0.3)" />
-                    <circle cx={c.anchorX} cy={c.anchorY} r="27" fill="rgba(13, 17, 15, 0.82)" stroke="rgba(240, 212, 141, 0.96)" strokeWidth="4" />
-                    <text x={c.anchorX} y={c.anchorY + 11} textAnchor="middle" fontSize="31" fontWeight="700" fill="#FFF4C2">
-                      {i + 1}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 px-4 pt-3">
-            {DESKTOP_CALLOUTS.map((c, i) => {
-              const piece = getPieceById(c.pieceId);
-              const isSelected = spec?.piece.id === piece.id;
-              return (
-                <button
-                  key={c.pieceId}
-                  type="button"
-                  onClick={(e) => openPieceSpec(piece, e)}
-                  className={`flex items-center gap-2 rounded-full border pl-1 pr-3 py-1 text-left cursor-pointer active:scale-95 transition ${
-                    isSelected ? 'border-[#C29B52] bg-[#1B231E]' : 'border-[#C29B52]/45 bg-[#0D110F]/90'
-                  }`}
-                >
-                  <span className="w-6 h-6 shrink-0 rounded-full border border-[#F0D48D] flex items-center justify-center text-[11px] font-bold text-[#FFF4C2]">
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0 leading-tight">
-                    <span className="block font-display text-[12px] font-semibold text-[#F7F8F6] truncate">{piece.label}</span>
-                    <span className="block text-[10px] text-[#DFC07C] truncate">{piece.code}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div data-hero-copy className="relative z-20 px-5 pt-6 text-center flex flex-col items-center">
-            <h1 className="font-display font-semibold text-[24px] leading-[1.1] tracking-[-0.025em] text-[#1B231E] max-w-[340px]">{TITLE}</h1>
-            <p className="mt-2 text-[14px] leading-[1.48] text-[#35433B] max-w-[350px]">{LEAD}</p>
-            <div className="mt-5 flex items-center justify-center gap-3 w-full max-w-[340px]">
-              <button
-                type="button"
-                onClick={onExploreShop}
-                style={{ boxShadow: '0 10px 24px -8px rgba(78, 108, 88, 0.5), 0 0 0 1px rgba(223, 192, 124, 0.45)' }}
-                className="btn-sage flex-1 min-h-[46px]"
-              >
-                Boutique
-              </button>
-              <button type="button" onClick={onExploreConcept} className="btn-outline-calm flex-1 min-h-[46px]">
-                À propos
-              </button>
-            </div>
-            <p className="mt-4 text-[11.5px] leading-[1.55] text-[#536058] max-w-[350px]">{HERO_BENEFITS.join(' · ')}</p>
-          </div>
-        </>
-      )}
-
-      {!isMobile && (
-        <>
-          <div className="absolute inset-0 z-[5]">
+      <>
+          <div
+            ref={panRef}
+            className={`absolute inset-0 z-[5] ${isMobile ? 'overflow-x-auto overflow-y-hidden no-scrollbar [touch-action:pan-x_pan-y]' : ''}`}
+          >
+            <div className="relative h-full" style={isMobile ? { width: `${DESK_W * scaleMetrics.s}px` } : undefined}>
             <div className="hero-frame" style={{ transform: `translate(${scaleMetrics.fx}px, ${scaleMetrics.fy}px) scale(${scaleMetrics.s})` }}>
               <div ref={sceneBoxRef} className={`relative w-[1600px] h-[900px] overflow-hidden ${introDone ? 'anim-model-in' : 'opacity-0'}`}>
                 <div ref={bgPlaneRef} className="absolute inset-0 w-full h-full will-change-transform" style={{ transform: 'translate3d(0px, 0px, 0px) scale(1.018)' }}>
@@ -469,6 +442,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
                 </div>
               </div>
             </div>
+            </div>
           </div>
 
           <div
@@ -478,27 +452,32 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
                 // Voile plus doux (2026-12-24) : la photo reste visible en bas.
                 'linear-gradient(to top, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.5) 38%, rgba(255, 255, 255, 0.14) 72%, rgba(255, 255, 255, 0) 100%)',
             }}
-            className="absolute inset-x-0 bottom-0 h-[26%] pointer-events-none z-[12]"
+            className={`absolute inset-x-0 bottom-0 pointer-events-none z-[12] ${isMobile ? 'h-[44%]' : 'h-[26%]'}`}
           />
 
-          <div className="absolute inset-x-0 bottom-4 lg:bottom-6 z-[20] px-6 sm:px-10 pointer-events-none">
+          <div className="absolute inset-x-0 bottom-[calc(18px+env(safe-area-inset-bottom))] md:bottom-4 lg:bottom-6 z-[20] px-5 sm:px-10 pointer-events-none">
             <div data-hero-copy className={`pointer-events-auto max-w-[820px] mx-auto text-center flex flex-col items-center [text-shadow:0_1px_14px_rgba(255,255,255,0.85)] ${introDone ? 'anim-hud-in' : 'opacity-0'}`}>
-              <h1 className="font-display font-semibold text-[clamp(24px,2.5vw,36px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E]">{TITLE}</h1>
+              {isMobile && (
+                <p className="mb-2 px-3 py-1 rounded-full bg-[#0D110F]/75 text-[10.5px] tracking-[0.08em] text-[#F0D48D] [text-shadow:none]">
+                  ← Faites glisser la photo · touchez un luminaire →
+                </p>
+              )}
+              <h1 className="font-display font-semibold text-[clamp(23px,2.5vw,36px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E]">{TITLE}</h1>
               <p className="mt-1.5 text-[14px] lg:text-[15px] leading-[1.48] text-[#35433B] max-w-[64ch]">{LEAD}</p>
-              <div className="mt-4 flex items-center justify-center gap-3">
+              <div className="mt-4 flex items-center justify-center gap-3 w-full max-w-[340px] md:w-auto md:max-w-none">
                 <button
                   type="button"
                   onClick={onExploreShop}
                   style={{ boxShadow: '0 10px 24px -8px rgba(78, 108, 88, 0.55), 0 0 0 1px rgba(223, 192, 124, 0.45)' }}
-                  className="btn-sage"
+                  className="btn-sage flex-1 md:flex-none min-h-[46px] md:min-h-0"
                 >
                   Boutique
                 </button>
-                <button type="button" onClick={onExploreConcept} style={{ boxShadow: '0 8px 20px -10px rgba(27, 35, 30, 0.2)' }} className="btn-outline-calm">
+                <button type="button" onClick={onExploreConcept} style={{ boxShadow: '0 8px 20px -10px rgba(27, 35, 30, 0.2)' }} className="btn-outline-calm flex-1 md:flex-none min-h-[46px] md:min-h-0">
                   À propos
                 </button>
               </div>
-              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12px] text-[#536058]">
+              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11.5px] md:text-[12px] text-[#536058]">
                 {HERO_BENEFITS.map((label, idx) => (
                   <React.Fragment key={label}>
                     {idx > 0 && (
@@ -512,8 +491,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
               </div>
             </div>
           </div>
-        </>
-      )}
+      </>
 
       {spec && (
         <div data-spec-card style={specStyle} role="dialog" aria-label={spec.piece.label} className="fixed z-50 w-[288px] panel-glass p-5 anim-sheet-up">
