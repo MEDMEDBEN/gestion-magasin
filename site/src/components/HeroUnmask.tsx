@@ -475,13 +475,14 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
             aria-hidden="true"
             style={{
               background:
-                'linear-gradient(to top, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.88) 44%, rgba(255, 255, 255, 0.25) 76%, rgba(255, 255, 255, 0) 100%)',
+                // Voile plus doux (2026-12-24) : la photo reste visible en bas.
+                'linear-gradient(to top, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.5) 38%, rgba(255, 255, 255, 0.14) 72%, rgba(255, 255, 255, 0) 100%)',
             }}
-            className="absolute inset-x-0 bottom-0 h-[31%] pointer-events-none z-[12]"
+            className="absolute inset-x-0 bottom-0 h-[26%] pointer-events-none z-[12]"
           />
 
           <div className="absolute inset-x-0 bottom-4 lg:bottom-6 z-[20] px-6 sm:px-10 pointer-events-none">
-            <div data-hero-copy className={`pointer-events-auto max-w-[820px] mx-auto text-center flex flex-col items-center ${introDone ? 'anim-hud-in' : 'opacity-0'}`}>
+            <div data-hero-copy className={`pointer-events-auto max-w-[820px] mx-auto text-center flex flex-col items-center [text-shadow:0_1px_14px_rgba(255,255,255,0.85)] ${introDone ? 'anim-hud-in' : 'opacity-0'}`}>
               <h1 className="font-display font-semibold text-[clamp(24px,2.5vw,36px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E]">{TITLE}</h1>
               <p className="mt-1.5 text-[14px] lg:text-[15px] leading-[1.48] text-[#35433B] max-w-[64ch]">{LEAD}</p>
               <div className="mt-4 flex items-center justify-center gap-3">

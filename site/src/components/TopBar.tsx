@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, Menu, ShoppingBag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCatalog } from '../data/storefront';
+import LOGO_BADGE from '../assets/images/logo_lokman_badge.jpg';
 
 export type RouteView = 'home' | 'boutique' | 'journal' | 'produit';
 
@@ -71,16 +72,18 @@ export const TopBar: React.FC<TopBarProps> = ({
                 e.preventDefault();
                 handleNav('home');
               }}
-              aria-label="LOOKMAN ELEC Accueil"
-              className="inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[44px] md:min-h-[40px] bg-[#F7F8F6]/97 border border-[#1B231E]/12 rounded-full shadow-[0_8px_20px_-10px_rgba(27,35,30,0.16)] whitespace-nowrap shrink-0 transition-all duration-150 hover:border-[#4E6C58]/50 focus-visible:outline-2 focus-visible:outline-[#C29B52]"
+              aria-label="LOKMAN — Accueil"
+              className="group shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C29B52]"
             >
-              <span className="inline-flex items-center gap-1" aria-hidden="true">
-                <span className="w-2 h-2 rounded-full bg-[#74967F]" />
-                <span className="w-2 h-2 rounded-full bg-[#C29B52]" />
-              </span>
-              <span className="font-display text-[12.5px] sm:text-[13px] font-semibold tracking-[0.06em] text-[#1B231E]">
-                LOOKMAN ELEC
-              </span>
+              {/* Logo LOKMAN (2026-12-24) : médaillon or sur noir, à la place
+                  de l'ancien bouton blanc au nom. */}
+              <img
+                src={LOGO_BADGE}
+                alt="LOKMAN — Lighting the way"
+                width={72}
+                height={72}
+                className="block w-14 h-14 md:w-[72px] md:h-[72px] rounded-full ring-1 ring-[#C29B52]/60 shadow-[0_10px_26px_-8px_rgba(13,17,15,0.55),0_0_22px_-6px_rgba(223,192,124,0.55)] transition-transform duration-200 group-hover:scale-[1.04] group-active:scale-95"
+              />
             </a>
           </div>
 
@@ -161,15 +164,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             >
               <div>
                 <div className="flex items-center justify-between pb-4 border-b border-[#1B231E]/10">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1" aria-hidden="true">
-                      <span className="w-2 h-2 rounded-full bg-[#74967F]" />
-                      <span className="w-2 h-2 rounded-full bg-[#C29B52]" />
-                    </span>
-                    <span className="font-display text-[13.5px] font-semibold tracking-[0.06em] text-[#1B231E]">
-                      LOOKMAN ELEC
-                    </span>
-                  </div>
+                  <img src={LOGO_BADGE} alt="LOKMAN" width={56} height={56} className="w-14 h-14 rounded-full ring-1 ring-[#C29B52]/60" />
                   <button
                     type="button"
                     onClick={() => setMenuOpen(false)}
