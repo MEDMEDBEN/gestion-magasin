@@ -4,6 +4,12 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : photo du salon en fond de hero ; photos produits telles qu'envoyées — 2026-12-24 (MEDMEDBEN, Claude)
+- Hero : `site/src/assets/images/hero_salon_lokman.jpg` (photo fournie, barre de textes du bas coupée) en fond de `.hero-stage` (`site/src/index.css`).
+- Photos produits : plus de boîte 4:3 sur fond blanc ni de marge ; `.product-photo` = largeur 100 %, hauteur naturelle (boutique, fiche, tendances, zones). `.product-photo-fit` (contain, sans marge) reste pour les boîtes fixes (vignettes de la fiche, diaporama du concept).
+- Catalogue vide dans le logiciel (776 au tableau de bord, rien ailleurs) : serveur sain (804 produits, migrations à jour, aucune erreur) ; c'était le navigateur, réglé côté MEDMEDBEN.
+- Preuve : `npm run build` (site) OK. Déploiement : `cd /gestion-magasin && git pull origin develop && cd site && docker compose up -d --build --remove-orphans`.
+
 ### Recherche souple, promo en nouveau prix, ordre aléatoire, nouvelles zones — 2026-12-26 (MEDMEDBEN, Claude)
 - **Recherche d'articles souple** partout (caisse, catalogue, stock, pertes, inventaire, achats, retours, site,
   sélecteurs) : `app/lib/core/search.dart` (`searchFilter` / `matchesSearch`) — une lettre suffit, mots dans le
