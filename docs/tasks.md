@@ -4,6 +4,10 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : fiche produit « grand magasin » — 2026-12-24 (MEDMEDBEN, Claude)
+- `site/src/components/ProductDetailPage.tsx` refait : boutons Accueil / Boutique en haut et en bas, fil d'Ariane (catégorie cliquable = boutique filtrée) ; galerie avec vignettes, flèches, compteur et zoom plein écran (Échap, flèches) ; bloc d'achat (prix, économie, couleurs, quantité, Ajouter au panier, Commander sur WhatsApp si réglé, Partager/copier le lien) ; engagements (paiement à la livraison, livraison, conseil, horaires) ; fiche technique en tableau (catégorie, couleurs, caractéristiques) + description + carte « Besoin d'aide ? » ; suggestions « Vous aimerez aussi » en carrousel qui défile seul (pause au survol/toucher, flèches ; associés puis même catégorie puis le reste, 12 max) ; barre d'achat fixe sur téléphone.
+- Preuve : site `tsc` + `npm run build` OK. Aucune route serveur touchée.
+
 ### Site : hero = photo seule ; cartes catégories ; séparations dorées — 2026-12-24 (MEDMEDBEN, Claude)
 - Hero (`site/src/components/HeroUnmask.tsx`) : la photo du salon seule, entière (luminaires WebGL, variateur, carte d'info, logo, chevrons retirés ; `utils/contours.ts`, `HERO_MEDIA`, `KIT_PIECES` supprimés). Dans le logiciel la zone s'appelle « Photo d'accueil ».
 - Nouvelle zone « Cartes catégories » (`categoryCards`) : par carte, une image de la médiathèque (`items[].mediaId`) et un nom ; clic = boutique filtrée sur ce nom. Serveur : `SiteSectionItemDto.mediaId` (UUID), `publicSections` sort `items[].image` (média existant seulement). Logiciel : éditeur avec raccourcis vers les catégories des fiches publiées ; modèle « Classique » la place avant la boutique.
