@@ -12,6 +12,7 @@ import '../../catalog/application/catalog_controller.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../application/sales_controller.dart';
 import '../data/sales_models.dart';
+import '../../../core/search.dart';
 
 /// RETOUR LIBRE, sans bon (demande MEDMEDBEN du 2026-12-08) : le client
 /// rapporte un article, on choisit le produit, la quantité, le prix rendu et
@@ -152,17 +153,16 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
               Autocomplete<Product>(
                 displayStringForOption: (p) => p.name,
                 optionsBuilder: (value) {
-                  final q = value.text.trim().toLowerCase();
-                  if (q.isEmpty) return const Iterable<Product>.empty();
-                  return products
-                      .where(
-                        (p) =>
-                            !_lines.any((l) => l.product.id == p.id) &&
-                            (p.name.toLowerCase().contains(q) ||
-                                p.sku.toLowerCase().contains(q) ||
-                                p.barcode == value.text.trim()),
-                      )
-                      .take(8);
+                  if (value.text.trim().isEmpty) {
+                    return const Iterable<Product>.empty();
+                  }
+                  return searchFilter(
+                    products.where(
+                      (p) => !_lines.any((l) => l.product.id == p.id),
+                    ),
+                    value.text,
+                    (p) => '${p.name} ${p.sku} ${p.barcode}',
+                  ).take(8);
                 },
                 onSelected: (p) => setState(() => _lines.add(_Line(p))),
                 fieldViewBuilder: (context, controller, focus, submit) =>

@@ -13,6 +13,7 @@ import '../../catalog/application/catalog_controller.dart';
 import '../../catalog/data/catalog_models.dart';
 import '../application/inventory_controller.dart';
 import '../data/inventory_models.dart';
+import '../../../core/search.dart';
 
 /// Lancement d'un inventaire (spec §22). Le théorique est figé à cet instant :
 /// c'est la feuille de comptage. Aucun stock ne bouge avant la validation.
@@ -163,9 +164,7 @@ class _InventoryStartFormState extends ConsumerState<InventoryStartForm> {
             (p) =>
                 _filter.isEmpty ||
                 _productIds.contains(p.id) ||
-                '${p.name} ${p.sku} ${p.barcode}'.toLowerCase().contains(
-                  _filter,
-                ),
+                matchesSearch('${p.name} ${p.sku} ${p.barcode}', _filter),
           ))
             CheckboxListTile(
               dense: true,

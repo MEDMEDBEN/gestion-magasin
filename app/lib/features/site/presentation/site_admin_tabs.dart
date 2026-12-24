@@ -48,6 +48,10 @@ class SiteShowcaseTab extends ConsumerStatefulWidget {
 class _SiteShowcaseTabState extends ConsumerState<SiteShowcaseTab> {
   List<SitePublication>? _order;
   List<String>? _trending;
+
+  /// Ordre sur le site : manual, random (à chaque visite), newest.
+  String? _shopOrder;
+  bool? _grouped;
   bool _busy = false;
 
   Future<void> _save() async {
@@ -55,7 +59,11 @@ class _SiteShowcaseTabState extends ConsumerState<SiteShowcaseTab> {
     try {
       final api = ref.read(siteShopApiProvider);
       await api.reorder([for (final p in _order!) p.id]);
-      await api.saveSettings({'trendingIds': _trending});
+      await api.saveSettings({
+        'trendingIds': _trending,
+        'shopOrder': _shopOrder,
+        'shopGrouped': _grouped,
+      });
       ref.invalidate(sitePublicationsProvider);
       ref.invalidate(siteSettingsProvider);
       if (mounted) {
@@ -88,18 +96,60 @@ class _SiteShowcaseTabState extends ConsumerState<SiteShowcaseTab> {
         if (p.status == SiteStatus.published) p,
     ];
     _trending ??= [for (final id in settings['trendingIds'] as List) '$id'];
+    _shopOrder ??= settings['shopOrder'] as String? ?? 'manual';
+    _grouped ??= settings['shopGrouped'] as bool? ?? false;
     final order = _order!;
     final trending = _trending!;
     return Column(
       children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(widget.margin, 8, widget.margin, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                'Ordre sur le site :',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              for (final (code, label) in const [
+                ('manual', 'Mon ordre'),
+                ('random', 'Aléatoire à chaque visite'),
+                ('newest', 'Plus récentes d’abord'),
+              ])
+                ChoiceChip(
+                  label: Text(label),
+                  showCheckmark: false,
+                  selected: _shopOrder == code,
+                  onSelected: (_) => setState(() => _shopOrder = code),
+                ),
+              const SizedBox(width: 8),
+              FilterChip(
+                avatar: const Icon(LucideIcons.layers, size: 16),
+                label: const Text('Groupée par catégorie'),
+                selected: _grouped!,
+                onSelected: (v) => setState(() => _grouped = v),
+              ),
+              if (_shopOrder == 'manual')
+                TextButton.icon(
+                  onPressed: order.length < 2
+                      ? null
+                      : () => setState(() => order.shuffle()),
+                  icon: const Icon(LucideIcons.shuffle, size: 17),
+                  label: const Text('Mélanger une fois'),
+                ),
+            ],
+          ),
+        ),
         Padding(
           padding: EdgeInsets.fromLTRB(widget.margin, 8, widget.margin, 8),
           child: Row(
             children: [
               const Expanded(
                 child: Text(
-                  'Glissez pour l’ordre de la boutique ; l’étoile met un produit '
-                  'dans « Tendances » à l’accueil.',
+                  'Glissez pour « Mon ordre » ; l’étoile met un produit dans '
+                  '« Tendances » à l’accueil.',
                   style: TextStyle(color: SiteColors.mid),
                 ),
               ),

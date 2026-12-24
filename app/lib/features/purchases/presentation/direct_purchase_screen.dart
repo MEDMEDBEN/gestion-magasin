@@ -19,6 +19,7 @@ import '../../suppliers/application/suppliers_controller.dart';
 import '../../suppliers/data/suppliers_models.dart';
 import '../../suppliers/presentation/suppliers_screen.dart';
 import '../application/purchase_cart.dart';
+import '../../../core/search.dart';
 
 /// Ce qui est payé au fournisseur à l'achat.
 enum _Paid { all, part, none }
@@ -321,10 +322,7 @@ class _AddBar extends ConsumerWidget {
       initialValue: TextEditingValue(text: cart.supplierName ?? ''),
       displayStringForOption: (s) => s.name,
       optionsBuilder: (v) {
-        final q = v.text.trim().toLowerCase();
-        return suppliers
-            .where((s) => s.name.toLowerCase().contains(q))
-            .take(10);
+        return searchFilter(suppliers, v.text, (s) => s.name).take(10);
       },
       onSelected: (s) => notifier.setSupplier(s.id, s.name),
       fieldViewBuilder: (context, controller, focus, _) => TextField(
@@ -341,18 +339,12 @@ class _AddBar extends ConsumerWidget {
       key: ValueKey('produit-${cart.lines.length}-$allProducts'),
       displayStringForOption: (p) => p.name,
       optionsBuilder: (v) {
-        final q = v.text.trim().toLowerCase();
         final inCart = {for (final l in cart.lines) l.product.id};
-        return offered
-            .where(
-              (p) =>
-                  !inCart.contains(p.id) &&
-                  (q.isEmpty ||
-                      p.name.toLowerCase().contains(q) ||
-                      p.sku.toLowerCase().contains(q) ||
-                      p.barcode == q),
-            )
-            .take(12);
+        return searchFilter(
+          offered.where((p) => !inCart.contains(p.id)),
+          v.text,
+          (p) => '${p.name} ${p.sku} ${p.barcode}',
+        ).take(12);
       },
       onSelected: notifier.add,
       fieldViewBuilder: (context, controller, focus, _) => TextField(

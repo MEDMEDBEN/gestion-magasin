@@ -10,6 +10,7 @@ import '../../../ui/widgets/contact_profile.dart';
 import '../../../ui/widgets/screen_state.dart';
 import '../application/sales_controller.dart';
 import '../data/sales_api.dart';
+import '../../../core/search.dart';
 
 /// Fournisseurs proposés comme acheteurs (en ligne).
 final saleSuppliersProvider =
@@ -226,7 +227,7 @@ class _ListDialogState extends ConsumerState<_ListDialog> {
           ? list
           : [
               for (final c in list)
-                if ('${c.name} ${c.detail}'.toLowerCase().contains(term)) c,
+                if (matchesSearch('${c.name} ${c.detail}', term)) c,
             ],
     );
     return AlertDialog(

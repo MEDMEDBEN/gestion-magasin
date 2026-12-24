@@ -712,7 +712,9 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
     );
     if (!ok || !mounted) return;
     await _run(() async {
-      final refunded = await ref.read(salesActionsProvider).deleteSale(_sale.id);
+      final refunded = await ref
+          .read(salesActionsProvider)
+          .deleteSale(_sale.id);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();

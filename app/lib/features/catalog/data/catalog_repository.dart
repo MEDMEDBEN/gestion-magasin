@@ -4,10 +4,15 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/search.dart';
 import '../../../data/local/app_database.dart';
 import '../../../data/local/local_settings_store.dart';
 import 'catalog_api.dart';
 import 'catalog_models.dart';
+
+// Ancien emplacement de `foldForSearch`, gardé pour les écrans qui l'importent.
+export '../../../core/search.dart'
+    show foldForSearch, searchFilter, matchesSearch;
 
 /// Nature d'une ligne de `CatalogEntries`.
 abstract final class CatalogKind {
@@ -183,16 +188,15 @@ class CatalogRepository {
     final query = _db.select(_db.catalogEntries)
       ..where((t) => t.kind.equals(CatalogKind.product))
       ..orderBy([(t) => OrderingTerm.asc(t.label)]);
-    final term = foldForSearch(search.trim());
-    if (term.isNotEmpty) {
-      query.where(
-        (t) => t.searchText.like('%${_escapeLike(term)}%', escapeChar: r'\'),
-      );
-    }
     if (categoryIds != null) query.where((t) => t.parentId.isIn(categoryIds));
     if (!includeInactive) query.where((t) => t.isActive.equals(true));
+    // Recherche souple (mots dans le désordre, faute tolérée) : en Dart,
+    // classée par pertinence (`core/search.dart`).
     return query.watch().map(
-      (rows) => [for (final row in rows) Product.fromJson(_decode(row))],
+      (rows) => [
+        for (final row in searchFilter(rows, search, (r) => r.searchText))
+          Product.fromJson(_decode(row)),
+      ],
     );
   }
 
@@ -244,22 +248,6 @@ class CatalogRepository {
 
   static Map<String, dynamic> _decode(CatalogEntry row) =>
       jsonDecode(row.json) as Map<String, dynamic>;
-
-  static String _escapeLike(String term) =>
-      term.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}');
-}
-
-/// Minuscules sans accents : « cable » trouve « Câble » au comptoir.
-String foldForSearch(String text) {
-  const from = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœæ';
-  const to = 'aaaaaaceeeeiiiinooooouuuuyyoa';
-  final lower = text.toLowerCase();
-  final buffer = StringBuffer();
-  for (final char in lower.split('')) {
-    final index = from.indexOf(char);
-    buffer.write(index < 0 ? char : to[index]);
-  }
-  return buffer.toString();
 }
 
 final catalogRepositoryProvider = Provider<CatalogRepository>(

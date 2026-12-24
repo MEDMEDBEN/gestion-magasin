@@ -1617,6 +1617,8 @@ model SitePublication {
   /// Prix du SITE, centimes (2026-12-24) : libre, distinct du prix de vente
   /// du magasin. `null` = le tarif par défaut de l'article.
   sitePrice      Int?
+  /// Promo en NOUVEAU PRIX (centimes), prioritaire sur `promoPercent`.
+  promoFixedPrice Int?
   /// Badges : NOUVEAU, BEST_SELLER…
   badges         String[]
   /// Caractéristiques : [{ "label": "Puissance", "value": "12 W" }, …].
@@ -1767,6 +1769,10 @@ model SiteSettings {
   /// Mise en page de l'accueil (2026-12-24) : zones dans l'ordre, voir
   /// `SiteSectionDto`. `null` = mise en page d'origine.
   sections            Json?
+  /// Ordre de la boutique : manual, random (à chaque visite), newest.
+  shopOrder           String    @default("manual")
+  /// Boutique groupée par catégorie (un titre par catégorie).
+  shopGrouped         Boolean   @default(false)
   updatedAt           DateTime  @updatedAt
 }
 

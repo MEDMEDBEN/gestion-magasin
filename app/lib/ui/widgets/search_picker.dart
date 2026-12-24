@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../core/search.dart';
 
 /// Choix dans une LONGUE liste (produits, fournisseurs) : le champ ouvre une
 /// fenêtre avec une barre de recherche, la liste se filtre à la frappe. Une
@@ -133,13 +134,7 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final terms = _query.toLowerCase().split(' ').where((t) => t.isNotEmpty);
-    final matches = widget.options
-        .where((o) {
-          final text = widget.searchTextOf(o).toLowerCase();
-          return terms.every(text.contains);
-        })
-        .toList(growable: false);
+    final matches = searchFilter(widget.options, _query, widget.searchTextOf);
     final shown = matches.take(_maxShown).toList(growable: false);
     final size = MediaQuery.sizeOf(context);
 

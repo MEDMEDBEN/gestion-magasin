@@ -251,8 +251,11 @@ void main() {
       expect(await ids(search: 'legrand'), ['p2']);
       expect(await ids(search: '4006381'), ['p2']);
       expect(await ids(categories: {'cat'}), ['p1']);
-      // « % » est cherché tel quel, pas comme joker SQL.
-      expect(await ids(search: '%'), isEmpty);
+      // Recherche souple (2026-12-26) : ponctuation ignorée, mots dans le
+      // désordre, faute tolérée.
+      expect(await ids(search: '%'), ['p1', 'p2']);
+      expect(await ids(search: 'souple cable'), ['p1']);
+      expect(await ids(search: 'disjonteur'), ['p2']);
     },
   );
 

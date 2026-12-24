@@ -69,6 +69,43 @@ export function promoPrice(price: number, percent: number): number {
   return Math.round((price * (100 - percent)) / 100);
 }
 
+/// Prix de vente du site après promo (2026-12-24). Promo de la fiche, dans
+/// ses dates : un NOUVEAU PRIX fixe (prioritaire, s'il est sous le prix) ou un
+/// pourcentage ; sinon la promo générale (%). `percent` sert au badge.
+export function saleOf(
+  base: number,
+  p: {
+    promoPercent: number | null;
+    promoFixedPrice: number | null;
+    promoStartsAt: Date | null;
+    promoEndsAt: Date | null;
+  },
+  globalPromo: number | null,
+  now: Date = new Date(),
+): { price: number; percent: number } | null {
+  const inDates =
+    (!p.promoStartsAt || p.promoStartsAt <= now) &&
+    (!p.promoEndsAt || p.promoEndsAt >= now);
+  // Même plafond que le % (90) : un nouveau prix sous 10 % du prix est une
+  // faute de frappe probable, ignorée.
+  if (
+    inDates &&
+    p.promoFixedPrice &&
+    p.promoFixedPrice < base &&
+    p.promoFixedPrice * 10 >= base
+  ) {
+    return {
+      price: p.promoFixedPrice,
+      percent: Math.max(
+        1,
+        Math.round(((base - p.promoFixedPrice) * 100) / base),
+      ),
+    };
+  }
+  const percent = activePromo(p, now) ?? globalPromo;
+  return percent ? { price: promoPrice(base, percent), percent } : null;
+}
+
 /// BOUTIQUE EN LIGNE (décision MEDMEDBEN du 2026-12-03) : les fiches produit
 /// du site, gérées dans le logiciel, et leur lecture publique par le site.
 @Injectable()
@@ -179,7 +216,15 @@ export class SiteService {
         action: 'UPDATE',
         entityType: 'SitePublication',
         entityId: id,
-        oldValue: { status: before.status, title: before.title },
+        oldValue: {
+          status: before.status,
+          title: before.title,
+          sitePrice: before.sitePrice,
+          promoPercent: before.promoPercent,
+          promoFixedPrice: before.promoFixedPrice,
+          promoStartsAt: before.promoStartsAt,
+          promoEndsAt: before.promoEndsAt,
+        },
         newValue: JSON.parse(
           JSON.stringify({ ...dto, variants: undefined }),
         ) as Prisma.InputJsonValue,
@@ -315,9 +360,21 @@ export class SiteService {
           promoEndsAt: settings.globalPromoEndsAt,
         })
       : null;
-    return rows
+    const shown = rows
       .map((r) => SiteService.toPublic(r, tier, slugs, global))
       .filter((p): p is StorefrontProductDto => p !== null);
+    // Ordre de la boutique (Vitrine) : manuel, aléatoire à chaque visite, ou
+    // les plus récentes d'abord.
+    if (settings?.shopOrder === 'random') {
+      for (let i = shown.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shown[i], shown[j]] = [shown[j], shown[i]];
+      }
+    } else if (settings?.shopOrder === 'newest') {
+      const created = new Map(rows.map((r) => [r.slug, r.createdAt.getTime()]));
+      shown.sort((a, b) => created.get(b.slug)! - created.get(a.slug)!);
+    }
+    return shown;
   }
 
   async storefrontProduct(slug: string): Promise<StorefrontProductDto> {
@@ -473,6 +530,7 @@ export class SiteService {
       'status',
       'promoPercent',
       'sitePrice',
+      'promoFixedPrice',
       'dimensions',
       'seoTitle',
       'seoDescription',
@@ -520,6 +578,7 @@ export class SiteService {
       status: row.status as SiteStatus,
       promoPercent: row.promoPercent,
       sitePrice: row.sitePrice,
+      promoFixedPrice: row.promoFixedPrice,
       promoStartsAt: row.promoStartsAt,
       promoEndsAt: row.promoEndsAt,
       badges: row.badges,
@@ -562,7 +621,7 @@ export class SiteService {
   ): StorefrontProductDto | null {
     const price = SiteService.priceOf(row, tierId);
     if (price === null) return null;
-    const promo = activePromo(row) ?? globalPromo;
+    const sale = saleOf(price, row, globalPromo);
     const url = (imageId: string) => `/api/storefront/images/${imageId}`;
     return {
       slug: row.slug,
@@ -571,8 +630,8 @@ export class SiteService {
       description: row.description,
       category: row.category,
       price,
-      promoPrice: promo ? promoPrice(price, promo) : null,
-      promoPercent: promo,
+      promoPrice: sale?.price ?? null,
+      promoPercent: sale?.percent ?? null,
       badges: row.badges,
       specs: (row.specs ?? []) as unknown as SiteSpecDto[],
       dimensions: row.dimensions,

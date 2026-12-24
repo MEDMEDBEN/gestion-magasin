@@ -100,11 +100,15 @@ export interface SiteSettings {
   /// Zones de l'accueil composées dans le logiciel ; `null` = mise en page
   /// d'origine (2026-12-24).
   sections: PageSection[] | null;
+  /// Boutique groupée par catégorie.
+  shopGrouped: boolean;
 }
 
 export type SectionType =
   | 'hero' | 'trending' | 'shop' | 'concept' | 'banner' | 'imageText'
-  | 'products' | 'gallery' | 'text' | 'features' | 'contact';
+  | 'products' | 'gallery' | 'text' | 'features' | 'contact'
+  | 'logos' | 'marquee' | 'slideshow' | 'categories' | 'countdown'
+  | 'testimonials';
 
 /// Une zone de l'accueil (déjà filtrée et résolue par le serveur).
 export interface PageSection {
@@ -121,14 +125,29 @@ export interface PageSection {
   align: 'left' | 'center' | 'right';
   tone: 'light' | 'white' | 'sage' | 'dark' | 'gold';
   columns: number;
+  speed: 'slow' | 'normal' | 'fast';
+  /// Fin du compte à rebours (ISO).
+  endsAt: string | null;
   items: { title: string; text: string | null }[];
 }
+
+/// Zone « Catégories » → boutique filtrée (même montée plus tard).
+let pendingCategory: string | null = null;
+export function showCategory(category: string): void {
+  pendingCategory = category;
+  window.dispatchEvent(new CustomEvent('lookman:category', { detail: category }));
+}
+export const takePendingCategory = (): string | null => {
+  const c = pendingCategory;
+  pendingCategory = null;
+  return c;
+};
 
 const EMPTY_SETTINGS: SiteSettings = {
   phone: null, whatsapp: null, email: null, address: null, hours: null,
   facebook: null, instagram: null, announcement: null, closed: false,
   closedMessage: null, globalPromoPercent: null, freeShippingFrom: null,
-  trending: [], sections: null,
+  trending: [], sections: null, shopGrouped: false,
 };
 
 async function fetchSettings(): Promise<SiteSettings> {

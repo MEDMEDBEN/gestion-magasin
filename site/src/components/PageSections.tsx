@@ -1,10 +1,107 @@
 // ZONES DE L'ACCUEIL (2026-12-24) : composées dans le logiciel (Gestion du
 // site → Mise en page), affichées ici dans l'ordre. Les photos gardent
 // TOUJOURS leur format d'origine (jamais rognées).
-import type { ReactNode } from 'react';
-import { MessageCircle, Phone, MapPin, Clock, ShoppingBag } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Quote,
+  ShoppingBag,
+} from 'lucide-react';
 import { formatDA, Product } from '../data/catalog';
-import { PageSection, useCatalog } from '../data/storefront';
+import { PageSection, showCategory, useCatalog } from '../data/storefront';
+
+/// Durée d'un tour de défilement (bandeaux, logos), selon la vitesse choisie.
+const LOOP_SECONDS = { slow: 60, normal: 36, fast: 18 };
+/// Temps d'affichage d'une diapositive.
+const SLIDE_MS = { slow: 7000, normal: 5000, fast: 3000 };
+
+/// Défilement continu : le contenu est doublé, la piste glisse de −50 %.
+function Marquee({ seconds, children }: { seconds: number; children: ReactNode }) {
+  return (
+    <div className="marquee overflow-hidden" style={{ ['--marquee-duration' as string]: `${seconds}s` }}>
+      <div className="marquee-track">
+        <div className="marquee-group">{children}</div>
+        <div className="marquee-group" aria-hidden="true">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Slideshow({ s }: { s: PageSection }) {
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const n = s.images.length;
+  useEffect(() => {
+    if (n < 2 || paused) return;
+    const t = window.setTimeout(() => setI((x) => (x + 1) % n), SLIDE_MS[s.speed] ?? 5000);
+    return () => window.clearTimeout(t);
+  }, [i, n, paused, s.speed]);
+  if (n === 0) return null;
+  const caption = s.items[i];
+  return (
+    <div
+      className="relative aspect-[16/10] sm:aspect-[16/7] rounded-3xl overflow-hidden bg-[#0D110F]"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      {s.images.map((src, k) => (
+        <div
+          key={src + k}
+          className={`absolute inset-0 transition-opacity duration-700 ${k === i ? 'opacity-100' : 'opacity-0'}`}
+          aria-hidden={k !== i}
+        >
+          {/* Fond flouté + photo ENTIÈRE par-dessus : jamais rognée. */}
+          <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-50" />
+          <img src={src} alt={s.items[k]?.title ?? ''} loading={k === 0 ? 'eager' : 'lazy'} className="relative w-full h-full object-contain" />
+        </div>
+      ))}
+      {(caption?.title || caption?.text) && (
+        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 bg-gradient-to-t from-[#0D110F]/80 to-transparent text-[#F4F6F4]">
+          {caption.title && <p className="font-display font-semibold text-[clamp(18px,2.4vw,30px)] leading-tight break-words">{caption.title}</p>}
+          {caption.text && <p className="mt-1 text-[14px] sm:text-[15px] opacity-90 break-words max-w-2xl">{caption.text}</p>}
+        </div>
+      )}
+      {n > 1 && (
+        <>
+          <button type="button" aria-label="Précédente" onClick={() => setI((i - 1 + n) % n)} className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#F7F8F6]/85 text-[#1B231E] flex items-center justify-center cursor-pointer hover:bg-white">
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button type="button" aria-label="Suivante" onClick={() => setI((i + 1) % n)} className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#F7F8F6]/85 text-[#1B231E] flex items-center justify-center cursor-pointer hover:bg-white">
+            <ChevronRight className="w-5 h-5" />
+          </button>
+          <div className="absolute top-3 right-4 flex gap-1.5">
+            {s.images.map((_, k) => (
+              <button key={k} type="button" aria-label={`Diapositive ${k + 1}`} onClick={() => setI(k)} className={`h-1.5 rounded-full transition-all cursor-pointer ${k === i ? 'w-6 bg-[#DFC07C]' : 'w-1.5 bg-white/60'}`} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function useCountdown(endsAt: string | null) {
+  const end = endsAt ? new Date(endsAt).getTime() : NaN;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!Number.isFinite(end)) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [end]);
+  if (!Number.isFinite(end) || end <= now) return null;
+  const left = Math.floor((end - now) / 1000);
+  return {
+    jours: Math.floor(left / 86400),
+    heures: Math.floor((left % 86400) / 3600),
+    min: Math.floor((left % 3600) / 60),
+    sec: left % 60,
+  };
+}
 
 interface Props {
   section: PageSection;
@@ -102,6 +199,12 @@ function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onA
 
 export function PageSectionView({ section: s, onOpenProduct, onAddToCart, onLink }: Props) {
   const { products, settings } = useCatalog();
+  const countdown = useCountdown(s.type === 'countdown' ? s.endsAt : null);
+  const categories = useMemo(() => {
+    const map = new Map<string, Product[]>();
+    for (const p of products) map.set(p.category, [...(map.get(p.category) ?? []), p]);
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr'));
+  }, [products]);
   const tone = TONES[s.tone] ?? TONES.light;
   const wrap = (children: ReactNode, id?: string) => (
     <section id={id} className={`w-full ${tone.box}`}>
@@ -271,6 +374,115 @@ export function PageSectionView({ section: s, onOpenProduct, onAddToCart, onLink
         'contact',
       );
     }
+
+    case 'marquee': {
+      const texts = [s.title, ...s.items.map((i) => i.title)].filter(Boolean) as string[];
+      if (texts.length === 0) return null;
+      return (
+        <section className={`w-full py-3 sm:py-3.5 ${tone.box}`} aria-label={texts.join(' · ')}>
+          <Marquee seconds={LOOP_SECONDS[s.speed] ?? 36}>
+            {texts.map((t, k) => (
+              <span key={k} className="inline-flex items-center gap-6 pr-6 font-display font-semibold text-[14px] sm:text-[15px] tracking-[0.04em] uppercase whitespace-nowrap">
+                {t}
+                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-current opacity-60" />
+              </span>
+            ))}
+          </Marquee>
+        </section>
+      );
+    }
+
+    case 'logos':
+      if (s.images.length === 0) return null;
+      return (
+        <section className={`w-full ${tone.box}`}>
+          <div className="py-10 sm:py-12">
+            <div className="mx-auto max-w-[1320px] px-4 sm:px-10">
+              <Heading s={s} dark={tone.dark} center />
+            </div>
+            <Marquee seconds={LOOP_SECONDS[s.speed] ?? 36}>
+              {s.images.map((src, k) => (
+                <span key={k} className="inline-flex items-center justify-center h-14 sm:h-16 px-6 sm:px-10 shrink-0">
+                  <img src={src} alt="" loading="lazy" className="h-full w-auto max-w-[180px] object-contain" />
+                </span>
+              ))}
+            </Marquee>
+          </div>
+        </section>
+      );
+
+    case 'slideshow':
+      if (s.images.length === 0) return null;
+      return wrap(
+        <>
+          <Heading s={s} dark={tone.dark} />
+          <Slideshow s={s} />
+        </>,
+      );
+
+    case 'categories':
+      if (categories.length === 0) return null;
+      return wrap(
+        <>
+          <Heading s={s} dark={tone.dark} />
+          <div className={`grid grid-cols-2 ${COLS[s.columns] ?? COLS[3]} gap-3 sm:gap-5`}>
+            {categories.map(([cat, list]) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  showCategory(cat);
+                  onLink('boutique');
+                }}
+                className="group text-left bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden hover:border-[#74967F]/60 transition-colors cursor-pointer min-w-0 text-[#1B231E]"
+              >
+                <div className="aspect-[4/3] bg-white">
+                  {list[0]?.image && <img src={list[0].image} alt="" loading="lazy" className="product-photo" />}
+                </div>
+                <div className="p-3 sm:p-4 flex items-center justify-between gap-2">
+                  <span className="font-display font-semibold text-[14px] sm:text-[16px] truncate">{cat}</span>
+                  <span className="shrink-0 text-[12px] text-[#536058]">{list.length}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </>,
+      );
+
+    case 'countdown':
+      if (!countdown) return null;
+      return wrap(
+        <div className="flex flex-col items-center text-center">
+          <Heading s={s} dark={tone.dark} center />
+          <div className="flex gap-2.5 sm:gap-4">
+            {Object.entries(countdown).map(([label, value]) => (
+              <div key={label} className={`w-[68px] sm:w-[92px] rounded-2xl py-3 sm:py-4 ${tone.dark ? 'bg-white/8 border border-white/15' : 'bg-[#F7F8F6] border border-[#1B231E]/10'}`}>
+                <p className="font-display font-semibold text-[26px] sm:text-[38px] leading-none tabular-nums">{String(value).padStart(2, '0')}</p>
+                <p className="mt-1.5 text-[11px] sm:text-[12px] uppercase tracking-[0.08em] opacity-75">{label}</p>
+              </div>
+            ))}
+          </div>
+          {body}
+          <Button s={s} onLink={onLink} dark={tone.dark} />
+        </div>,
+      );
+
+    case 'testimonials':
+      if (s.items.length === 0) return null;
+      return wrap(
+        <>
+          <Heading s={s} dark={tone.dark} />
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${COLS[s.columns] ?? COLS[3]} gap-4 sm:gap-5`}>
+            {s.items.map((it, k) => (
+              <figure key={k} className={`rounded-2xl p-5 sm:p-6 min-w-0 border ${tone.dark ? 'border-white/12 bg-white/5' : 'border-[#1B231E]/10 bg-[#F7F8F6]/80'}`}>
+                <Quote className="w-6 h-6 text-[#C29B52]" />
+                {it.text && <blockquote className="mt-3 text-[15px] leading-relaxed break-words">« {it.text} »</blockquote>}
+                <figcaption className={`mt-4 font-display font-semibold text-[14px] ${tone.dark ? 'text-[#DFC07C]' : 'text-[#4E6C58]'}`}>{it.title}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </>,
+      );
 
     default:
       return null;

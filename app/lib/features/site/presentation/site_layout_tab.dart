@@ -98,6 +98,42 @@ const _kinds = [
     LucideIcons.phone,
     'Téléphone, WhatsApp, adresse et horaires (onglet Réglages).',
   ),
+  _Kind(
+    'marquee',
+    'Bandeau promo',
+    LucideIcons.megaphone,
+    'Une bande de messages qui défilent : soldes, livraison…',
+  ),
+  _Kind(
+    'logos',
+    'Carrousel de marques',
+    LucideIcons.badgeCheck,
+    'Les logos de vos marques, qui défilent en continu.',
+  ),
+  _Kind(
+    'slideshow',
+    'Diaporama',
+    LucideIcons.presentation,
+    'Des photos qui défilent seules, avec titre et texte.',
+  ),
+  _Kind(
+    'categories',
+    'Catégories',
+    LucideIcons.tags,
+    'Une vignette par type d’article, qui ouvre la boutique filtrée.',
+  ),
+  _Kind(
+    'countdown',
+    'Compte à rebours',
+    LucideIcons.timer,
+    'Fin des soldes dans… jours, heures, minutes.',
+  ),
+  _Kind(
+    'testimonials',
+    'Avis clients',
+    LucideIcons.messageSquareQuote,
+    'Quelques avis de clients satisfaits.',
+  ),
 ];
 
 _Kind _kindOf(String type) =>
@@ -126,8 +162,16 @@ final _templates = <(String, String, List<Map<String, dynamic>> Function())>[
   ),
   (
     'Vitrine promo',
-    'Bannière de saison, coups de cœur, boutique, points forts.',
+    'Bandeau promo, bannière, coups de cœur, boutique, marques.',
     () => [
+      _zone('marquee', {
+        'title': 'Soldes de saison',
+        'tone': 'dark',
+        'items': [
+          {'title': 'Livraison 58 wilayas'},
+          {'title': 'Paiement à la livraison'},
+        ],
+      }),
       _zone('banner', {
         'subtitle': 'Offre de saison',
         'title': 'Éclairez votre intérieur',
@@ -156,6 +200,7 @@ final _templates = <(String, String, List<Map<String, dynamic>> Function())>[
           {'title': 'Conseil d’expert', 'text': 'On vous aide à choisir.'},
         ],
       }),
+      _zone('logos', {'title': 'Nos marques', 'tone': 'white'}),
       _zone('contact', {'align': 'center', 'tone': 'dark'}),
     ],
   ),
@@ -362,6 +407,15 @@ class _SiteLayoutTabState extends ConsumerState<SiteLayoutTab> {
         if (kind.type == 'products') 'columns': 4,
         if (kind.type == 'gallery' || kind.type == 'features') 'columns': 3,
         if (kind.type == 'contact') 'align': 'center',
+        if (const ['categories', 'testimonials'].contains(kind.type))
+          'columns': 3,
+        if (kind.type == 'marquee') 'tone': 'dark',
+        if (kind.type == 'marquee') 'title': 'Livraison partout en Algérie',
+        if (kind.type == 'countdown')
+          'endsAt': DateTime.now()
+              .add(const Duration(days: 7))
+              .toUtc()
+              .toIso8601String(),
       });
       final at = _selected == null
           ? _zones!.length
@@ -903,9 +957,20 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
       );
     } else {
       // Images
-      if (type == 'banner' || type == 'imageText' || type == 'gallery') {
+      const multi = ['gallery', 'logos', 'slideshow'];
+      if (const [
+        'banner',
+        'imageText',
+        'gallery',
+        'logos',
+        'slideshow',
+      ].contains(type)) {
         children.addAll([
-          _label(type == 'gallery' ? 'Photos (12 au plus)' : 'Image'),
+          _label(switch (type) {
+            'logos' => 'Logos (24 au plus, PNG détouré conseillé)',
+            'gallery' || 'slideshow' => 'Photos (24 au plus)',
+            _ => 'Image',
+          }),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -923,7 +988,7 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(96, 72),
                 ),
-                onPressed: () => _pickMedia(multiple: type == 'gallery'),
+                onPressed: () => _pickMedia(multiple: multi.contains(type)),
                 icon: const Icon(LucideIcons.image, size: 18),
                 label: Text(media.isEmpty ? 'Choisir' : 'Changer'),
               ),
@@ -937,13 +1002,25 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
           const SizedBox(height: 14),
         ]);
       }
-      if (type != 'contact') {
+      if (type != 'contact' && type != 'marquee') {
         children.add(
           _text('subtitle', 'Surtitre', max: 200, hint: 'Ex. Nouveautés'),
         );
       }
-      children.add(_text('title', 'Titre', max: 120));
-      if (const ['banner', 'imageText', 'text', 'contact'].contains(type)) {
+      children.add(
+        _text(
+          'title',
+          type == 'marquee' ? 'Premier message' : 'Titre',
+          max: 120,
+        ),
+      );
+      if (const [
+        'banner',
+        'imageText',
+        'text',
+        'contact',
+        'countdown',
+      ].contains(type)) {
         children.add(_text('body', 'Texte', max: 3000, lines: 4));
       }
       if (type == 'products') {
@@ -975,13 +1052,74 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
           const SizedBox(height: 14),
         ]);
       }
-      if (type == 'features') {
+      if (type == 'countdown') {
+        final end = DateTime.tryParse('${z['endsAt'] ?? ''}')?.toLocal();
+        children.addAll([
+          _label('Fin du compte à rebours'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(LucideIcons.calendarClock, size: 17),
+              label: Text(
+                end == null
+                    ? 'Choisir la date'
+                    : '${end.day.toString().padLeft(2, '0')}/'
+                          '${end.month.toString().padLeft(2, '0')}/${end.year} à '
+                          '${end.hour.toString().padLeft(2, '0')} h '
+                          '${end.minute.toString().padLeft(2, '0')}',
+              ),
+              onPressed: () async {
+                final now = DateTime.now();
+                final day = await showDatePicker(
+                  context: context,
+                  initialDate: end ?? now.add(const Duration(days: 7)),
+                  firstDate: now,
+                  lastDate: now.add(const Duration(days: 730)),
+                );
+                if (day == null || !context.mounted) return;
+                final time = await showTimePicker(
+                  context: context,
+                  initialTime: const TimeOfDay(hour: 23, minute: 59),
+                );
+                final at = DateTime(
+                  day.year,
+                  day.month,
+                  day.day,
+                  time?.hour ?? 23,
+                  time?.minute ?? 59,
+                );
+                _set('endsAt', at.toUtc().toIso8601String());
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Une fois la date passée, la zone disparaît seule du site.',
+            style: TextStyle(color: SiteColors.mid, fontSize: 12),
+          ),
+          const SizedBox(height: 14),
+        ]);
+      }
+      final itemsLabels = switch (type) {
+        'features' => ('Points', 'Titre', 'Texte', 'Ajouter un point'),
+        'testimonials' => ('Avis', 'Nom du client', 'Avis', 'Ajouter un avis'),
+        'marquee' => ('Autres messages', 'Message', null, 'Ajouter un message'),
+        'slideshow' => (
+          'Légendes, dans l’ordre des photos',
+          'Titre',
+          'Texte',
+          'Ajouter une légende',
+        ),
+        _ => null,
+      };
+      if (itemsLabels != null) {
+        final (itemsTitle, titleLabel, textLabel, addLabel) = itemsLabels;
         final items = [
           for (final i in (z['items'] as List?) ?? const [])
             Map<String, dynamic>.from(i as Map),
         ];
         children.addAll([
-          _label('Points (8 au plus)'),
+          _label('$itemsTitle (12 au plus)'),
           for (final (i, item) in items.indexed)
             Padding(
               key: ValueKey('item-${z['id']}-$i-${items.length}'),
@@ -994,8 +1132,8 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
                     child: TextFormField(
                       initialValue: item['title'] as String? ?? '',
                       maxLength: 80,
-                      decoration: const InputDecoration(
-                        labelText: 'Titre',
+                      decoration: InputDecoration(
+                        labelText: titleLabel,
                         counterText: '',
                       ),
                       onChanged: (v) {
@@ -1005,23 +1143,25 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 3,
-                    child: TextFormField(
-                      initialValue: item['text'] as String? ?? '',
-                      maxLength: 300,
-                      decoration: const InputDecoration(
-                        labelText: 'Texte',
-                        counterText: '',
+                  if (textLabel != null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: TextFormField(
+                        initialValue: item['text'] as String? ?? '',
+                        maxLength: 300,
+                        decoration: InputDecoration(
+                          labelText: textLabel,
+                          counterText: '',
+                        ),
+                        onChanged: (v) {
+                          items[i]['text'] = v;
+                          z['items'] = items;
+                          widget.onChanged();
+                        },
                       ),
-                      onChanged: (v) {
-                        items[i]['text'] = v;
-                        z['items'] = items;
-                        widget.onChanged();
-                      },
                     ),
-                  ),
+                  ],
                   IconButton(
                     tooltip: 'Retirer',
                     onPressed: () => _set('items', [...items]..removeAt(i)),
@@ -1030,38 +1170,64 @@ class _ZoneEditorState extends ConsumerState<_ZoneEditor> {
                 ],
               ),
             ),
-          if (items.length < 8)
+          if (items.length < 12)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => _set('items', [
                   ...items,
-                  {'title': 'Nouveau point', 'text': ''},
+                  {'title': titleLabel, 'text': ''},
                 ]),
                 icon: const Icon(LucideIcons.plus, size: 17),
-                label: const Text('Ajouter un point'),
+                label: Text(addLabel),
               ),
             ),
           const SizedBox(height: 8),
         ]);
       }
-      if (const ['products', 'gallery', 'features'].contains(type)) {
+      if (const [
+        'products',
+        'gallery',
+        'features',
+        'categories',
+        'testimonials',
+      ].contains(type)) {
         children.addAll([
           _label('Colonnes (ordinateur)'),
           _choices<int>('columns', cols, 3),
         ]);
       }
       children.addAll([
-        _label(type == 'imageText' ? 'Côté de l’image' : 'Alignement'),
-        _choices<String>(
-          'align',
-          type == 'imageText'
-              ? const {'left': 'Image à gauche', 'right': 'Image à droite'}
-              : const {'left': 'Gauche', 'center': 'Centre', 'right': 'Droite'},
-          'left',
-        ),
+        if (multi.contains(type) && type != 'gallery' || type == 'marquee') ...[
+          _label('Vitesse de défilement'),
+          _choices<String>('speed', const {
+            'slow': 'Lente',
+            'normal': 'Normale',
+            'fast': 'Rapide',
+          }, 'normal'),
+        ],
+        if (type != 'marquee' && type != 'logos') ...[
+          _label(type == 'imageText' ? 'Côté de l’image' : 'Alignement'),
+          _choices<String>(
+            'align',
+            type == 'imageText'
+                ? const {'left': 'Image à gauche', 'right': 'Image à droite'}
+                : const {
+                    'left': 'Gauche',
+                    'center': 'Centre',
+                    'right': 'Droite',
+                  },
+            'left',
+          ),
+        ],
         if (type != 'banner') ...[_label('Fond de la zone'), _tone()],
-        if (type != 'gallery' && type != 'features' && type != 'contact')
+        if (const [
+          'banner',
+          'imageText',
+          'products',
+          'text',
+          'countdown',
+        ].contains(type))
           _button(pubs),
       ]);
     }
@@ -1130,7 +1296,7 @@ class _MediaPickerState extends ConsumerState<_MediaPicker> {
       ref.invalidate(siteMediaProvider);
       setState(() {
         if (!widget.multiple) _chosen.clear();
-        if (_chosen.length < 12) _chosen.add(id);
+        if (_chosen.length < 24) _chosen.add(id);
       });
     } on ApiException catch (e) {
       setState(() => _error = e.userMessage);
@@ -1215,7 +1381,7 @@ class _MediaPickerState extends ConsumerState<_MediaPicker> {
                           _chosen.remove(id);
                         } else {
                           if (!widget.multiple) _chosen.clear();
-                          if (_chosen.length < 12) _chosen.add(id);
+                          if (_chosen.length < 24) _chosen.add(id);
                         }
                       }),
                       child: Stack(

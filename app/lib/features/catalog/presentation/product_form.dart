@@ -25,6 +25,7 @@ import '../../suppliers/data/suppliers_models.dart';
 import '../../scan/presentation/scan_screen.dart';
 import 'product_photo.dart';
 import 'prospects_dialog.dart';
+import '../../../core/search.dart';
 
 /// Création, modification ou consultation d'un produit.
 ///
@@ -196,10 +197,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
       initialValue: TextEditingValue(text: _supplierName.text),
       displayStringForOption: (s) => s.name,
       optionsBuilder: (value) {
-        final q = value.text.trim().toLowerCase();
-        return q.isEmpty
-            ? items.take(8)
-            : items.where((s) => s.name.toLowerCase().contains(q)).take(8);
+        return searchFilter(items, value.text, (s) => s.name).take(8);
       },
       onSelected: (s) {
         _supplierName.text = s.name;

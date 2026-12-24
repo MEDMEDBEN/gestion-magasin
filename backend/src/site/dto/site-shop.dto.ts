@@ -123,7 +123,16 @@ export const SECTION_TYPES = [
   'text',
   'features',
   'contact',
+  'logos',
+  'marquee',
+  'slideshow',
+  'categories',
+  'countdown',
+  'testimonials',
 ] as const;
+export const SECTION_SPEEDS = ['slow', 'normal', 'fast'] as const;
+/// Ordre de la boutique sur le site.
+export const SHOP_ORDERS = ['manual', 'random', 'newest'] as const;
 export const SECTION_TONES = [
   'light',
   'white',
@@ -187,7 +196,7 @@ export class SiteSectionDto {
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(12)
+  @ArrayMaxSize(24)
   @IsCanonicalUuid({ each: true })
   mediaIds?: string[];
   @ApiPropertyOptional({ type: [String] })
@@ -210,10 +219,19 @@ export class SiteSectionDto {
   @Min(2)
   @Max(4)
   columns?: number;
+  @ApiPropertyOptional({ enum: SECTION_SPEEDS })
+  @IsOptional()
+  @IsIn(SECTION_SPEEDS)
+  speed?: string;
+  /// Fin du compte à rebours.
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  endsAt?: string;
   @ApiPropertyOptional({ type: [SiteSectionItemDto] })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(8)
+  @ArrayMaxSize(12)
   @ValidateNested({ each: true })
   @Type(() => SiteSectionItemDto)
   items?: SiteSectionItemDto[];
@@ -302,6 +320,14 @@ export class SiteSettingsInputDto {
   @ValidateNested({ each: true })
   @Type(() => SiteSectionDto)
   sections?: SiteSectionDto[] | null;
+  @ApiPropertyOptional({ enum: SHOP_ORDERS })
+  @IsOptional()
+  @IsIn(SHOP_ORDERS)
+  shopOrder?: string;
+  @ApiPropertyOptional({ description: 'Boutique groupée par catégorie.' })
+  @IsOptional()
+  @IsBoolean()
+  shopGrouped?: boolean;
 }
 
 export class BlockPhoneDto {

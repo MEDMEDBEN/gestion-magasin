@@ -4,6 +4,25 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Recherche souple, promo en nouveau prix, ordre aléatoire, nouvelles zones — 2026-12-26 (MEDMEDBEN, Claude)
+- **Recherche d'articles souple** partout (caisse, catalogue, stock, pertes, inventaire, achats, retours, site,
+  sélecteurs) : `app/lib/core/search.dart` (`searchFilter` / `matchesSearch`) — une lettre suffit, mots dans le
+  désordre, sans accents ni ponctuation, une faute tolérée dès 4 lettres, classement par pertinence. Le catalogue
+  local filtre en Dart (`CatalogRepository.watchProducts`). Serveur : `ProductsService` cherche mot par mot.
+  Tests `test/core/search_test.dart`.
+- **Promo en nouveau prix** : `SitePublication.promoFixedPrice` (centimes), prioritaire sur le % (`saleOf`, même
+  calcul vitrine ET commandes) ; fiche : « En % » / « Nouveau prix » (ancien prix barré).
+- **Vitrine** : ordre « Mon ordre » / « Aléatoire à chaque visite » / « Plus récentes » (`SiteSettings.shopOrder`,
+  mélange serveur), « Mélanger une fois », boutique **groupée par catégorie** (`shopGrouped`).
+- **Nouvelles zones** : bandeau promo défilant, carrousel de marques (logos), diaporama auto, catégories (vignettes
+  → boutique filtrée), compte à rebours, avis clients ; médias jusqu'à 24 par zone.
+- Migration `20261226090000_site_promo_order` (ajouts seulement).
+- Audit `security-reviewer` : rien de critique/important ; corrigés : nouveau prix ≥ 10 % du prix (même plafond que
+  le %), anciens prix gardés dans l'audit. Recherche serveur encore sensible aux accents (l'app, elle, les ignore).
+- Preuves : unit 198/198 ; `tsc` + eslint OK ; `vite build` OK ; `flutter analyze` 0 ; flutter test 600 OK (92
+  ignorés) après mise à jour du test catalogue (« % » ne filtre plus rien : ponctuation ignorée).
+- **Prochaine étape** : e2e `site-orders` quand Docker répond ; déployer logiciel + site.
+
 ### Site : photos au bon format, prix du site, mise en page en zones — 2026-12-24 (MEDMEDBEN, Claude)
 - **Photos** : le site les affiche ENTIÈRES (`.product-photo` = `object-fit: contain`, fond blanc, plus de zoom au
   survol) au lieu de les rogner en 4/3. Logiciel : `pickSitePhotoProvider` / `compressSitePhoto` (`core/photos.dart`)

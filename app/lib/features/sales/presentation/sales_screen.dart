@@ -87,9 +87,11 @@ class SalesRights {
       // Main libre (décision MEDMEDBEN du 2026-12-19) : qui vend modifie ses
       // bons à toute date, fait les retours, les annule et corrige l'encaissé
       // — sur SES ventes ; l'admin sur toutes (le serveur filtre).
-      canEditAnyDate = (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
+      canEditAnyDate =
+          (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
           user.can('sale.create'),
-      canReturn = (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
+      canReturn =
+          (user.hasRole('ADMIN') || user.hasRole('VENDEUR')) &&
           user.can('sale.create'),
       // `/confreres` : ADMIN|VENDEUR + customer.read (2026-10-08).
       canSeeConfreres =
@@ -1592,15 +1594,15 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
               Autocomplete<Product>(
                 displayStringForOption: (p) => p.name,
                 optionsBuilder: (value) {
-                  final term = foldForSearch(value.text);
-                  if (term.length < 2) return const Iterable<Product>.empty();
-                  return products
-                      .where(
-                        (p) => foldForSearch(
-                          '${p.name} ${p.sku} ${p.barcode}',
-                        ).contains(term),
-                      )
-                      .take(20);
+                  // Une lettre suffit ; mots dans le désordre, faute tolérée.
+                  if (value.text.trim().isEmpty) {
+                    return const Iterable<Product>.empty();
+                  }
+                  return searchFilter(
+                    products,
+                    value.text,
+                    (p) => '${p.name} ${p.sku} ${p.barcode}',
+                  ).take(20);
                 },
                 onSelected: (p) {
                   _add(p);
@@ -2597,12 +2599,11 @@ class _ProductTile extends StatelessWidget {
 
 /// Recherche de la caisse : nom, référence ou code-barres, sans accents.
 List<Product> _searchProducts(List<Product> products, String query) {
-  final term = foldForSearch(query);
-  if (term.isEmpty) return products;
-  return [
-    for (final p in products)
-      if (foldForSearch('${p.name} ${p.sku} ${p.barcode}').contains(term)) p,
-  ];
+  return searchFilter(
+    products,
+    query,
+    (p) => '${p.name} ${p.sku} ${p.barcode}',
+  );
 }
 
 class _CartLineRow extends ConsumerWidget {

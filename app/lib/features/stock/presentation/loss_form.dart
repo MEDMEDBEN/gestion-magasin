@@ -180,15 +180,14 @@ class _LossFormState extends ConsumerState<LossForm> {
                 ),
           displayStringForOption: (p) => '${p.name} — ${p.sku}',
           optionsBuilder: (value) {
-            final term = foldForSearch(value.text);
-            if (term.isEmpty) return const Iterable<Product>.empty();
-            return products
-                .where(
-                  (p) => foldForSearch(
-                    '${p.name} ${p.sku} ${p.barcode}',
-                  ).contains(term),
-                )
-                .take(20);
+            if (value.text.trim().isEmpty) {
+              return const Iterable<Product>.empty();
+            }
+            return searchFilter(
+              products,
+              value.text,
+              (p) => '${p.name} ${p.sku} ${p.barcode}',
+            ).take(20);
           },
           onSelected: (p) => setState(() {
             _product = p;

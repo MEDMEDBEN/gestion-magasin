@@ -165,6 +165,30 @@ describe('Boutique en ligne — commandes (e2e)', () => {
       lines: [{ slug, quantity: 2 }],
     }).expect(201);
     expect(ok.body.total).toBe(150000);
+    // Promo en nouveau prix : ancien prix barré, nouveau prix facturé.
+    await as('vendeur')
+      .patch(`/api/site/publications/${pub.id}`)
+      .send({ promoFixedPrice: 60000 })
+      .expect(200);
+    const promo = await request(server)
+      .get(`/api/storefront/products/${slug}`)
+      .expect(200);
+    expect(promo.body).toMatchObject({
+      price: 75000,
+      promoPrice: 60000,
+      promoPercent: 20,
+    });
+    const promoOrder = await order({
+      customerName: 'Lokman Test',
+      phone: phone2,
+      wilaya: 'Oran',
+      lines: [{ slug, quantity: 1 }],
+    }).expect(201);
+    expect(promoOrder.body.total).toBe(60000);
+    await as('vendeur')
+      .patch(`/api/site/publications/${pub.id}`)
+      .send({ promoFixedPrice: null })
+      .expect(200);
     // Vidé : retour au tarif.
     await as('vendeur')
       .patch(`/api/site/publications/${pub.id}`)

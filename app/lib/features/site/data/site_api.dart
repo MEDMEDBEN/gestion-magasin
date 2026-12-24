@@ -56,6 +56,34 @@ class SiteVariant {
   };
 }
 
+/// Promo du site (miroir de `saleOf` côté serveur), centimes entiers.
+({int price, int percent})? siteSale(
+  int? price, {
+  int? promoPercent,
+  int? promoFixedPrice,
+  DateTime? startsAt,
+  DateTime? endsAt,
+  DateTime? now,
+}) {
+  if (price == null || price <= 0) return null;
+  final at = now ?? DateTime.now();
+  if (startsAt != null && startsAt.isAfter(at)) return null;
+  if (endsAt != null && endsAt.isBefore(at)) return null;
+  if (promoFixedPrice != null &&
+      promoFixedPrice < price &&
+      promoFixedPrice * 10 >= price) {
+    final pct = ((price - promoFixedPrice) * 100 / price).round();
+    return (price: promoFixedPrice, percent: pct < 1 ? 1 : pct);
+  }
+  if (promoPercent != null && promoPercent >= 1 && promoPercent <= 90) {
+    return (
+      price: ((price * (100 - promoPercent)) / 100).round(),
+      percent: promoPercent,
+    );
+  }
+  return null;
+}
+
 /// Une fiche du site, vue du logiciel. Prix en CENTIMES.
 class SitePublication {
   const SitePublication({
@@ -72,6 +100,7 @@ class SitePublication {
     this.description,
     this.category,
     this.promoPercent,
+    this.promoFixedPrice,
     this.promoStartsAt,
     this.promoEndsAt,
     this.badges = const [],
@@ -95,6 +124,9 @@ class SitePublication {
   final String? description;
   final String? category;
   final int? promoPercent;
+
+  /// Promo en NOUVEAU PRIX (centimes), prioritaire sur le % (2026-12-26).
+  final int? promoFixedPrice;
   final DateTime? promoStartsAt;
   final DateTime? promoEndsAt;
   final List<String> badges;
@@ -123,20 +155,21 @@ class SitePublication {
   final List<SiteVariant> variants;
   final DateTime updatedAt;
 
-  /// Promo active maintenant (même règle que le serveur).
-  int? get activePromo {
-    final now = DateTime.now();
-    if (promoPercent == null) return null;
-    if (promoStartsAt != null && promoStartsAt!.isAfter(now)) return null;
-    if (promoEndsAt != null && promoEndsAt!.isBefore(now)) return null;
-    return promoPercent;
-  }
+  /// Promo de la fiche maintenant (même règle que le serveur, `saleOf`) :
+  /// nouveau prix fixe s'il est sous le prix, sinon le pourcentage.
+  ({int price, int percent})? get sale => siteSale(
+    price,
+    promoPercent: promoPercent,
+    promoFixedPrice: promoFixedPrice,
+    startsAt: promoStartsAt,
+    endsAt: promoEndsAt,
+  );
+
+  /// % de la promo active (badge).
+  int? get activePromo => sale?.percent;
 
   /// Prix promo, centimes entiers.
-  int? get promoPrice => switch ((price, activePromo)) {
-    (final int p, final int pct) => ((p * (100 - pct)) / 100).round(),
-    _ => null,
-  };
+  int? get promoPrice => sale?.price;
 
   factory SitePublication.fromJson(Map<String, dynamic> j) {
     final product = j['product'] as Map<String, dynamic>;
@@ -150,6 +183,7 @@ class SitePublication {
       description: j['description'] as String?,
       category: j['category'] as String?,
       promoPercent: j['promoPercent'] as int?,
+      promoFixedPrice: j['promoFixedPrice'] as int?,
       promoStartsAt: date(j['promoStartsAt']),
       promoEndsAt: date(j['promoEndsAt']),
       badges: [for (final b in j['badges'] as List? ?? const []) '$b'],

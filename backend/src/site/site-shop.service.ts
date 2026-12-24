@@ -11,7 +11,7 @@ import {
   SiteSettingsInputDto,
   UpdateSiteOrderDto,
 } from './dto/site-shop.dto';
-import { activePromo, promoPrice } from './site.service';
+import { activePromo, saleOf } from './site.service';
 
 /// 05/06/07 + 8 chiffres (mobile algérien), espaces et +213 tolérés.
 export function normalizePhone(raw: string): string | null {
@@ -60,7 +60,13 @@ export class SiteShopService {
       if (value === undefined) continue;
       if (
         value === null &&
-        ['announcementActive', 'closed', 'trendingIds'].includes(key)
+        [
+          'announcementActive',
+          'closed',
+          'trendingIds',
+          'shopOrder',
+          'shopGrouped',
+        ].includes(key)
       )
         continue;
       if (key === 'sections') {
@@ -115,6 +121,7 @@ export class SiteShopService {
       // Tendances de l'accueil : seulement des fiches publiées, dans l'ordre.
       trending: await this.trendingSlugs(s.trendingIds),
       sections: await this.publicSections(s.sections),
+      shopGrouped: s.shopGrouped,
     };
   }
 
@@ -173,6 +180,8 @@ export class SiteShopService {
       align: x.align ?? 'left',
       tone: x.tone ?? 'light',
       columns: x.columns ?? 3,
+      speed: x.speed ?? 'normal',
+      endsAt: x.endsAt ?? null,
       items: (x.items ?? []).map((i) => ({
         title: i.title,
         text: i.text ?? null,
@@ -269,8 +278,7 @@ export class SiteShopService {
           HttpStatus.UNPROCESSABLE_ENTITY,
         );
       }
-      const promo = activePromo(pub) ?? global;
-      const unitPrice = promo ? promoPrice(base, promo) : base;
+      const unitPrice = saleOf(base, pub, global)?.price ?? base;
       const variant = l.variant
         ? pub.variants.find((v) => v.name === l.variant)
         : undefined;

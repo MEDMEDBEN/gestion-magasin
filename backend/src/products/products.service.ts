@@ -650,13 +650,17 @@ export class ProductsService {
         OR: [{ id: query.categoryId }, { parentId: query.categoryId }],
       };
     }
-    if (query.q) {
-      where.OR = [
-        { name: { contains: query.q, mode: 'insensitive' } },
-        { sku: { contains: query.q, mode: 'insensitive' } },
-        { brand: { contains: query.q, mode: 'insensitive' } },
-        { barcode: { contains: query.q } },
-      ];
+    // Chaque mot doit se trouver quelque part, dans n'importe quel ordre.
+    const words = (query.q ?? '').split(/\s+/).filter(Boolean).slice(0, 8);
+    if (words.length > 0) {
+      where.AND = words.map((w) => ({
+        OR: [
+          { name: { contains: w, mode: 'insensitive' as const } },
+          { sku: { contains: w, mode: 'insensitive' as const } },
+          { brand: { contains: w, mode: 'insensitive' as const } },
+          { barcode: { contains: w } },
+        ],
+      }));
     }
     const orderBy = parseSort(query.sort, SORTABLE_FIELDS, { name: 'asc' });
 

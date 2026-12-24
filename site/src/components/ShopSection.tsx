@@ -6,7 +6,7 @@ import {
   formatDA,
   Product,
 } from '../data/catalog';
-import { useCatalog } from '../data/storefront';
+import { takePendingCategory, useCatalog } from '../data/storefront';
 
 interface ShopSectionProps {
   onAddToCart: (product: Product) => void;
@@ -36,7 +36,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
   onAddToCart,
   onOpenProduct,
 }) => {
-  const { products, status } = useCatalog();
+  const { products, status, settings } = useCatalog();
   const CATEGORIES = useMemo(() => {
     const present = [...new Set(products.map((p) => p.category))];
     const known = KNOWN_CATEGORIES.filter((c) => present.includes(c));
@@ -45,7 +45,21 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       .sort((a, b) => a.localeCompare(b, 'fr'));
     return ['Tout', ...known, ...others];
   }, [products]);
-  const [selectedCat, setSelectedCat] = useState<string>('Tout');
+  const [selectedCat, setSelectedCat] = useState<string>(
+    () => takePendingCategory() ?? 'Tout',
+  );
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // Zone « Catégories » de l'accueil : ouvre la boutique sur la catégorie.
+  useEffect(() => {
+    const onCat = (e: Event) => {
+      takePendingCategory();
+      setSelectedCat((e as CustomEvent<string>).detail);
+      sectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+    };
+    window.addEventListener('lookman:category', onCat);
+    return () => window.removeEventListener('lookman:category', onCat);
+  }, []);
   const [sortOrder, setSortOrder] = useState<SortKey>('curated');
   const [sortOpen, setSortOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -74,12 +88,15 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     SORT_OPTIONS.find((opt) => opt.key === sortOrder)?.label || 'Sélection';
 
   const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    // Chaque mot cherché, dans n'importe quel ordre, sans accents.
+    const fold = (t: string) =>
+      t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const words = fold(searchQuery).split(/\s+/).filter(Boolean);
     const base = products.filter((p) => {
       if (selectedCat !== 'Tout' && p.category !== selectedCat) return false;
-      if (q) {
-        const hay = `${p.name} ${p.category} ${p.finish} ${p.summary}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      if (words.length) {
+        const hay = fold(`${p.name} ${p.category} ${p.finish} ${p.summary}`);
+        if (!words.every((w) => hay.includes(w))) return false;
       }
       return true;
     });
@@ -89,8 +106,111 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     return base;
   }, [products, selectedCat, sortOrder, searchQuery]);
 
+  // Boutique groupée par catégorie (réglage Vitrine), sur « Tout » sans recherche.
+  const groups = useMemo(() => {
+    if (!settings.shopGrouped || selectedCat !== 'Tout' || searchQuery.trim()) {
+      return null;
+    }
+    const order = CATEGORIES.filter((c) => c !== 'Tout');
+    return order
+      .map((c) => [c, filtered.filter((p) => p.category === c)] as const)
+      .filter(([, list]) => list.length > 0);
+  }, [settings.shopGrouped, selectedCat, searchQuery, filtered, CATEGORIES]);
+
+  const renderCard = (product: Product, idx: number) => (
+            <motion.article
+              key={product.id}
+              layout
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{
+                duration: 0.28,
+                delay: Math.min(idx * 0.03, 0.16),
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="group flex flex-col bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden shadow-[0_10px_28px_-16px_rgba(27,35,30,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#74967F]/50 hover:shadow-[0_18px_36px_-18px_rgba(27,35,30,0.2)] min-w-0"
+            >
+              <button
+                type="button"
+                onClick={() => onOpenProduct(product)}
+                className="relative aspect-[4/3] w-full overflow-hidden bg-white cursor-pointer text-left"
+              >
+                <img loading="lazy" decoding="async"
+                  src={product.image}
+                  alt={product.name}
+                  referrerPolicy="no-referrer"
+                  className="product-photo"
+                />
+                <span className="hidden sm:inline-block absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#F7F8F6]/90 backdrop-blur-xs border border-[#1B231E]/10 text-[#4E6C58] text-[11px] font-medium">
+                  {product.category}
+                </span>
+              </button>
+
+              <div className="flex-1 flex flex-col justify-between p-3 sm:p-5 min-w-0">
+                <div className="min-w-0">
+                  <div className="hidden sm:flex items-center justify-between gap-2 text-[11.5px] text-[#536058]">
+                    <span className="mono-soft">
+                      {product.lm > 0 ? `${product.lm} lm · ${product.k} K` : '86×86 mm'}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      {product.palette.map((hex, i) => (
+                        <span
+                          key={i}
+                          className="w-2.5 h-2.5 rounded-full border border-[#1B231E]/15"
+                          style={{ backgroundColor: hex }}
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </span>
+                  </div>
+
+                  <div className="sm:mt-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onOpenProduct(product)}
+                      className="font-display text-[14px] sm:text-[17.5px] font-semibold text-[#1B231E] hover:text-[#4E6C58] transition-colors text-left cursor-pointer truncate"
+                    >
+                      {product.name}
+                    </button>
+                    <span className="num-soft text-[13.5px] sm:text-[15.5px] text-[#4E6C58] shrink-0 text-right">
+                      {formatDA(product.price)}
+                      {product.oldPrice ? (
+                        <span className="block text-[11.5px] text-[#536058]/70 line-through">
+                          {formatDA(product.oldPrice)}
+                        </span>
+                      ) : null}
+                    </span>
+                  </div>
+
+                  <p className="hidden sm:block mt-1.5 text-[13px] leading-[1.48] text-[#536058] line-clamp-2">
+                    {product.summary}
+                  </p>
+                </div>
+
+                <div className="mt-2.5 sm:mt-4 pt-2.5 sm:pt-3.5 border-t border-[#1B231E]/8 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProduct(product)}
+                    className="hidden sm:inline-block font-display text-[12.5px] font-medium text-[#536058] hover:text-[#4E6C58] underline underline-offset-4 decoration-[#C29B52] cursor-pointer"
+                  >
+                    Fiche technique
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onAddToCart(product)}
+                    className="btn-sage w-full sm:w-auto min-h-[38px] sm:min-h-0 !py-1.5 sm:!py-2 !px-3.5 sm:!px-4 !text-[12px]"
+                  >
+                    Ajouter
+                  </button>
+                </div>
+              </div>
+            </motion.article>
+  );
+
   return (
     <section
+      ref={sectionRef}
       id="boutique"
       className="scroll-mt-20 relative w-full max-w-[1320px] mx-auto py-12 sm:py-18 px-4 sm:px-10 overflow-x-clip"
     >
@@ -241,98 +361,31 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
             Tout afficher
           </button>
         </div>
+      ) : groups ? (
+        <div className="mt-5 sm:mt-7 space-y-10 sm:space-y-14">
+          {groups.map(([cat, list]) => (
+            <div key={cat}>
+              <div className="flex items-baseline justify-between gap-3 border-b border-[#1B231E]/10 pb-2.5">
+                <h3 className="font-display font-semibold text-[20px] sm:text-[24px] tracking-[-0.015em] text-[#1B231E] truncate">
+                  {cat}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCat(cat)}
+                  className="shrink-0 text-[13px] font-medium text-[#4E6C58] hover:underline cursor-pointer"
+                >
+                  Tout voir ({list.length})
+                </button>
+              </div>
+              <div className="mt-4 sm:mt-5 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+                {list.map(renderCard)}
+              </div>
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="mt-5 sm:mt-7 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-          {filtered.map((product, idx) => (
-            <motion.article
-              key={product.id}
-              layout
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.1 }}
-              transition={{
-                duration: 0.28,
-                delay: Math.min(idx * 0.03, 0.16),
-                ease: [0.16, 1, 0.3, 1],
-              }}
-              className="group flex flex-col bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden shadow-[0_10px_28px_-16px_rgba(27,35,30,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#74967F]/50 hover:shadow-[0_18px_36px_-18px_rgba(27,35,30,0.2)] min-w-0"
-            >
-              <button
-                type="button"
-                onClick={() => onOpenProduct(product)}
-                className="relative aspect-[4/3] w-full overflow-hidden bg-white cursor-pointer text-left"
-              >
-                <img loading="lazy" decoding="async"
-                  src={product.image}
-                  alt={product.name}
-                  referrerPolicy="no-referrer"
-                  className="product-photo"
-                />
-                <span className="hidden sm:inline-block absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#F7F8F6]/90 backdrop-blur-xs border border-[#1B231E]/10 text-[#4E6C58] text-[11px] font-medium">
-                  {product.category}
-                </span>
-              </button>
-
-              <div className="flex-1 flex flex-col justify-between p-3 sm:p-5 min-w-0">
-                <div className="min-w-0">
-                  <div className="hidden sm:flex items-center justify-between gap-2 text-[11.5px] text-[#536058]">
-                    <span className="mono-soft">
-                      {product.lm > 0 ? `${product.lm} lm · ${product.k} K` : '86×86 mm'}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      {product.palette.map((hex, i) => (
-                        <span
-                          key={i}
-                          className="w-2.5 h-2.5 rounded-full border border-[#1B231E]/15"
-                          style={{ backgroundColor: hex }}
-                          aria-hidden="true"
-                        />
-                      ))}
-                    </span>
-                  </div>
-
-                  <div className="sm:mt-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-3 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => onOpenProduct(product)}
-                      className="font-display text-[14px] sm:text-[17.5px] font-semibold text-[#1B231E] hover:text-[#4E6C58] transition-colors text-left cursor-pointer truncate"
-                    >
-                      {product.name}
-                    </button>
-                    <span className="num-soft text-[13.5px] sm:text-[15.5px] text-[#4E6C58] shrink-0 text-right">
-                      {formatDA(product.price)}
-                      {product.oldPrice ? (
-                        <span className="block text-[11.5px] text-[#536058]/70 line-through">
-                          {formatDA(product.oldPrice)}
-                        </span>
-                      ) : null}
-                    </span>
-                  </div>
-
-                  <p className="hidden sm:block mt-1.5 text-[13px] leading-[1.48] text-[#536058] line-clamp-2">
-                    {product.summary}
-                  </p>
-                </div>
-
-                <div className="mt-2.5 sm:mt-4 pt-2.5 sm:pt-3.5 border-t border-[#1B231E]/8 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpenProduct(product)}
-                    className="hidden sm:inline-block font-display text-[12.5px] font-medium text-[#536058] hover:text-[#4E6C58] underline underline-offset-4 decoration-[#C29B52] cursor-pointer"
-                  >
-                    Fiche technique
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onAddToCart(product)}
-                    className="btn-sage w-full sm:w-auto min-h-[38px] sm:min-h-0 !py-1.5 sm:!py-2 !px-3.5 sm:!px-4 !text-[12px]"
-                  >
-                    Ajouter
-                  </button>
-                </div>
-              </div>
-            </motion.article>
-          ))}
+          {filtered.map(renderCard)}
         </div>
       )}
     </section>

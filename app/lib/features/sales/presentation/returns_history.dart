@@ -30,9 +30,7 @@ class ReturnRecord {
       totalTtc = j['totalTtc'] as int,
       reason = j['reason'] as String? ?? '',
       createdAt = DateTime.parse(j['createdAt'] as String),
-      revenueAt = DateTime.parse(
-        (j['revenueAt'] ?? j['createdAt']) as String,
-      ),
+      revenueAt = DateTime.parse((j['revenueAt'] ?? j['createdAt']) as String),
       cancelledAt = j['cancelledAt'] == null
           ? null
           : DateTime.parse(j['cancelledAt'] as String),
@@ -48,6 +46,7 @@ class ReturnRecord {
   final String id;
   final String number;
   final String? creditNoteNumber;
+
   /// Null : retour LIBRE, sans bon.
   final String? saleId;
   final String? saleRef;

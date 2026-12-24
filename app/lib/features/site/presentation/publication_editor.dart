@@ -97,6 +97,14 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
     text: _p.promoPercent?.toString() ?? '',
   );
   late final _dimensions = TextEditingController(text: _p.dimensions ?? '');
+
+  /// Promo : pourcentage, ou nouveau prix (ancien prix barré).
+  late bool _promoFixed = _p.promoFixedPrice != null;
+  late final _promoNew = TextEditingController(
+    text: _p.promoFixedPrice == null
+        ? ''
+        : formatDA(_p.promoFixedPrice!, withSymbol: false),
+  );
   late final _sitePrice = TextEditingController(
     text: _p.sitePrice == null
         ? ''
@@ -125,7 +133,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
   @override
   void initState() {
     super.initState();
-    for (final c in [_title, _tagline, _promo, _sitePrice]) {
+    for (final c in [_title, _tagline, _promo, _sitePrice, _promoNew]) {
       c.addListener(() => setState(() {}));
     }
   }
@@ -139,6 +147,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
       _description,
       _promo,
       _sitePrice,
+      _promoNew,
       _dimensions,
       _slug,
       _seoTitle,
@@ -162,6 +171,15 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
   /// Prix que le site affichera (saisi, sinon le tarif).
   int? get _shownPrice => _sitePriceValue ?? _p.priceHt;
 
+  int? get _promoNewValue => parseDA(_promoNew.text);
+
+  /// Promo telle que le site l'affichera (sans les dates : aperçu).
+  ({int price, int percent})? get _sale => siteSale(
+    _shownPrice,
+    promoPercent: _promoFixed ? null : _promoValue,
+    promoFixedPrice: _promoFixed ? _promoNewValue : null,
+  );
+
   Future<void> _run(Future<void> Function() action) async {
     setState(() {
       _busy = true;
@@ -177,8 +195,22 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
   }
 
   Future<void> _save() async {
-    final promo = _promoValue;
-    if (_promo.text.trim().isNotEmpty &&
+    final promo = _promoFixed ? null : _promoValue;
+    final promoNew = _promoFixed ? _promoNewValue : null;
+    if (_promoFixed &&
+        _promoNew.text.trim().isNotEmpty &&
+        (promoNew == null ||
+            promoNew <= 0 ||
+            (_shownPrice != null &&
+                (promoNew >= _shownPrice! || promoNew * 10 < _shownPrice!)))) {
+      setState(
+        () => _error =
+            'Nouveau prix : sous le prix actuel, et au moins 10 % de celui-ci.',
+      );
+      return;
+    }
+    if (!_promoFixed &&
+        _promo.text.trim().isNotEmpty &&
         (promo == null || promo < 1 || promo > 90)) {
       setState(() => _error = 'Promo : un pourcentage entre 1 et 90.');
       return;
@@ -201,6 +233,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
         'status': _status.code,
         'promoPercent': promo,
         'sitePrice': _sitePriceValue,
+        'promoFixedPrice': promoNew,
         'promoStartsAt': _promoStart?.toUtc().toIso8601String(),
         'promoEndsAt': _promoEnd?.toUtc().toIso8601String(),
         'badges': [..._badges],
@@ -334,7 +367,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
       tagline: _tagline.text,
       imageId: _images.isEmpty ? null : _images.first,
       priceHt: _shownPrice,
-      promoPercent: _promoValue,
+      sale: _sale,
       colors: [for (final v in _variants) v.hex],
       status: _status,
     );
@@ -451,7 +484,7 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
               tagline: _tagline.text,
               imageId: _images.isEmpty ? null : _images.first,
               priceHt: _shownPrice,
-              promoPercent: _promoValue,
+              sale: _sale,
               colors: [for (final v in _variants) v.hex],
               status: _status,
               compact: true,
@@ -583,16 +616,37 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
                 runSpacing: 10,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('En %')),
+                      ButtonSegment(value: true, label: Text('Nouveau prix')),
+                    ],
+                    selected: {_promoFixed},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (v) =>
+                        setState(() => _promoFixed = v.first),
+                  ),
                   SizedBox(
-                    width: 130,
-                    child: TextField(
-                      controller: _promo,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Promo',
-                        suffixText: '%',
-                      ),
-                    ),
+                    width: _promoFixed ? 170 : 130,
+                    child: _promoFixed
+                        ? TextField(
+                            controller: _promoNew,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Nouveau prix',
+                              suffixText: 'DA',
+                            ),
+                          )
+                        : TextField(
+                            controller: _promo,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Promo',
+                              suffixText: '%',
+                            ),
+                          ),
                   ),
                   for (final (label, value, set) in [
                     (
@@ -618,12 +672,11 @@ class _PublicationEditorState extends ConsumerState<PublicationEditor> {
                     ),
                 ],
               ),
-              if (_shownPrice != null &&
-                  (_promoValue ?? 0) >= 1 &&
-                  (_promoValue ?? 0) <= 90) ...[
+              if (_sale != null) ...[
                 const SizedBox(height: 10),
                 Text(
-                  'Prix promo : ${formatDA(((_shownPrice! * (100 - _promoValue!)) / 100).round())}',
+                  'Ancien prix ${formatDA(_shownPrice!)} barré → '
+                  '${formatDA(_sale!.price)} (−${_sale!.percent} %)',
                   style: const TextStyle(
                     color: SiteColors.gold,
                     fontWeight: FontWeight.w700,
@@ -1149,7 +1202,7 @@ class _Preview extends StatelessWidget {
     required this.tagline,
     required this.imageId,
     required this.priceHt,
-    required this.promoPercent,
+    required this.sale,
     required this.colors,
     required this.status,
     this.compact = false,
@@ -1159,22 +1212,16 @@ class _Preview extends StatelessWidget {
   final String tagline;
   final String? imageId;
   final int? priceHt;
-  final int? promoPercent;
+  final ({int price, int percent})? sale;
   final List<String> colors;
   final SiteStatus status;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final promo = (promoPercent ?? 0) >= 1 && (promoPercent ?? 0) <= 90
-        ? promoPercent
-        : null;
+    final promo = sale?.percent;
     final price = priceHt;
-    final shown = price == null
-        ? null
-        : promo == null
-        ? price
-        : ((price * (100 - promo)) / 100).round();
+    final shown = sale?.price ?? price;
     final photo = ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: AspectRatio(

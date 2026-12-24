@@ -121,6 +121,16 @@ export class SitePublicationFieldsDto {
   @Max(100_000_000)
   sitePrice?: number | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Promo en NOUVEAU PRIX (centimes), prioritaire sur le %.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100_000_000)
+  promoFixedPrice?: number | null;
+
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsDateString()
@@ -240,6 +250,8 @@ export class SitePublicationDto {
   @ApiProperty({ nullable: true }) promoPercent!: number | null;
   @ApiProperty({ nullable: true, description: 'Prix du site, centimes.' })
   sitePrice!: number | null;
+  @ApiProperty({ nullable: true, description: 'Promo nouveau prix.' })
+  promoFixedPrice!: number | null;
   @ApiProperty({ nullable: true }) promoStartsAt!: Date | null;
   @ApiProperty({ nullable: true }) promoEndsAt!: Date | null;
   @ApiProperty({ type: [String] }) badges!: string[];

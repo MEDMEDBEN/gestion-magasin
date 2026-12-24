@@ -596,3 +596,28 @@
     padding: 0.75rem;
   }
 }
+
+/* Défilement continu des zones « Bandeau promo » et « Logos » (2026-12-26). */
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee var(--marquee-duration, 36s) linear infinite;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+.marquee-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  flex-shrink: 0;
+  /* Peu d'éléments : la bande reste pleine, sans trou. */
+  min-width: 100vw;
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+}

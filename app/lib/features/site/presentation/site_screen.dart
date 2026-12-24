@@ -18,6 +18,7 @@ import 'site_layout_tab.dart';
 import 'site_orders_tab.dart';
 import 'site_theme.dart';
 import 'site_widgets.dart';
+import '../../../core/search.dart';
 
 /// BOUTIQUE EN LIGNE : l'espace qui gère le site LOOKMAN ELEC, aux couleurs
 /// du site. Plein écran (`onExit`, demande MEDMEDBEN du 2026-12-07) : un
@@ -392,11 +393,10 @@ class _PublicationsState extends ConsumerState<_Publications> {
   String? _busy;
 
   bool _matches(SitePublication p) {
-    final q = _search.trim().toLowerCase();
-    if (q.isNotEmpty &&
-        !'${p.title} ${p.productName} ${p.productSku} ${p.category ?? ''}'
-            .toLowerCase()
-            .contains(q)) {
+    if (!matchesSearch(
+      '${p.title} ${p.productName} ${p.productSku} ${p.category ?? ''}',
+      _search,
+    )) {
       return false;
     }
     return switch (_filter) {
@@ -438,14 +438,12 @@ class _PublicationsState extends ConsumerState<_Publications> {
     bool loading,
   ) {
     final taken = {for (final p in all) p.productId};
-    final q = _articleSearch.trim().toLowerCase();
-    final free = [
-      for (final p in products)
-        if (!taken.contains(p.id) &&
-            (q.isEmpty ||
-                '${p.name} ${p.sku} ${p.barcode}'.toLowerCase().contains(q)))
-          p,
-    ];
+    final q = _articleSearch.trim();
+    final free = searchFilter(
+      products.where((p) => !taken.contains(p.id)),
+      _articleSearch,
+      (p) => '${p.name} ${p.sku} ${p.barcode}',
+    );
     return [
       SliverPadding(
         padding: EdgeInsets.fromLTRB(margin, 8, margin, 10),
