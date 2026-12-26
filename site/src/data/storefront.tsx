@@ -115,6 +115,8 @@ export interface SiteAppearance {
     primaryButton?: string;
     secondaryButton?: string;
     benefits?: string[];
+    /// Photo d'accueil envoyée depuis le logiciel (adresse prête à l'emploi).
+    image?: string;
   };
 }
 
@@ -210,7 +212,15 @@ async function fetchSettings(): Promise<SiteSettings> {
       : null,
     freeShippingFrom:
       s.freeShippingFrom == null ? null : Math.round(s.freeShippingFrom / 100),
-    appearance: s.appearance ?? null,
+    appearance: s.appearance
+      ? {
+          ...s.appearance,
+          hero: {
+            ...s.appearance.hero,
+            image: s.appearance.hero?.image ? media(s.appearance.hero.image) : undefined,
+          },
+        }
+      : null,
   };
 }
 

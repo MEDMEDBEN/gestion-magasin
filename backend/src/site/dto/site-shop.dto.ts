@@ -318,6 +318,10 @@ export class SiteHeroTextDto {
   @IsString({ each: true })
   @MaxLength(40, { each: true })
   benefits?: string[];
+  @ApiPropertyOptional({ description: 'Photo d’accueil : image de la médiathèque du site.' })
+  @IsOptional()
+  @IsCanonicalUuid()
+  imageId?: string;
 }
 
 export class SiteAppearanceDto {
