@@ -358,6 +358,10 @@ export class SaleReturnsService {
         done.saleId === null &&
           localDate(done.revenueAt) === dto.purchasedAt &&
           done.reason === (dto.reason ?? '') &&
+          done.customerId === (dto.customerId ?? null) &&
+          (dto.customerId !== undefined ||
+            (done.customerName === (dto.customerName ?? null) &&
+              done.customerPhone === (dto.customerPhone ?? null))) &&
           asked === kept,
         {
           code: ErrorCode.CONFLICT,
@@ -418,6 +422,35 @@ export class SaleReturnsService {
             HttpStatus.UNPROCESSABLE_ENTITY,
           );
         }
+        // Client nommé sur le bon (2026-12-26) : celui de la liste (nom et
+        // téléphone figés comme l'identité du magasin), sinon celui saisi.
+        let customer: {
+          customerId: string | null;
+          customerName: string | null;
+          customerPhone: string | null;
+        } = {
+          customerId: null,
+          customerName: dto.customerName ?? null,
+          customerPhone: dto.customerPhone ?? null,
+        };
+        if (dto.customerId) {
+          const known = await tx.customer.findUnique({
+            where: { id: dto.customerId },
+            select: { id: true, name: true, phone: true },
+          });
+          if (!known) {
+            throw new BusinessException(
+              ErrorCode.VALIDATION_FAILED,
+              'Client introuvable',
+              HttpStatus.UNPROCESSABLE_ENTITY,
+            );
+          }
+          customer = {
+            customerId: known.id,
+            customerName: known.name,
+            customerPhone: known.phone,
+          };
+        }
         const { id: locationId } = await tx.location.findFirstOrThrow({
           where: { type: 'MAGASIN', isActive: true },
           select: { id: true },
@@ -455,6 +488,7 @@ export class SaleReturnsService {
             totalTax: 0,
             totalTtc,
             reason: dto.reason ?? '',
+            ...customer,
             clientMutationId: dto.clientMutationId,
             createdAt,
             revenueAt: purchasedAt,
@@ -492,6 +526,7 @@ export class SaleReturnsService {
             number,
             free: true,
             purchasedAt: dto.purchasedAt,
+            ...customer,
             lines: lines.map((l) => ({
               productId: l.productId,
               quantity: formatQuantity(l.quantity),
@@ -718,6 +753,8 @@ export class SaleReturnsService {
                     { sale: { number: like } },
                     { sale: { invoiceNumber: like } },
                     { sale: { customer: { name: like } } },
+                    { customerName: like },
+                    { customerPhone: like },
                   ],
                 },
               ]
@@ -730,7 +767,7 @@ export class SaleReturnsService {
           select: {
             number: true,
             invoiceNumber: true,
-            customer: { select: { name: true } },
+            customer: { select: { name: true, phone: true } },
           },
         },
         user: { select: { fullName: true } },
@@ -745,7 +782,8 @@ export class SaleReturnsService {
       saleId: r.saleId,
       saleNumber: r.sale?.number ?? null,
       saleInvoiceNumber: r.sale?.invoiceNumber ?? null,
-      customerName: r.sale?.customer?.name ?? null,
+      customerName: r.sale?.customer?.name ?? r.customerName,
+      customerPhone: r.sale?.customer ? r.sale.customer.phone : r.customerPhone,
       userName: r.user.fullName,
       refundMethod: r.refundMethod,
       totalTtc: r.totalTtc,
@@ -820,7 +858,7 @@ export class SaleReturnsService {
             where: { id: row.sale.customerId },
             select: { name: true, address: true, phone: true },
           })
-        : null,
+        : SaleReturnsService.freeReturnCustomer(this.prisma, row),
     ]);
     const credit = row.creditNoteNumber;
     const pdf = await renderA4Document({
@@ -881,6 +919,30 @@ export class SaleReturnsService {
     return { filename: `${credit ?? row.number}.pdf`, pdf };
   }
 
+  /// Client d'un retour libre pour le bon (2026-12-26) : nom et téléphone
+  /// figés au retour, adresse de la fiche si le client vient de la liste.
+  private static async freeReturnCustomer(
+    prisma: PrismaService,
+    row: SaleReturn,
+  ): Promise<{
+    name: string;
+    address: string | null;
+    phone: string | null;
+  } | null> {
+    if (!row.customerName && !row.customerPhone) return null;
+    const card = row.customerId
+      ? await prisma.customer.findUnique({
+          where: { id: row.customerId },
+          select: { address: true },
+        })
+      : null;
+    return {
+      name: row.customerName ?? 'Client',
+      address: card?.address ?? null,
+      phone: row.customerPhone,
+    };
+  }
+
   static toDto(row: ReturnWithLines): SaleReturnDto {
     return {
       id: row.id,
@@ -895,6 +957,9 @@ export class SaleReturnsService {
       createdAt: row.createdAt,
       revenueAt: row.revenueAt,
       cancelledAt: row.cancelledAt,
+      customerId: row.customerId,
+      customerName: row.customerName,
+      customerPhone: row.customerPhone,
       lines: row.lines.map((l) => ({
         saleLineId: l.saleLineId,
         productId: l.productId,

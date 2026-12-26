@@ -13,11 +13,13 @@ import '../../catalog/data/catalog_models.dart';
 import '../application/sales_controller.dart';
 import '../data/sales_models.dart';
 import '../../../core/search.dart';
+import 'buyer_picker.dart';
 
 /// RETOUR LIBRE, sans bon (demande MEDMEDBEN du 2026-12-08) : le client
 /// rapporte un article, on choisit le produit, la quantité, le prix rendu et
 /// le JOUR D'ACHAT — le CA de ce jour-là baisse, le stock remonte, l'argent
-/// sort de la caisse.
+/// sort de la caisse. Le CLIENT (décision MEDMEDBEN du 2026-12-26) : choisi
+/// dans la liste ou saisi (nom, téléphone), il figure sur le bon de retour.
 Future<SaleReturn?> showFreeReturnDialog(BuildContext context) =>
     showDialog<SaleReturn>(
       context: context,
@@ -62,6 +64,9 @@ class _FreeReturnDialog extends ConsumerStatefulWidget {
 class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
   final _lines = <_Line>[];
   final _reason = TextEditingController();
+  final _customerName = TextEditingController();
+  final _customerPhone = TextEditingController();
+  Customer? _customer;
   DateTime _purchasedAt = DateUtils.dateOnly(DateTime.now());
   bool _saving = false;
   String? _error;
@@ -72,7 +77,19 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
       l.dispose();
     }
     _reason.dispose();
+    _customerName.dispose();
+    _customerPhone.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickCustomer() async {
+    final picked = await pickCustomer(context, ref);
+    if (picked != null && mounted) setState(() => _customer = picked);
+  }
+
+  String? _typed(TextEditingController c) {
+    final v = c.text.trim();
+    return v.isEmpty ? null : v;
   }
 
   Future<void> _pickDate() async {
@@ -120,6 +137,9 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
                 '${_purchasedAt.month.toString().padLeft(2, '0')}-'
                 '${_purchasedAt.day.toString().padLeft(2, '0')}',
             reason: _reason.text.trim(),
+            customerId: _customer?.id,
+            customerName: _customer == null ? _typed(_customerName) : null,
+            customerPhone: _customer == null ? _typed(_customerPhone) : null,
           );
       if (mounted) Navigator.of(context).pop(done);
     } on ApiException catch (e) {
@@ -127,6 +147,95 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Client du retour : choisi dans la liste, ou nom + téléphone saisis.
+  Widget _customerSection(AmpereColors colors) {
+    final customer = _customer;
+    if (customer != null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          border: Border.all(color: colors.info),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.person, size: 18, color: colors.info),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                customer.phone == null
+                    ? 'Client : ${customer.name}'
+                    : 'Client : ${customer.name} · ${customer.phone}',
+                style: AmpereType.bodyStrong,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            TextButton(
+              onPressed: _saving ? null : _pickCustomer,
+              child: const Text('Changer'),
+            ),
+            IconButton(
+              tooltip: 'Retirer le client',
+              onPressed: _saving
+                  ? null
+                  : () => setState(() => _customer = null),
+              icon: const Icon(Icons.close, size: 18),
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Client (facultatif)',
+              style: AmpereType.bodyStrong.copyWith(color: colors.ink2),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _saving ? null : _pickCustomer,
+              icon: const Icon(Icons.people_outline, size: 18),
+              label: const Text('Choisir dans mes clients'),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: TextField(
+                controller: _customerName,
+                enabled: !_saving,
+                maxLength: 120,
+                decoration: const InputDecoration(
+                  labelText: 'Nom du client',
+                  counterText: '',
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: TextField(
+                controller: _customerPhone,
+                enabled: !_saving,
+                maxLength: 30,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Téléphone',
+                  counterText: '',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   @override
@@ -149,6 +258,8 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
                 'le chiffre d’affaires baisse au jour d’achat choisi.',
                 style: AmpereType.meta.copyWith(color: colors.ink3),
               ),
+              const SizedBox(height: 12),
+              _customerSection(colors),
               const SizedBox(height: 12),
               Autocomplete<Product>(
                 displayStringForOption: (p) => p.name,
