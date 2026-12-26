@@ -12,6 +12,7 @@ import {
   Quote,
   ShoppingBag,
 } from 'lucide-react';
+import { FavButton } from './FavButton';
 import { formatDA, Product } from '../data/catalog';
 import { PageSection, showCategory, useCatalog } from '../data/storefront';
 
@@ -175,12 +176,15 @@ function Heading({ s, dark, center }: { s: PageSection; dark: boolean; center?: 
 function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onAdd: () => void }) {
   return (
     <div className="group flex flex-col bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden min-w-0 text-[#1B231E]">
-      <button type="button" onClick={onOpen} className="relative w-full overflow-hidden cursor-pointer">
-        {p.image && <img loading="lazy" decoding="async" src={p.image} alt={p.name} className="product-photo" />}
+      <div className="relative w-full overflow-hidden">
+        <button type="button" onClick={onOpen} className="block w-full cursor-pointer">
+          {p.image && <img loading="lazy" decoding="async" src={p.image} alt={p.name} className="product-photo" />}
+        </button>
         {p.promoPercent && (
-          <span className="absolute top-2.5 right-2.5 tag-coral">−{p.promoPercent} %</span>
+          <span className="absolute top-2.5 left-2.5 tag-coral">−{p.promoPercent} %</span>
         )}
-      </button>
+        <FavButton id={p.id} name={p.name} className="absolute top-2.5 right-2.5" />
+      </div>
       <div className="p-3 sm:p-4 flex flex-col gap-2 flex-1">
         <button type="button" onClick={onOpen} className="text-left font-heading font-semibold text-[14px] sm:text-[15px] leading-snug line-clamp-2 cursor-pointer hover:text-[#1E3328]">
           {p.name}

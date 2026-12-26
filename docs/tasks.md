@@ -4,6 +4,12 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : favoris, aperçu rapide, coche verte après commande — 2026-12-26 (MEDMEDBEN, Claude)
+- Favoris (`data/favorites.ts`, `FavButton.tsx`) : cœur sur les cartes (boutique, accueil) et sur la photo de la fiche ; gardés dans le navigateur (localStorage), sans compte. Boutique : pastille « N favoris » en bascule + case « Mes favoris » dans Filtres.
+- Aperçu rapide (`QuickView.tsx`) : bouton œil sur les cartes de la boutique → mini panneau par-dessus la page (photos à faire défiler, catégorie, nom, prix, résumé, couleurs, Acheter, Voir la fiche), Échap ou clic dehors pour fermer.
+- Commande réussie (`OrderForm.tsx`) : coche verte animée (rond, tracé de la coche, halo) < 1 s.
+- Vérifié : `tsc` 0, `npm run build` OK. Poussé sur develop.
+
 ### Site : « En promo » et rayons en bascule — 2026-12-26 (MEDMEDBEN, Claude)
 - `ShopSection.tsx` : la pastille « N en promo » de l'en-tête active ET désactive le filtre promo (pleine + croix quand active), synchronisée avec la case du panneau Filtres ; un 2e clic sur le rayon actif revient à « Tout ».
 - Vérifié : `tsc` 0, `npm run build` OK. Poussé sur develop.

@@ -22,6 +22,7 @@ import {
 import { formatDA, Product } from '../data/catalog';
 import { showCategory, useCatalog } from '../data/storefront';
 import { OrderForm } from './OrderForm';
+import { FavButton } from './FavButton';
 
 /// Nombre de caractéristiques montrées avant « Voir les … ».
 const SPEC_PREVIEW = 6;
@@ -189,6 +190,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     <span key={b} className="rounded-full bg-[#F7F8F6]/95 px-2.5 py-1 text-[11.5px] font-semibold text-[#1E3328]">{b}</span>
                   ))}
                 </div>
+                <FavButton id={product.id} name={product.name} className="absolute top-3 right-3" />
                 {photo && (
                   <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[#1B231E]/70 px-3 py-1.5 text-[11.5px] text-white pointer-events-none">
                     <ZoomIn className="w-3.5 h-3.5" />

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Columns2, LayoutGrid, Rows3, Search, ShoppingBag, SlidersHorizontal, Tag, X } from 'lucide-react';
+import { Check, ChevronDown, Columns2, Eye, Heart, LayoutGrid, Rows3, Search, ShoppingBag, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CategoryKey,
@@ -7,6 +7,9 @@ import {
   Product,
 } from '../data/catalog';
 import { takePendingCategory, useCatalog } from '../data/storefront';
+import { useFavorites } from '../data/favorites';
+import { FavButton } from './FavButton';
+import { QuickView } from './QuickView';
 
 interface ShopSectionProps {
   /// Achat direct (2026-12-26) : ouvre la fiche, formulaire déplié.
@@ -68,15 +71,20 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
   const promoCount = useMemo(() => products.filter((p) => p.oldPrice).length, [products]);
   // Filtres (2026-12-26) : promo, catégorie, prix (en dinars) ; vue choisie.
   const [promoOnly, setPromoOnly] = useState(false);
+  // Favoris (navigateur) et aperçu rapide (2026-12-26).
+  const favorites = useFavorites();
+  const [favOnly, setFavOnly] = useState(false);
+  const [preview, setPreview] = useState<Product | null>(null);
   const [priceMin, setPriceMin] = useState('');
   const [priceMax, setPriceMax] = useState('');
   const [view, setView] = useState<ViewKey>('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const min = Number(priceMin) || 0;
   const max = Number(priceMax) || 0;
-  const activeFilters = (promoOnly ? 1 : 0) + (min || max ? 1 : 0);
+  const activeFilters = (promoOnly ? 1 : 0) + (min || max ? 1 : 0) + (favOnly ? 1 : 0);
   const resetFilters = () => {
     setPromoOnly(false);
+    setFavOnly(false);
     setPriceMin('');
     setPriceMax('');
   };
@@ -130,6 +138,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     const base = products.filter((p) => {
       if (selectedCat !== 'Tout' && p.category !== selectedCat) return false;
       if (promoOnly && !p.oldPrice) return false;
+      if (favOnly && !favorites.ids.includes(p.id)) return false;
       if (min && p.price < min) return false;
       if (max && p.price > max) return false;
       if (words.length) {
@@ -142,7 +151,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     if (sortOrder === 'desc') return [...base].sort((a, b) => b.price - a.price);
     if (sortOrder === 'lm') return [...base].sort((a, b) => b.lm - a.lm);
     return base;
-  }, [products, selectedCat, sortOrder, searchQuery, promoOnly, min, max]);
+  }, [products, selectedCat, sortOrder, searchQuery, promoOnly, min, max, favOnly, favorites.ids]);
 
   // Boutique groupée par catégorie (réglage Vitrine), sur « Tout » sans recherche.
   const groups = useMemo(() => {
@@ -185,6 +194,21 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       ))}
     </span>
   );
+  /// Cœur et œil (aperçu) posés sur la photo, à droite.
+  const photoActions = (product: Product, small = false) => (
+    <span className={`absolute ${small ? 'top-1.5 right-1.5' : 'top-2.5 right-2.5'} flex flex-col gap-1.5`}>
+      <FavButton id={product.id} name={product.name} />
+      <button
+        type="button"
+        onClick={() => setPreview(product)}
+        aria-label={`Aperçu rapide de ${product.name}`}
+        title="Aperçu rapide"
+        className="w-9 h-9 rounded-full bg-white/95 border border-[#1B231E]/10 shadow-sm flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+      >
+        <Eye className="w-4 h-4 text-[#1B231E]" />
+      </button>
+    </span>
+  );
   const cardMotion = (idx: number) => ({
     layout: true as const,
     initial: { opacity: 0, y: 12 },
@@ -199,10 +223,13 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     if (view === 'list') {
       return (
         <motion.article key={product.id} {...cardMotion(idx)} className={`${cardBox} flex items-stretch`}>
-          <button type="button" onClick={() => onOpenProduct(product)} className="relative w-[112px] sm:w-[180px] min-h-[112px] shrink-0 bg-white cursor-pointer">
-            <img loading="lazy" decoding="async" src={product.image} alt={product.name} referrerPolicy="no-referrer" className="product-photo-fit" />
+          <div className="relative w-[112px] sm:w-[180px] min-h-[112px] shrink-0 bg-white">
+            <button type="button" onClick={() => onOpenProduct(product)} className="absolute inset-0 cursor-pointer">
+              <img loading="lazy" decoding="async" src={product.image} alt={product.name} referrerPolicy="no-referrer" className="product-photo-fit" />
+            </button>
             {promoTags(product)}
-          </button>
+            {photoActions(product, true)}
+          </div>
           <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[11px] uppercase tracking-[0.08em] text-[#1E3328] font-medium">{product.category}</p>
@@ -222,10 +249,13 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     const big = view === 'columns';
     return (
       <motion.article key={product.id} {...cardMotion(idx)} className={`${cardBox} flex flex-col hover:-translate-y-1`}>
-        <button type="button" onClick={() => onOpenProduct(product)} className="relative w-full overflow-hidden cursor-pointer text-left bg-white">
-          <img loading="lazy" decoding="async" src={product.image} alt={product.name} referrerPolicy="no-referrer" className="product-photo" />
+        <div className="relative w-full overflow-hidden bg-white">
+          <button type="button" onClick={() => onOpenProduct(product)} className="block w-full cursor-pointer text-left">
+            <img loading="lazy" decoding="async" src={product.image} alt={product.name} referrerPolicy="no-referrer" className="product-photo" />
+          </button>
           {promoTags(product)}
-        </button>
+          {photoActions(product)}
+        </div>
         <div className={`flex-1 flex flex-col min-w-0 ${big ? 'p-4 sm:p-5' : 'p-3 sm:p-4'}`}>
           <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
             <span className="truncate uppercase tracking-[0.08em] text-[#1E3328] font-medium">{product.category}</span>
@@ -302,6 +332,14 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           />
         </label>
       )}
+      {favorites.ids.length > 0 && (
+        <label className="flex items-center justify-between gap-3 cursor-pointer">
+          <span className="inline-flex items-center gap-2 font-display text-[13.5px] text-[#1B231E]">
+            <Heart className="w-3.5 h-3.5 fill-[var(--coral)] text-[var(--coral)]" /> Mes favoris
+          </span>
+          <input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} className="w-5 h-5 accent-[var(--coral)] cursor-pointer" />
+        </label>
+      )}
       <div>
         <p className="font-display text-[13.5px] text-[#1B231E] mb-2">Prix (DA)</p>
         <div className="grid grid-cols-2 gap-2">
@@ -371,6 +409,20 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                   >
                     {promoCount} en promo
                     {promoOnly && <X className="w-3 h-3" aria-hidden="true" />}
+                  </button>
+                )}
+                {favorites.ids.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFavOnly((v) => !v)}
+                    aria-pressed={favOnly}
+                    className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 cursor-pointer transition-colors ${
+                      favOnly ? 'bg-[#1E3328] text-white' : 'bg-[#F7F8F6] border border-[#1B231E]/10 text-[#1B231E] hover:border-[#1E3328]'
+                    }`}
+                  >
+                    <Heart className={`w-3 h-3 ${favOnly ? 'fill-white' : 'fill-[var(--coral)] text-[var(--coral)]'}`} aria-hidden="true" />
+                    {favorites.ids.length} favori{favorites.ids.length > 1 ? 's' : ''}
+                    {favOnly && <X className="w-3 h-3" aria-hidden="true" />}
                   </button>
                 )}
               </>
@@ -545,6 +597,18 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           )}
         </div>
       </div>
+      <QuickView
+        product={preview}
+        onClose={() => setPreview(null)}
+        onBuy={(p) => {
+          setPreview(null);
+          onBuy(p);
+        }}
+        onOpen={(p) => {
+          setPreview(null);
+          onOpenProduct(p);
+        }}
+      />
     </section>
   );
 };

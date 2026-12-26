@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Check, PhoneCall } from 'lucide-react';
+import { PhoneCall } from 'lucide-react';
+import { motion } from 'motion/react';
 import { formatDA, Product } from '../data/catalog';
 import { placeOrder, useCatalog } from '../data/storefront';
 
@@ -51,9 +52,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ product, variantIdx, onVar
   if (done) {
     return (
       <div className="rounded-2xl bg-[#1B231E] text-[#F4F6F4] p-5 sm:p-6 text-center">
-        <span className="mx-auto w-11 h-11 rounded-full bg-[var(--coral)] flex items-center justify-center">
-          <Check className="w-5 h-5 text-white" />
-        </span>
+        <SuccessCheck />
         <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#DFC07C]">Commande enregistrée</p>
         <p className="mt-1 font-display text-[21px] font-semibold">Référence {done}</p>
         <p className="mt-2 text-[13.5px] leading-[1.6] text-[#CBD7CE]">
@@ -140,3 +139,39 @@ export const OrderForm: React.FC<OrderFormProps> = ({ product, variantIdx, onVar
     </form>
   );
 };
+
+/// Coche verte de confirmation (2026-12-26) : le rond apparaît, la coche se
+/// trace, un léger halo s'étend — moins d'une seconde.
+function SuccessCheck() {
+  return (
+    <span className="relative mx-auto block w-14 h-14" role="img" aria-label="Commande confirmée">
+      <motion.span
+        aria-hidden="true"
+        className="absolute inset-0 rounded-full bg-[#2E9E5B]"
+        initial={{ scale: 1, opacity: 0.45 }}
+        animate={{ scale: 1.7, opacity: 0 }}
+        transition={{ duration: 0.7, delay: 0.25, ease: 'easeOut' }}
+      />
+      <motion.svg
+        viewBox="0 0 56 56"
+        className="relative w-14 h-14"
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+      >
+        <circle cx="28" cy="28" r="28" fill="#2E9E5B" />
+        <motion.path
+          d="M17 29 L25 37 L40 21"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 0.32, delay: 0.15, ease: [0.65, 0, 0.35, 1] }}
+        />
+      </motion.svg>
+    </span>
+  );
+}
