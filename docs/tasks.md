@@ -4,6 +4,13 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : couleur corail, boutique en rayons, achat direct sans panier, fiche = landing page — 2026-12-26 (MEDMEDBEN, Claude)
+- Design system (`index.css`) : UNE couleur en plus, corail (`--coral` #E2603F, `--coral-deep`, `--coral-tint`), gardée pour ce qui doit attirer l'œil : bouton Acheter (`.btn-coral`), promos (`.tag-coral`), repères de section (`.eyebrow`, point corail), champs actifs (`.field`).
+- **Plus de panier** (décision MEDMEDBEN du 2026-12-26) : `CartDrawer.tsx` supprimé, bouton Panier retiré du haut (remplacé par « Acheter en ligne » → boutique). Partout, « Acheter » ouvre la fiche avec le formulaire déplié (`App.tsx` `openProduct(p, true)`).
+- Fiche produit = landing page (`ProductDetailPage.tsx`) : galerie + bloc d'achat compact (points clés en tuiles, prix, « Acheter maintenant » qui déplie `OrderForm.tsx` : couleur, quantité, nom/téléphone/wilaya/adresse, Confirmer → `POST /storefront/orders`, inchangé côté serveur) ; présentation + fiche technique dans une carte ; bande « Commande simple » en 3 étapes avec rappel d'achat ; suggestions « Complétez votre installation » avec titre à filet corail ; barre d'achat fixe sur téléphone.
+- Boutique (`ShopSection.tsx`) : colonne « Rayons » avec nombres sur ordinateur (pilules sur téléphone), filtre « En promo », compteurs en tête, cartes avec catégorie, promo corail et bouton Acheter. Accueil : bande de services sous la hero (`ServiceStrip.tsx`), titre des Tendances. Pied de page en colonnes (`SiteFooter.tsx`, coordonnées des Réglages).
+- Vérifié : `tsc` 0 erreur, `npm run build` OK. Pas de capture (pas de navigateur dans la session cloud) : à valider sur le web. Rien côté serveur. Déploiement : site seul.
+
 ### Site : photo hero nette ; guide d'achat ; envol vers le panier — 2026-12-24 (MEDMEDBEN, Claude)
 - `hero_salon_lokman.jpg` refaite depuis l'originale (Downloads, 708 Ko) : 2752×1536 (×2 Lanczos + netteté légère), 789 Ko — l'ancienne était trop compressée (177 Ko).
 - Ajout au panier (`App.tsx` `flyToCart`) : la photo de l'article vole du point touché au bouton Panier, qui rebondit ; bulle « Terminez votre achat ! » 6 s sous le bouton (ouvre le panier). Le panier ne s'ouvre plus tout seul.

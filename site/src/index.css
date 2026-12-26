@@ -10,6 +10,12 @@
   --gold: #c29b52;
   --gold-bright: #dfc07c;
   --gold-deep: #967231;
+  /* Accent corail (2026-12-26, demande MEDMEDBEN : un site plus vivant) :
+     UNE seule couleur en plus, gardée pour ce qui doit attirer l'œil —
+     bouton Acheter, promos, nouveautés, repères de section. */
+  --coral: #e2603f;
+  --coral-deep: #c9472a;
+  --coral-tint: rgba(226, 96, 63, 0.12);
   --ink: #1b231e;
   --obsidian: #242f28;
   --mid: #536058;
@@ -180,6 +186,97 @@
 .btn-gold:hover {
   filter: brightness(1.04);
   transform: translateY(-1px);
+}
+
+.btn-coral {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.72rem 1.4rem;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fff;
+  background: linear-gradient(135deg, #e8704f 0%, #cf4e2d 100%);
+  border: 1px solid #c9472a;
+  border-radius: 9999px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px -8px rgba(201, 71, 42, 0.55);
+  transition: filter 180ms var(--ease-calm), transform 180ms var(--ease-calm), box-shadow 180ms var(--ease-calm);
+}
+
+.btn-coral:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -10px rgba(201, 71, 42, 0.6);
+}
+
+.btn-coral:active {
+  transform: scale(0.98);
+}
+
+.btn-coral:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+/* Petit repère de section : point corail + libellé (2026-12-26). */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sage-deep);
+}
+.eyebrow::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--coral);
+  box-shadow: 0 0 0 4px var(--coral-tint);
+}
+
+/* Pastille promo / nouveauté, partout la même. */
+.tag-coral {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: var(--coral);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.35rem 0.6rem;
+}
+
+/* Champ de formulaire (achat direct). 16 px sur téléphone : pas de zoom iOS. */
+.field {
+  width: 100%;
+  height: 2.9rem;
+  padding: 0 1rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgba(27, 35, 30, 0.14);
+  background: #fff;
+  font-size: 16px;
+  color: var(--ink);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--coral);
+  box-shadow: 0 0 0 3px var(--coral-tint);
+}
+@media (min-width: 640px) {
+  .field { font-size: 14px; }
 }
 
 .btn-outline-calm {

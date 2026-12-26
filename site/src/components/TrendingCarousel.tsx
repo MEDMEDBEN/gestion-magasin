@@ -170,10 +170,14 @@ export const TrendingCarousel: React.FC<TrendingCarouselProps> = ({
       aria-label="Tendances en place"
       className="w-full max-w-full pt-8 sm:pt-10 pb-2 overflow-hidden"
     >
-      <div className="mx-auto max-w-[1320px] px-4 sm:px-10 mb-3.5 sm:mb-4 flex items-center justify-between">
-        <span className="text-[12px] font-medium text-[#4E6C58] tracking-[0.04em]">
-          Tendances en place
-        </span>
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-10 mb-4 sm:mb-5 flex items-end justify-between gap-4">
+        <div className="border-l-[3px] border-[var(--coral)] pl-3.5">
+          <p className="eyebrow">Tendances</p>
+          <h2 className="mt-1 font-display font-semibold text-[22px] sm:text-[28px] leading-[1.1] text-[#1B231E]">
+            Les plus demandés en ce moment
+          </h2>
+        </div>
+        <span className="hidden sm:inline text-[12.5px] text-[#536058] shrink-0">Touchez une photo pour la fiche</span>
       </div>
 
       <div
@@ -199,7 +203,7 @@ export const TrendingCarousel: React.FC<TrendingCarouselProps> = ({
                 type="button"
                 onClick={() => openById(item.productId)}
                 aria-label={item.alt}
-                className="group relative block w-[235px] sm:w-[320px] md:w-[360px] rounded-2xl overflow-hidden border border-[#1B231E]/10 shadow-[0_10px_24px_-14px_rgba(27,35,30,0.14)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4E6C58]"
+                className="group relative block w-[235px] sm:w-[320px] md:w-[360px] rounded-2xl overflow-hidden border border-[#1B231E]/10 shadow-[0_10px_24px_-14px_rgba(27,35,30,0.14)] hover:border-[var(--coral)]/50 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4E6C58]"
               >
                 <img loading="lazy" decoding="async"
                   src={item.image}

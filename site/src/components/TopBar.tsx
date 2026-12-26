@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Menu, ShoppingBag, X } from 'lucide-react';
+import { ArrowUpRight, Menu, Store, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCatalog } from '../data/storefront';
 import LOGO_BADGE from '../assets/images/logo_lokman_badge.jpg';
@@ -9,28 +9,13 @@ export type RouteView = 'home' | 'boutique' | 'journal' | 'produit';
 interface TopBarProps {
   activeView: RouteView;
   onNavigate: (view: RouteView) => void;
-  cartCount: number;
-  /// Change à chaque ajout : le bouton rebondit et la bulle apparaît.
-  cartNudge?: number;
-  onOpenCart: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   onNavigate,
-  cartCount,
-  cartNudge = 0,
-  onOpenCart,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [nudgeShown, setNudgeShown] = useState(false);
-
-  useEffect(() => {
-    if (!cartNudge) return;
-    setNudgeShown(true);
-    const t = window.setTimeout(() => setNudgeShown(false), 6000);
-    return () => window.clearTimeout(t);
-  }, [cartNudge]);
   const { settings } = useCatalog();
 
   const navItems: { id: RouteView; num: string; label: string }[] = [
@@ -123,7 +108,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-[#4E6C58]"
+                      className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-[var(--coral)]"
                     />
                   )}
                 </a>
@@ -131,46 +116,18 @@ export const TopBar: React.FC<TopBarProps> = ({
             })}
           </nav>
 
-          {/* Zone 3 : Panier (Bouton arrondi sauge & or) */}
+          {/* Zone 3 (2026-12-26) : plus de panier, achat direct depuis chaque
+              fiche ; le bouton mène à la boutique. */}
           <div className="pointer-events-auto relative flex items-center shrink-0">
-            <motion.button
-              key={cartNudge}
-              data-cart-target
-              initial={cartNudge ? { scale: 1.18 } : false}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 12 }}
+            <button
               type="button"
-              onClick={() => {
-                setNudgeShown(false);
-                onOpenCart();
-              }}
-              className="inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[44px] md:min-h-[40px] rounded-full bg-[#4E6C58] text-[#F7F8F6] border border-[#4E6C58] font-display text-[12.5px] font-semibold shadow-[0_8px_20px_-8px_rgba(78,108,88,0.45)] hover:bg-[#3f5948] active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+              onClick={() => handleNav('boutique')}
+              className="btn-coral min-h-[44px] md:min-h-[40px] !px-4 !text-[12.5px]"
             >
-              <ShoppingBag className="w-4 h-4 text-[#E5C98A]" />
-              <span className="hidden sm:inline">Panier</span>
-              <span className="num-soft text-[12px] px-1.5 py-0.5 rounded-full bg-white/16 text-[#F7F8F6]">
-                {cartCount}
-              </span>
-            </motion.button>
-            <AnimatePresence>
-              {nudgeShown && cartCount > 0 && (
-                <motion.button
-                  type="button"
-                  initial={{ opacity: 0, y: -6, scale: 0.92 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.92 }}
-                  transition={{ duration: 0.22 }}
-                  onClick={() => {
-                    setNudgeShown(false);
-                    onOpenCart();
-                  }}
-                  className="absolute right-0 top-full mt-2.5 whitespace-nowrap rounded-full bg-[#1B231E] text-[#F7F8F6] border border-[#C29B52]/70 px-3.5 py-1.5 text-[12px] font-display font-semibold shadow-[0_10px_24px_-10px_rgba(13,17,15,0.6)] cursor-pointer"
-                >
-                  <span aria-hidden="true" className="absolute -top-1 right-6 w-2 h-2 rotate-45 bg-[#1B231E] border-l border-t border-[#C29B52]/70" />
-                  Terminez votre achat ! <span className="text-[#E5C98A]">→</span>
-                </motion.button>
-              )}
-            </AnimatePresence>
+              <Store className="w-4 h-4" />
+              <span className="hidden sm:inline">Acheter en ligne</span>
+              <span className="sm:hidden">Boutique</span>
+            </button>
           </div>
         </div>
       </header>
@@ -228,7 +185,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         }`}
                       >
                         <div className="flex items-baseline gap-3">
-                          <span className="num-soft text-[12.5px] text-[#C29B52]">
+                          <span className="num-soft text-[12.5px] text-[var(--coral)]">
                             {item.num}
                           </span>
                           <span className="font-display text-[18px] font-semibold tracking-[-0.02em]">
@@ -252,13 +209,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onOpenCart();
-                  }}
-                  className="w-full btn-sage min-h-[46px]"
+                  onClick={() => handleNav('boutique')}
+                  className="w-full btn-coral min-h-[46px]"
                 >
-                  Ouvrir le panier ({cartCount})
+                  Voir toute la boutique
                 </button>
               </div>
             </motion.aside>
