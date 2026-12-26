@@ -114,7 +114,7 @@ interface Props {
 const TONES: Record<PageSection['tone'], { box: string; dark: boolean }> = {
   light: { box: 'bg-[#EAECE9] text-[#1B231E]', dark: false },
   white: { box: 'bg-[#F7F8F6] text-[#1B231E]', dark: false },
-  sage: { box: 'bg-[#4E6C58] text-[#F4F6F4]', dark: true },
+  sage: { box: 'bg-[#1E3328] text-[#F4F6F4]', dark: true },
   dark: { box: 'bg-[#212B25] text-[#F4F6F4]', dark: true },
   gold: { box: 'bg-[#C29B52] text-[#1B231E]', dark: false },
 };
@@ -146,7 +146,7 @@ function Button({ s, onLink, dark }: { s: PageSection; onLink: Props['onLink']; 
       className={`mt-6 inline-flex items-center justify-center h-11 px-6 rounded-full font-display font-semibold text-[14px] transition-colors cursor-pointer ${
         dark
           ? 'bg-[#DFC07C] text-[#1B231E] hover:bg-[#F0D59B]'
-          : 'bg-[#1B231E] text-[#F4F6F4] hover:bg-[#4E6C58]'
+          : 'bg-[#1B231E] text-[#F4F6F4] hover:bg-[#1E3328]'
       }`}
     >
       {s.buttonLabel}
@@ -159,7 +159,7 @@ function Heading({ s, dark, center }: { s: PageSection; dark: boolean; center?: 
   return (
     <div className={`flex flex-col ${center ? 'items-center text-center' : ALIGN[s.align]} mb-6 sm:mb-8`}>
       {s.subtitle && (
-        <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${dark ? 'text-[#DFC07C]' : 'text-[#4E6C58]'}`}>
+        <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${dark ? 'text-[#DFC07C]' : 'text-[#1E3328]'}`}>
           {s.subtitle}
         </p>
       )}
@@ -182,21 +182,22 @@ function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onA
         )}
       </button>
       <div className="p-3 sm:p-4 flex flex-col gap-2 flex-1">
-        <button type="button" onClick={onOpen} className="text-left font-display font-semibold text-[14px] sm:text-[15px] leading-snug line-clamp-2 cursor-pointer hover:text-[#4E6C58]">
+        <button type="button" onClick={onOpen} className="text-left font-display font-semibold text-[14px] sm:text-[15px] leading-snug line-clamp-2 cursor-pointer hover:text-[#1E3328]">
           {p.name}
         </button>
-        <div className="mt-auto flex items-center justify-between gap-2">
+        {/* Prix sur une ligne ; bouton sous le prix sur téléphone (2026-12-26). */}
+        <div className="mt-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div className="min-w-0">
-            <span className="font-semibold text-[14px] sm:text-[15px]">{formatDA(p.price)}</span>
+            <span className="font-semibold whitespace-nowrap text-[14px] sm:text-[15px]">{formatDA(p.price)}</span>
             {p.oldPrice && (
-              <span className="ml-1.5 text-[12px] text-[#536058] line-through">{formatDA(p.oldPrice)}</span>
+              <span className="ml-1.5 whitespace-nowrap text-[12px] text-[#536058] line-through">{formatDA(p.oldPrice)}</span>
             )}
           </div>
           <button
             type="button"
             onClick={onAdd}
             aria-label={`Acheter ${p.name}`}
-            className="btn-coral shrink-0 !px-3.5 !py-2 !text-[12px]"
+            className="btn-coral w-full sm:w-auto shrink-0 !px-3.5 !py-2 !text-[12px] min-h-[38px]"
           >
             <ShoppingBag className="w-3.5 h-3.5" /> Acheter
           </button>
@@ -287,7 +288,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
           </div>
           <div className="min-w-0 flex flex-col items-start">
             {s.subtitle && (
-              <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[#DFC07C]' : 'text-[#4E6C58]'}`}>{s.subtitle}</p>
+              <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[#DFC07C]' : 'text-[#1E3328]'}`}>{s.subtitle}</p>
             )}
             {s.title && (
               <h2 className="mt-1.5 font-display font-semibold text-[clamp(24px,3vw,36px)] leading-[1.1] tracking-[-0.02em] break-words">{s.title}</h2>
@@ -337,7 +338,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
       return wrap(
         <div className={`flex flex-col ${ALIGN[s.align]} max-w-3xl ${s.align === 'center' ? 'mx-auto' : s.align === 'right' ? 'ml-auto' : ''}`}>
           {s.subtitle && (
-            <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[#DFC07C]' : 'text-[#4E6C58]'}`}>{s.subtitle}</p>
+            <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[#DFC07C]' : 'text-[#1E3328]'}`}>{s.subtitle}</p>
           )}
           {s.title && (
             <h2 className="mt-1.5 font-display font-semibold text-[clamp(24px,3vw,36px)] leading-[1.1] tracking-[-0.02em] break-words">{s.title}</h2>
@@ -461,7 +462,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
                   showCategory(cat);
                   onLink('boutique');
                 }}
-                className="group text-left bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden hover:border-[#74967F]/60 transition-colors cursor-pointer min-w-0 text-[#1B231E]"
+                className="group text-left bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden hover:border-[#3F5A4A]/60 transition-colors cursor-pointer min-w-0 text-[#1B231E]"
               >
                 <div className="overflow-hidden">
                   {list[0]?.image && <img src={list[0].image} alt="" loading="lazy" className="product-photo" />}
@@ -536,7 +537,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
               <figure key={k} className={`rounded-2xl p-5 sm:p-6 min-w-0 border ${tone.dark ? 'border-white/12 bg-white/5' : 'border-[#1B231E]/10 bg-[#F7F8F6]/80'}`}>
                 <Quote className="w-6 h-6 text-[#C29B52]" />
                 {it.text && <blockquote className="mt-3 text-[15px] leading-relaxed break-words">« {it.text} »</blockquote>}
-                <figcaption className={`mt-4 font-display font-semibold text-[14px] ${tone.dark ? 'text-[#DFC07C]' : 'text-[#4E6C58]'}`}>{it.title}</figcaption>
+                <figcaption className={`mt-4 font-display font-semibold text-[14px] ${tone.dark ? 'text-[#DFC07C]' : 'text-[#1E3328]'}`}>{it.title}</figcaption>
               </figure>
             ))}
           </div>
