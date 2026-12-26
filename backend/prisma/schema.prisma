@@ -681,6 +681,8 @@ model Customer {
   sales     Sale[]
   quotes    Quote[]
   payments  CustomerPayment[]
+  /// Retours libres où ce client est nommé (2026-12-26).
+  saleReturns SaleReturn[]
 
   @@index([name])
   @@index([phone])
@@ -1512,8 +1514,16 @@ model SaleReturn {
   /// ressorti et argent corrigé par des opérations inverses ; il ne compte plus
   /// nulle part mais reste dans l'historique (numéro sans trou, audit).
   cancelledAt      DateTime?
+  /// Client d'un RETOUR LIBRE (décision MEDMEDBEN du 2026-12-26) : choisi dans
+  /// la liste (`customerId`) ou saisi à la main (nom, téléphone). Il figure
+  /// sur le bon de retour ; ni dette ni compte client ne bougent. Un retour
+  /// sur un bon prend toujours le client du bon.
+  customerId       String?      @db.Uuid
+  customerName     String?
+  customerPhone    String?
 
   sale          Sale?            @relation(fields: [saleId], references: [id])
+  customer      Customer?        @relation(fields: [customerId], references: [id])
   user          User             @relation(fields: [userId], references: [id])
   location      Location         @relation(fields: [locationId], references: [id])
   cashSession   CashSession?     @relation(fields: [cashSessionId], references: [id])
@@ -1523,6 +1533,7 @@ model SaleReturn {
   @@index([saleId])
   @@index([createdAt])
   @@index([revenueAt])
+  @@index([customerId])
 }
 
 model SaleReturnLine {

@@ -10,6 +10,7 @@ import '../../../ui/widgets/contact_profile.dart';
 import '../../../ui/widgets/screen_state.dart';
 import '../application/sales_controller.dart';
 import '../data/sales_api.dart';
+import '../data/sales_models.dart';
 import '../../../core/search.dart';
 
 /// Fournisseurs proposés comme acheteurs (en ligne).
@@ -141,6 +142,26 @@ class _KindDialog extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Un client choisi dans la liste, sans toucher au panier (retour sans bon,
+/// décision MEDMEDBEN du 2026-12-26). `null` si rien n'est choisi.
+Future<Customer?> pickCustomer(BuildContext context, WidgetRef ref) async {
+  final picked = await showDialog<String>(
+    context: context,
+    builder: (_) => const _ListDialog(kind: BuyerKind.client),
+  );
+  if (picked == null || !context.mounted) return null;
+  try {
+    return await ref.read(salesApiProvider).customer(picked);
+  } on ApiException catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+    }
+    return null;
   }
 }
 
