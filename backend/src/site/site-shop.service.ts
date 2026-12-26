@@ -69,6 +69,14 @@ export class SiteShopService {
         ].includes(key)
       )
         continue;
+      if (key === 'appearance') {
+        // `null` = retour à l'apparence d'origine (2026-12-26).
+        data.appearance =
+          value === null
+            ? Prisma.DbNull
+            : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue);
+        continue;
+      }
       if (key === 'sections') {
         // `null` = retour à la mise en page d'origine.
         data.sections =
@@ -122,7 +130,30 @@ export class SiteShopService {
       trending: await this.trendingSlugs(s.trendingIds),
       sections: await this.publicSections(s.sections),
       shopGrouped: s.shopGrouped,
+      appearance: SiteShopService.publicAppearance(s.appearance),
     };
+  }
+
+  /// Apparence telle que le site la lit : seules les couleurs #RRGGBB et les
+  /// textes non vides passent (2026-12-26). `null` = apparence d'origine.
+  static publicAppearance(raw: Prisma.JsonValue | null) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const src = raw as Record<string, unknown>;
+    const pick = (o: unknown, test: (v: unknown) => boolean) =>
+      o && typeof o === 'object' && !Array.isArray(o)
+        ? Object.fromEntries(Object.entries(o).filter(([, v]) => test(v)))
+        : {};
+    const colors = pick(
+      src.colors,
+      (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v),
+    );
+    const hero = pick(
+      src.hero,
+      (v) =>
+        (typeof v === 'string' && v.trim() !== '') ||
+        (Array.isArray(v) && v.every((x) => typeof x === 'string')),
+    );
+    return { colors, hero };
   }
 
   /// « produit » → « produit/<slug> » si la fiche est en ligne, sinon rien.

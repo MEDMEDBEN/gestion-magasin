@@ -168,11 +168,11 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
   /// en grille, le bouton passe sous le prix, pleine largeur.
   const price = (product: Product, big = false) => (
     <span className="min-w-0">
-      <span className={`num-soft whitespace-nowrap text-[#1B231E] leading-tight ${big ? 'text-[19px] sm:text-[22px]' : 'text-[15px] sm:text-[17px]'}`}>
+      <span className={`num-soft whitespace-nowrap text-[color:var(--ink)] leading-tight ${big ? 'text-[19px] sm:text-[22px]' : 'text-[15px] sm:text-[17px]'}`}>
         {formatDA(product.price)}
       </span>
       {product.oldPrice ? (
-        <span className="ml-1.5 whitespace-nowrap text-[11.5px] text-[#536058]/70 line-through">{formatDA(product.oldPrice)}</span>
+        <span className="ml-1.5 whitespace-nowrap text-[11.5px] text-[color:var(--mid)]/70 line-through">{formatDA(product.oldPrice)}</span>
       ) : null}
     </span>
   );
@@ -190,7 +190,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     <span className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
       {product.promoPercent ? <span className="tag-coral">−{product.promoPercent} %</span> : null}
       {product.badges?.slice(0, 1).map((b) => (
-        <span key={b} className="hidden sm:inline-flex rounded-full bg-[#1B231E]/80 px-2.5 py-1 text-[11px] font-semibold text-white">{b}</span>
+        <span key={b} className="hidden sm:inline-flex rounded-full bg-[color:var(--ink)]/80 px-2.5 py-1 text-[11px] font-semibold text-white">{b}</span>
       ))}
     </span>
   );
@@ -203,9 +203,9 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
         onClick={() => setPreview(product)}
         aria-label={`Aperçu rapide de ${product.name}`}
         title="Aperçu rapide"
-        className="w-9 h-9 rounded-full bg-white/95 border border-[#1B231E]/10 shadow-sm flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+        className="w-9 h-9 rounded-full bg-white/95 border border-[color:var(--ink)]/10 shadow-sm flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
       >
-        <Eye className="w-4 h-4 text-[#1B231E]" />
+        <Eye className="w-4 h-4 text-[color:var(--ink)]" />
       </button>
     </span>
   );
@@ -217,7 +217,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     transition: { duration: 0.28, delay: Math.min(idx * 0.03, 0.16), ease: [0.16, 1, 0.3, 1] as const },
   });
   const cardBox =
-    'group bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden shadow-[0_10px_28px_-16px_rgba(27,35,30,0.14)] transition-[border-color,box-shadow,translate] duration-200 hover:border-[var(--coral)]/45 hover:shadow-[0_20px_40px_-20px_rgba(27,35,30,0.24)] min-w-0';
+    'group bg-[color:var(--surface)] border border-[color:var(--ink)]/10 rounded-2xl overflow-hidden shadow-[0_10px_28px_-16px_rgba(27,35,30,0.14)] transition-[border-color,box-shadow,translate] duration-200 hover:border-[var(--coral)]/45 hover:shadow-[0_20px_40px_-20px_rgba(27,35,30,0.24)] min-w-0';
 
   const renderCard = (product: Product, idx: number) => {
     if (view === 'list') {
@@ -232,11 +232,11 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           </div>
           <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11px] uppercase tracking-[0.08em] text-[#1E3328] font-medium">{product.category}</p>
-              <button type="button" onClick={() => onOpenProduct(product)} className="mt-0.5 font-heading text-[14.5px] sm:text-[17px] font-semibold text-[#1B231E] hover:text-[#1E3328] text-left cursor-pointer line-clamp-2">
+              <p className="truncate text-[11px] uppercase tracking-[0.08em] text-[color:var(--sage-deep)] font-medium">{product.category}</p>
+              <button type="button" onClick={() => onOpenProduct(product)} className="mt-0.5 font-heading text-[14.5px] sm:text-[17px] font-semibold text-[color:var(--ink)] hover:text-[color:var(--sage-deep)] text-left cursor-pointer line-clamp-2">
                 {product.name}
               </button>
-              <p className="hidden sm:block mt-1 text-[13px] text-[#536058] line-clamp-1">{product.summary}</p>
+              <p className="hidden sm:block mt-1 text-[13px] text-[color:var(--mid)] line-clamp-1">{product.summary}</p>
             </div>
             <div className="flex items-center justify-between sm:flex-col sm:items-end gap-2 shrink-0">
               {price(product)}
@@ -258,21 +258,21 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
         </div>
         <div className={`flex-1 flex flex-col min-w-0 ${big ? 'p-4 sm:p-5' : 'p-3 sm:p-4'}`}>
           <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
-            <span className="truncate uppercase tracking-[0.08em] text-[#1E3328] font-medium">{product.category}</span>
+            <span className="truncate uppercase tracking-[0.08em] text-[color:var(--sage-deep)] font-medium">{product.category}</span>
             <span className="hidden sm:inline-flex items-center gap-1 shrink-0">
               {product.palette.map((hex, i) => (
-                <span key={i} className="w-2.5 h-2.5 rounded-full border border-[#1B231E]/15" style={{ backgroundColor: hex }} aria-hidden="true" />
+                <span key={i} className="w-2.5 h-2.5 rounded-full border border-[color:var(--ink)]/15" style={{ backgroundColor: hex }} aria-hidden="true" />
               ))}
             </span>
           </div>
           <button
             type="button"
             onClick={() => onOpenProduct(product)}
-            className={`mt-1 font-heading leading-snug font-semibold text-[#1B231E] hover:text-[#1E3328] transition-colors text-left cursor-pointer line-clamp-2 ${big ? 'text-[17px] sm:text-[19px]' : 'text-[14px] sm:text-[16px]'}`}
+            className={`mt-1 font-heading leading-snug font-semibold text-[color:var(--ink)] hover:text-[color:var(--sage-deep)] transition-colors text-left cursor-pointer line-clamp-2 ${big ? 'text-[17px] sm:text-[19px]' : 'text-[14px] sm:text-[16px]'}`}
           >
             {product.name}
           </button>
-          <p className={`${big ? 'block' : 'hidden sm:block'} mt-1 text-[12.5px] leading-[1.45] text-[#536058] line-clamp-2`}>{product.summary}</p>
+          <p className={`${big ? 'block' : 'hidden sm:block'} mt-1 text-[12.5px] leading-[1.45] text-[color:var(--mid)] line-clamp-2`}>{product.summary}</p>
           <div className={`mt-auto pt-3 flex gap-2 ${big ? 'items-center justify-between' : 'flex-col sm:flex-row sm:items-center sm:justify-between'}`}>
             {price(product, big)}
             {buyButton(product, big ? '' : 'w-full sm:w-auto')}
@@ -296,10 +296,10 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
         className={
           side
             ? `w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left font-display text-[13.5px] transition-colors cursor-pointer ${
-                active ? 'bg-[#1E3328] text-white font-semibold' : 'text-[#1B231E] hover:bg-[#EAECE9]'
+                active ? 'bg-[color:var(--sage-deep)] text-white font-semibold' : 'text-[color:var(--ink)] hover:bg-[color:var(--bg)]'
               }`
             : `relative px-4 min-h-[38px] rounded-full font-display text-[12.5px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
-                active ? 'bg-[#1E3328] text-[#F7F8F6]' : 'text-[#536058] hover:text-[#1B231E]'
+                active ? 'bg-[color:var(--sage-deep)] text-[color:var(--surface)]' : 'text-[color:var(--mid)] hover:text-[color:var(--ink)]'
               }`
         }
       >
@@ -307,7 +307,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           <span className="truncate">{cat}</span>
         </span>
         {side && (
-          <span className={`num-soft text-[11.5px] px-2 py-0.5 rounded-full ${active ? 'bg-[var(--coral)] text-white' : 'bg-[#1B231E]/6 text-[#536058]'}`}>
+          <span className={`num-soft text-[11.5px] px-2 py-0.5 rounded-full ${active ? 'bg-[var(--coral)] text-white' : 'bg-[color:var(--ink)]/6 text-[color:var(--mid)]'}`}>
             {n}
           </span>
         )}
@@ -321,7 +321,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     <div className="space-y-4">
       {promoCount > 0 && (
         <label className="flex items-center justify-between gap-3 cursor-pointer">
-          <span className="inline-flex items-center gap-2 font-display text-[13.5px] text-[#1B231E]">
+          <span className="inline-flex items-center gap-2 font-display text-[13.5px] text-[color:var(--ink)]">
             <Tag className="w-3.5 h-3.5 text-[var(--coral)]" /> En promo seulement
           </span>
           <input
@@ -334,14 +334,14 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       )}
       {favorites.ids.length > 0 && (
         <label className="flex items-center justify-between gap-3 cursor-pointer">
-          <span className="inline-flex items-center gap-2 font-display text-[13.5px] text-[#1B231E]">
+          <span className="inline-flex items-center gap-2 font-display text-[13.5px] text-[color:var(--ink)]">
             <Heart className="w-3.5 h-3.5 fill-[var(--coral)] text-[var(--coral)]" /> Mes favoris
           </span>
           <input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} className="w-5 h-5 accent-[var(--coral)] cursor-pointer" />
         </label>
       )}
       <div>
-        <p className="font-display text-[13.5px] text-[#1B231E] mb-2">Prix (DA)</p>
+        <p className="font-display text-[13.5px] text-[color:var(--ink)] mb-2">Prix (DA)</p>
         <div className="grid grid-cols-2 gap-2">
           <input className="field !h-10" inputMode="numeric" placeholder="Min" aria-label="Prix minimum" value={priceMin} onChange={(e) => setPriceMin(e.target.value.replace(/\D/g, ''))} />
           <input className="field !h-10" inputMode="numeric" placeholder="Max" aria-label="Prix maximum" value={priceMax} onChange={(e) => setPriceMax(e.target.value.replace(/\D/g, ''))} />
@@ -355,7 +355,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     </div>
   );
   const viewSwitch = (
-    <div className="inline-flex items-center p-1 rounded-full bg-[#F7F8F6] border border-[#1B231E]/10" role="group" aria-label="Affichage">
+    <div className="inline-flex items-center p-1 rounded-full bg-[color:var(--surface)] border border-[color:var(--ink)]/10" role="group" aria-label="Affichage">
       {VIEWS.map(({ key, label, icon: Icon }) => (
         <button
           key={key}
@@ -365,7 +365,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           aria-label={`Vue ${label}`}
           title={label}
           className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-            view === key ? 'bg-[#1E3328] text-white' : 'text-[#536058] hover:text-[#1B231E]'
+            view === key ? 'bg-[color:var(--sage-deep)] text-white' : 'text-[color:var(--mid)] hover:text-[color:var(--ink)]'
           }`}
         >
           <Icon className="w-4 h-4" />
@@ -382,21 +382,21 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       className="m-compact scroll-mt-20 relative w-full max-w-[1320px] mx-auto py-12 sm:py-18 px-4 sm:px-10 overflow-x-clip"
     >
       {/* En-tête épuré domaine éclairage & appareillage */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 pb-5 sm:pb-6 border-b border-[#1B231E]/10">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 pb-5 sm:pb-6 border-b border-[color:var(--ink)]/10">
         <div className="min-w-0">
           <p className="eyebrow mb-2">Éclairage &amp; appareillage</p>
-          <h2 className="font-display font-semibold text-[clamp(24px,3.2vw,38px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E]">
+          <h2 className="font-display font-semibold text-[clamp(24px,3.2vw,38px)] leading-[1.08] tracking-[-0.025em] text-[color:var(--ink)]">
             Boutique Lookman Elec
           </h2>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] text-[#536058]">
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] text-[color:var(--mid)]">
             {status === 'loading' ? (
               'Chargement du catalogue…'
             ) : status === 'error' ? (
               'Catalogue momentanément indisponible'
             ) : (
               <>
-                <span className="rounded-full bg-[#F7F8F6] border border-[#1B231E]/10 px-2.5 py-1">{products.length} références</span>
-                <span className="rounded-full bg-[#F7F8F6] border border-[#1B231E]/10 px-2.5 py-1">{CATEGORIES.length - 1} rayons</span>
+                <span className="rounded-full bg-[color:var(--surface)] border border-[color:var(--ink)]/10 px-2.5 py-1">{products.length} références</span>
+                <span className="rounded-full bg-[color:var(--surface)] border border-[color:var(--ink)]/10 px-2.5 py-1">{CATEGORIES.length - 1} rayons</span>
                 {promoCount > 0 && (
                   <button
                     type="button"
@@ -418,7 +418,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                     onClick={() => setFavOnly((v) => !v)}
                     aria-pressed={favOnly}
                     className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 cursor-pointer transition-colors ${
-                      favOnly ? 'bg-[#1E3328] text-white' : 'bg-[#F7F8F6] border border-[#1B231E]/10 text-[#1B231E] hover:border-[#1E3328]'
+                      favOnly ? 'bg-[color:var(--sage-deep)] text-white' : 'bg-[color:var(--surface)] border border-[color:var(--ink)]/10 text-[color:var(--ink)] hover:border-[color:var(--sage-deep)]'
                     }`}
                   >
                     <Heart className={`w-3 h-3 ${favOnly ? 'fill-white' : 'fill-[var(--coral)] text-[var(--coral)]'}`} aria-hidden="true" />
@@ -435,7 +435,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto min-w-0">
           <div className="relative flex-1 sm:w-64 min-w-0">
             <Search
-              className="w-4 h-4 text-[#536058]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[color:var(--mid)]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -444,14 +444,14 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Rechercher un luminaire…"
               aria-label="Rechercher dans le catalogue"
-              className="w-full h-11 sm:h-10 pl-10 pr-9 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 font-body text-[16px] sm:text-[13.5px] text-[#1B231E] placeholder:text-[#536058]/65 focus:outline-none focus:border-[var(--coral)]"
+              className="w-full h-11 sm:h-10 pl-10 pr-9 rounded-full bg-[color:var(--surface)] border border-[color:var(--ink)]/12 font-body text-[16px] sm:text-[13.5px] text-[color:var(--ink)] placeholder:text-[color:var(--mid)]/65 focus:outline-none focus:border-[var(--coral)]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Effacer la recherche"
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[#536058] hover:text-[#1B231E] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-[color:var(--mid)] hover:text-[color:var(--ink)] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -466,11 +466,11 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
               aria-haspopup="listbox"
               aria-expanded={sortOpen}
               aria-label="Trier les pièces"
-              className="w-full sm:w-[176px] h-11 sm:h-10 px-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 hover:border-[#1E3328]/50 font-display font-medium text-[13.5px] text-[#1B231E] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              className="w-full sm:w-[176px] h-11 sm:h-10 px-4 rounded-full bg-[color:var(--surface)] border border-[color:var(--ink)]/12 hover:border-[color:var(--sage-deep)]/50 font-display font-medium text-[13.5px] text-[color:var(--ink)] flex items-center justify-between gap-2 transition-colors cursor-pointer"
             >
               <span className="truncate">{currentSortLabel}</span>
               <ChevronDown
-                className={`w-4 h-4 text-[#1E3328] shrink-0 transition-transform duration-200 ${
+                className={`w-4 h-4 text-[color:var(--sage-deep)] shrink-0 transition-transform duration-200 ${
                   sortOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -485,7 +485,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.98 }}
                   transition={{ duration: 0.16 }}
-                  className="absolute left-0 sm:left-auto right-0 mt-2 z-30 w-full sm:w-[200px] p-1.5 rounded-2xl bg-[#F7F8F6] border border-[#1B231E]/12 shadow-[0_18px_40px_-14px_rgba(27,35,30,0.22)]"
+                  className="absolute left-0 sm:left-auto right-0 mt-2 z-30 w-full sm:w-[200px] p-1.5 rounded-2xl bg-[color:var(--surface)] border border-[color:var(--ink)]/12 shadow-[0_18px_40px_-14px_rgba(27,35,30,0.22)]"
                 >
                   {SORT_OPTIONS.map((opt) => {
                     const active = sortOrder === opt.key;
@@ -501,8 +501,8 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                           }}
                           className={`w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-display flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#1E3328] text-[#F7F8F6] font-semibold'
-                              : 'text-[#1B231E] hover:bg-[#EAECE9]'
+                              ? 'bg-[color:var(--sage-deep)] text-[color:var(--surface)] font-semibold'
+                              : 'text-[color:var(--ink)] hover:bg-[color:var(--bg)]'
                           }`}
                         >
                           <span>{opt.label}</span>
@@ -520,7 +520,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
 
       {/* Rayons en pilules (téléphone, tablette) */}
       <div className="lg:hidden mt-4 sm:mt-6 min-w-0">
-        <div className="flex sm:inline-flex items-center gap-1.5 p-1 rounded-full bg-[#F7F8F6]/85 border border-[#1B231E]/10 overflow-x-auto no-scrollbar max-w-full min-w-0">
+        <div className="flex sm:inline-flex items-center gap-1.5 p-1 rounded-full bg-[color:var(--surface)]/85 border border-[color:var(--ink)]/10 overflow-x-auto no-scrollbar max-w-full min-w-0">
           {allCats.map((cat) => catButton(cat, false))}
         </div>
         <div className="mt-3 flex items-center justify-between gap-3">
@@ -528,7 +528,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
             aria-expanded={filtersOpen}
-            className="inline-flex items-center gap-2 h-11 px-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 font-display text-[13px] font-semibold text-[#1B231E] cursor-pointer"
+            className="inline-flex items-center gap-2 h-11 px-4 rounded-full bg-[color:var(--surface)] border border-[color:var(--ink)]/12 font-display text-[13px] font-semibold text-[color:var(--ink)] cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4 text-[var(--coral)]" /> Filtres
             {activeFilters > 0 && <span className="tag-coral !py-0.5">{activeFilters}</span>}
@@ -536,16 +536,16 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           {viewSwitch}
         </div>
         {filtersOpen && (
-          <div className="mt-3 rounded-2xl border border-[#1B231E]/10 bg-[#F7F8F6] p-4">{filterPanel}</div>
+          <div className="mt-3 rounded-2xl border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-4">{filterPanel}</div>
         )}
       </div>
 
       {/* Ordinateur (2026-12-26) : colonne des rayons avec leurs nombres + grille */}
       <div className="mt-5 sm:mt-7 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8 items-start">
-        <aside className="hidden lg:block sticky top-24 rounded-2xl border border-[#1B231E]/10 bg-[#F7F8F6] p-2.5">
+        <aside className="hidden lg:block sticky top-24 rounded-2xl border border-[color:var(--ink)]/10 bg-[color:var(--surface)] p-2.5">
           <p className="px-3 pt-1.5 pb-2 eyebrow">Rayons</p>
           <div className="space-y-0.5">{allCats.map((cat) => catButton(cat, true))}</div>
-          <div className="mt-2 px-3 pt-3 pb-2 border-t border-[#1B231E]/8">
+          <div className="mt-2 px-3 pt-3 pb-2 border-t border-[color:var(--ink)]/8">
             <p className="eyebrow mb-3">Filtres</p>
             {filterPanel}
           </div>
@@ -553,14 +553,14 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
 
         <div className="min-w-0">
           <div className="hidden lg:flex items-center justify-between gap-3 mb-4">
-            <span className="text-[13px] text-[#536058]">
+            <span className="text-[13px] text-[color:var(--mid)]">
               {filtered.length} pièce{filtered.length > 1 ? 's' : ''} affichée{filtered.length > 1 ? 's' : ''}
             </span>
             {viewSwitch}
           </div>
           {filtered.length === 0 ? (
             <div className="panel-glass p-8 sm:p-10 text-center space-y-3">
-              <p className="font-display font-semibold text-[17px] text-[#1B231E]">Aucun luminaire trouvé</p>
+              <p className="font-display font-semibold text-[17px] text-[color:var(--ink)]">Aucun luminaire trouvé</p>
               <button
                 type="button"
                 onClick={() => {
@@ -577,14 +577,14 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
             <div className="space-y-10 sm:space-y-12">
               {groups.map(([cat, list]) => (
                 <div key={cat}>
-                  <div className="flex items-baseline justify-between gap-3 border-b border-[#1B231E]/10 pb-2.5">
-                    <h3 className="border-l-[3px] border-[var(--coral)] pl-3 font-display font-semibold text-[19px] sm:text-[22px] tracking-[-0.015em] text-[#1B231E] truncate">
+                  <div className="flex items-baseline justify-between gap-3 border-b border-[color:var(--ink)]/10 pb-2.5">
+                    <h3 className="border-l-[3px] border-[var(--coral)] pl-3 font-display font-semibold text-[19px] sm:text-[22px] tracking-[-0.015em] text-[color:var(--ink)] truncate">
                       {cat}
                     </h3>
                     <button
                       type="button"
                       onClick={() => setSelectedCat(cat)}
-                      className="shrink-0 text-[13px] font-medium text-[#1E3328] hover:text-[var(--coral-deep)] cursor-pointer"
+                      className="shrink-0 text-[13px] font-medium text-[color:var(--sage-deep)] hover:text-[var(--coral-deep)] cursor-pointer"
                     >
                       Tout voir ({list.length}) →
                     </button>

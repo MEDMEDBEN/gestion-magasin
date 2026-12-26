@@ -1,3 +1,4 @@
+import { SiteAppearance, useCatalog } from '../data/storefront';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HERO_MEDIA, KIT_PIECES, KitPiece } from '../data/catalog';
 
@@ -100,6 +101,12 @@ function buildLoupeImgStyle(cropX: number, cropY: number, zoomH: number): React.
 /// l'écran ; la photo glisse seule de gauche à droite (et se fait défiler au
 /// doigt) pour montrer tous les luminaires ; texte et boutons en bas.
 export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExploreConcept }) => {
+  // Textes réglables dans le logiciel (2026-12-26) ; sinon ceux d'origine.
+  const hero: SiteAppearance['hero'] = useCatalog().settings.appearance?.hero ?? {};
+  const title = hero.title?.trim() || TITLE;
+  const lead = hero.lead?.trim() || LEAD;
+  const ownBenefits = (hero.benefits ?? []).map((b) => b.trim()).filter(Boolean);
+  const benefits = ownBenefits.length ? ownBenefits : HERO_BENEFITS;
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneBoxRef = useRef<HTMLDivElement>(null);
   const bgPlaneRef = useRef<HTMLDivElement>(null);
@@ -372,18 +379,18 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
           {!introDone && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 anim-flicker px-4 text-center">
               <div className="relative">
-                <span className="font-display font-extrabold text-[clamp(30px,7vw,68px)] tracking-[0.06em] text-[#C29B52] absolute inset-0 translate-x-[4px] opacity-40 whitespace-nowrap" aria-hidden="true">
+                <span className="font-display font-extrabold text-[clamp(30px,7vw,68px)] tracking-[0.06em] text-[color:var(--gold)] absolute inset-0 translate-x-[4px] opacity-40 whitespace-nowrap" aria-hidden="true">
                   LOOKMAN ELEC
                 </span>
                 <span className="font-display font-extrabold text-[clamp(30px,7vw,68px)] tracking-[0.06em] text-[#EEF1ED] relative whitespace-nowrap">
                   LOOKMAN ELEC
                 </span>
               </div>
-              <span className="mono-soft text-[11px] tracking-[0.22em] text-[#3F5A4A]">ÉCLAIRAGE ARCHITECTURAL · ORAN</span>
+              <span className="mono-soft text-[11px] tracking-[0.22em] text-[color:var(--sage)]">ÉCLAIRAGE ARCHITECTURAL · ORAN</span>
             </div>
           )}
           <div
-            className="absolute bottom-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#3F5A4A] via-[#C29B52] to-[#DFC07C] origin-left transition-transform duration-300"
+            className="absolute bottom-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[color:var(--sage)] via-[color:var(--gold)] to-[color:var(--gold-bright)] origin-left transition-transform duration-300"
             style={{ transform: introDone ? 'scaleX(1)' : 'scaleX(0.75)' }}
           />
         </div>
@@ -448,14 +455,14 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
                       >
                         <span
                           style={{ width: `${LOUPE_SIZE}px`, height: `${LOUPE_SIZE}px`, borderColor: isActive ? 'rgba(240, 212, 141, 0.95)' : 'rgba(223, 192, 124, 0.65)' }}
-                          className="relative rounded-full overflow-hidden border shrink-0 bg-[#1B231E]"
+                          className="relative rounded-full overflow-hidden border shrink-0 bg-[color:var(--ink)]"
                           aria-hidden="true"
                         >
                           <img src={HERO_MEDIA.portrait} alt="" style={buildLoupeImgStyle(c.cropX, c.cropY, c.zoomH)} />
                         </span>
                         <span className={`flex flex-col leading-tight ${c.align === 'right' ? 'text-right' : 'text-left'}`}>
-                          <span className="font-display text-[12.5px] font-semibold tracking-[0.01em] text-[#F7F8F6] whitespace-nowrap">{piece.label}</span>
-                          <span className="text-[10.5px] text-[#DFC07C] whitespace-nowrap mt-0.5">{piece.code}</span>
+                          <span className="font-display text-[12.5px] font-semibold tracking-[0.01em] text-[color:var(--surface)] whitespace-nowrap">{piece.label}</span>
+                          <span className="text-[10.5px] text-[color:var(--gold-bright)] whitespace-nowrap mt-0.5">{piece.code}</span>
                         </span>
                       </button>
                     );
@@ -483,8 +490,8 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
                   ← Faites glisser la photo · touchez un luminaire →
                 </p>
               )}
-              <h1 className="font-display font-semibold text-[clamp(23px,2.5vw,36px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E]">{TITLE}</h1>
-              <p className="mt-1.5 text-[14px] lg:text-[15px] leading-[1.48] text-[#35433B] max-w-[64ch]">{LEAD}</p>
+              <h1 className="font-display font-semibold text-[clamp(23px,2.5vw,36px)] leading-[1.08] tracking-[-0.025em] text-[color:var(--ink)]">{title}</h1>
+              <p className="mt-1.5 text-[14px] lg:text-[15px] leading-[1.48] text-[color:var(--ink)] max-w-[64ch]">{lead}</p>
               <div className="mt-4 flex items-center justify-center gap-3 w-full max-w-[340px] md:w-auto md:max-w-none">
                 <button
                   type="button"
@@ -492,17 +499,17 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
                   style={{ boxShadow: '0 10px 24px -8px rgba(30, 51, 40, 0.55), 0 0 0 1px rgba(223, 192, 124, 0.45)' }}
                   className="btn-sage flex-1 md:flex-none min-h-[46px] md:min-h-0"
                 >
-                  Boutique
+                  {hero.primaryButton?.trim() || 'Boutique'}
                 </button>
                 <button type="button" onClick={onExploreConcept} style={{ boxShadow: '0 8px 20px -10px rgba(27, 35, 30, 0.2)' }} className="btn-outline-calm flex-1 md:flex-none min-h-[46px] md:min-h-0">
-                  À propos
+                  {hero.secondaryButton?.trim() || 'À propos'}
                 </button>
               </div>
-              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11.5px] md:text-[12px] text-[#536058]">
-                {HERO_BENEFITS.map((label, idx) => (
+              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11.5px] md:text-[12px] text-[color:var(--mid)]">
+                {benefits.map((label, idx) => (
                   <React.Fragment key={label}>
                     {idx > 0 && (
-                      <span aria-hidden="true" className="text-[#C29B52]">
+                      <span aria-hidden="true" className="text-[color:var(--gold)]">
                         ·
                       </span>
                     )}
@@ -516,23 +523,23 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
 
       {spec && (
         <div data-spec-card style={specStyle} role="dialog" aria-label={spec.piece.label} className="fixed z-50 w-[288px] panel-glass p-5 anim-sheet-up">
-          <div className="flex items-center justify-between gap-3 mb-3 pb-2.5 border-b border-[#1B231E]/10">
+          <div className="flex items-center justify-between gap-3 mb-3 pb-2.5 border-b border-[color:var(--ink)]/10">
             <div className="min-w-0">
-              <h2 className="font-display text-[15px] font-semibold text-[#1B231E] truncate">{spec.piece.label}</h2>
-              <p className="text-[11.5px] font-medium text-[#1E3328]">{spec.piece.code}</p>
+              <h2 className="font-display text-[15px] font-semibold text-[color:var(--ink)] truncate">{spec.piece.label}</h2>
+              <p className="text-[11.5px] font-medium text-[color:var(--sage-deep)]">{spec.piece.code}</p>
             </div>
             <button
               type="button"
               onClick={() => setSpec(null)}
               aria-label="Fermer la fiche"
-              className="w-8 h-8 flex items-center justify-center rounded-full bg-[#EAECE9] text-[#536058] hover:text-[#1B231E] transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-[color:var(--bg)] text-[color:var(--mid)] hover:text-[color:var(--ink)] transition-colors cursor-pointer shrink-0"
             >
               ×
             </button>
           </div>
-          <ul className="divide-y divide-[#1B231E]/8">
+          <ul className="divide-y divide-[color:var(--ink)]/8">
             {spec.piece.specs.map((line, i) => (
-              <li key={i} className="py-2 text-[12.5px] leading-[1.45] text-[#1B231E]">
+              <li key={i} className="py-2 text-[12.5px] leading-[1.45] text-[color:var(--ink)]">
                 {line}
               </li>
             ))}

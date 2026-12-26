@@ -6,6 +6,7 @@ import '../../../core/error/api_exception.dart';
 import '../../../core/money.dart';
 import '../data/site_api.dart';
 import '../data/site_shop_api.dart';
+import 'site_appearance_card.dart';
 import 'site_theme.dart';
 import 'site_widgets.dart';
 
@@ -592,6 +593,9 @@ class _SiteSettingsTabState extends ConsumerState<SiteSettingsTab> {
     return ListView(
       padding: EdgeInsets.fromLTRB(widget.margin, 8, widget.margin, 32),
       children: [
+        // Couleurs et textes de la photo d'accueil (2026-12-26) ; enregistrés
+        // à part, par leur propre bouton.
+        SiteAppearanceCard(settings: settings.value!),
         _card(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

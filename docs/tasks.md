@@ -4,6 +4,12 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site + logiciel : apparence réglable (palette et textes de la photo d'accueil) — 2026-12-26 (MEDMEDBEN, Claude)
+- Serveur : `SiteSettings.appearance` (Json, migration `20261226150000_site_appearance`) ; `SiteAppearanceDto` = `colors` (8 couleurs facultatives, **#RRGGBB seulement**, clés inconnues refusées) + `hero` (titre ≤120, sous-titre ≤300, 2 boutons ≤40, 6 petites lignes ≤40). PUT `/site/admin/settings` (admin) ; `null` = retour à l'origine. Public : `GET /storefront/settings` → `appearance` filtré (`SiteShopService.publicAppearance`). Test : `site-appearance.spec.ts` (4).
+- Site : les couleurs passent par des variables CSS (`--bg`, `--surface`, `--sage-deep`, `--coral`, `--gold`, `--ink`, `--mid`, `--panel`, nuances déduites par `color-mix`) ; ~350 couleurs en dur des composants remplacées par ces variables ; `applyAppearance` les pose au chargement. Photo d'accueil : titre, sous-titre, boutons, petites lignes lus de `appearance.hero` (sinon textes d'origine).
+- Logiciel : Site › Réglages › carte « Apparence du site » (`site_appearance_card.dart`) : aperçu en direct, 8 couleurs (pastilles + code libre, retour à l'origine), textes de la photo d'accueil, bouton « Enregistrer l'apparence ».
+- Vérifié : backend jest 202/202, `tsc` backend 0 ; site `tsc` 0 + `npm run build` OK. **App Flutter non compilée** (SDK absent de la session cloud) : à vérifier par `flutter analyze` / build. Migration non jouée en local.
+
 ### Site : téléphone un peu plus dense — 2026-12-26 (MEDMEDBEN, Claude)
 - Classe `.m-compact` (`index.css`) : `zoom: 0.93` sous 640 px, posée sur les blocs de contenu (boutique, tendances, bande de services, zones de l'accueil, « En place », fiche produit, suggestions, pied de page). Photo d'accueil, barre du haut, barre d'achat fixe, aperçu rapide et zoom photo non réduits (éléments fixes). Ordinateur inchangé. L'aperçu rapide est sorti de la `<section>` boutique pour rester hors du zoom.
 - Vérifié : `tsc` 0, `npm run build` OK. Poussé sur develop.

@@ -78,15 +78,15 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
   return (
     <section
       id="concept"
-      className="m-compact scroll-mt-20 relative w-full max-w-[1200px] mx-auto py-12 sm:py-18 px-4 sm:px-10 border-t border-[#1B231E]/10 overflow-x-clip"
+      className="m-compact scroll-mt-20 relative w-full max-w-[1200px] mx-auto py-12 sm:py-18 px-4 sm:px-10 border-t border-[color:var(--ink)]/10 overflow-x-clip"
     >
       {/* En-tête minimaliste : titre + pilules simples */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-5">
-        <h2 className="font-display font-semibold text-[clamp(22px,2.8vw,34px)] leading-[1.1] tracking-[-0.025em] text-[#1B231E]">
+        <h2 className="font-display font-semibold text-[clamp(22px,2.8vw,34px)] leading-[1.1] tracking-[-0.025em] text-[color:var(--ink)]">
           Le système en place
         </h2>
 
-        <div className="inline-flex items-center gap-1 p-1 bg-[#F7F8F6] border border-[#1B231E]/10 rounded-full self-start sm:self-auto">
+        <div className="inline-flex items-center gap-1 p-1 bg-[color:var(--surface)] border border-[color:var(--ink)]/10 rounded-full self-start sm:self-auto">
           {(['Tout', 'Chambre', 'Salon'] as RoomFilter[]).map((tab) => {
             const active = roomFilter === tab;
             return (
@@ -96,8 +96,8 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
                 onClick={() => handleFilterChange(tab)}
                 className={`px-4 min-h-[34px] font-display text-[12.5px] font-medium rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[#1E3328] text-[#F7F8F6]'
-                    : 'text-[#536058] hover:text-[#1B231E]'
+                    ? 'bg-[color:var(--sage-deep)] text-[color:var(--surface)]'
+                    : 'text-[color:var(--mid)] hover:text-[color:var(--ink)]'
                 }`}
               >
                 {tab === 'Tout' ? 'Tout' : `${tab}s`}
@@ -146,7 +146,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
               type="button"
               onClick={() => goTo(safeIdx - 1)}
               aria-label="Photo précédente"
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#F7F8F6]/92 backdrop-blur-md border border-white/75 text-[#1B231E] hover:bg-[#1E3328] hover:text-[#F7F8F6] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[color:var(--surface)]/92 backdrop-blur-md border border-white/75 text-[color:var(--ink)] hover:bg-[color:var(--sage-deep)] hover:text-[color:var(--surface)] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -154,7 +154,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
               type="button"
               onClick={() => goTo(safeIdx + 1)}
               aria-label="Photo suivante"
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#F7F8F6]/92 backdrop-blur-md border border-white/75 text-[#1B231E] hover:bg-[#1E3328] hover:text-[#F7F8F6] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[color:var(--surface)]/92 backdrop-blur-md border border-white/75 text-[color:var(--ink)] hover:bg-[color:var(--sage-deep)] hover:text-[color:var(--surface)] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
             >
               <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -164,10 +164,10 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
         {/* Barre simple sous la photo : modèle + points + bouton discret */}
         <div className="mt-4 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[12px] font-medium text-[#1E3328]">
+            <span className="text-[12px] font-medium text-[color:var(--sage-deep)]">
               {current.room} · {current.metric}
             </span>
-            <h3 className="font-display font-semibold text-[16px] sm:text-[18px] text-[#1B231E] truncate">
+            <h3 className="font-display font-semibold text-[16px] sm:text-[18px] text-[color:var(--ink)] truncate">
               {current.title}
             </h3>
           </div>
@@ -185,8 +185,8 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
                     aria-selected={active}
                     className={`h-2 rounded-full transition-all cursor-pointer ${
                       active
-                        ? 'w-6 bg-[#1E3328]'
-                        : 'w-2 bg-[#1B231E]/20 hover:bg-[#1B231E]/40'
+                        ? 'w-6 bg-[color:var(--sage-deep)]'
+                        : 'w-2 bg-[color:var(--ink)]/20 hover:bg-[color:var(--ink)]/40'
                     }`}
                   />
                 );
