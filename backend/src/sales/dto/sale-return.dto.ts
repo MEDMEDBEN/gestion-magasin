@@ -23,6 +23,10 @@ import { ClientMutationId } from '../../common/idempotency';
 import { ClientGeneratedId, IsCanonicalUuid } from '../../common/validation';
 import { MAX_MONEY } from './sale.dto';
 
+/// Texte saisi : espaces retirés, vide → absent.
+const trimOrUndefined = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() || undefined : value;
+
 /// Retour client (P1 bis n°21l) : des lignes d'UNE vente reviennent.
 /// `ESPECES` : l'argent sort de la caisse ouverte de celui qui enregistre ;
 /// `DETTE` : le reste dû de la vente (vente à crédit) baisse du TTC rendu.
@@ -117,6 +121,27 @@ export class CreateFreeReturnDto {
   @MaxLength(300)
   @IsOptional()
   reason?: string;
+
+  /// Client du retour (décision MEDMEDBEN du 2026-12-26) : choisi dans la
+  /// liste, OU saisi (nom, téléphone). Pour le bon seulement.
+  @ApiPropertyOptional({ description: 'Client choisi dans la liste.' })
+  @IsOptional()
+  @IsCanonicalUuid()
+  customerId?: string;
+
+  @ApiPropertyOptional({ description: 'Nom saisi (client hors liste).' })
+  @Transform(trimOrUndefined)
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  customerName?: string;
+
+  @ApiPropertyOptional({ description: 'Téléphone saisi (client hors liste).' })
+  @Transform(trimOrUndefined)
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  customerPhone?: string;
 }
 
 export class SaleReturnLineDto {
@@ -151,6 +176,10 @@ export class SaleReturnDto {
     description: 'Retour annulé par l’admin : il ne compte plus nulle part.',
   })
   cancelledAt!: Date | null;
+  @ApiProperty({ nullable: true, description: 'Client d’un retour libre.' })
+  customerId!: string | null;
+  @ApiProperty({ nullable: true }) customerName!: string | null;
+  @ApiProperty({ nullable: true }) customerPhone!: string | null;
   @ApiProperty({ type: [SaleReturnLineDto] }) lines!: SaleReturnLineDto[];
 }
 
@@ -180,6 +209,7 @@ export class SaleReturnHistoryDto {
   @ApiProperty({ nullable: true }) saleNumber!: string | null;
   @ApiProperty({ nullable: true }) saleInvoiceNumber!: string | null;
   @ApiProperty({ nullable: true }) customerName!: string | null;
+  @ApiProperty({ nullable: true }) customerPhone!: string | null;
   @ApiProperty() userName!: string;
   @ApiProperty({ enum: REFUND_METHODS }) refundMethod!: string;
   @ApiProperty() totalTtc!: number;
