@@ -4,6 +4,10 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : « En promo » et rayons en bascule — 2026-12-26 (MEDMEDBEN, Claude)
+- `ShopSection.tsx` : la pastille « N en promo » de l'en-tête active ET désactive le filtre promo (pleine + croix quand active), synchronisée avec la case du panneau Filtres ; un 2e clic sur le rayon actif revient à « Tout ».
+- Vérifié : `tsc` 0, `npm run build` OK. Poussé sur develop.
+
 ### Site : nouvelle typographie (serif pour les titres) — 2026-12-26 (MEDMEDBEN, Claude)
 - Sur le modèle envoyé par MEDMEDBEN : titres (h1–h4) et noms d'articles en **Gelasio** (serif proche de Georgia, graisse 500, classe `.font-heading`) ; textes, boutons, prix et libellés en **Assistant** (`--font-display` et `--font-body`). Space Grotesk et Plus Jakarta Sans retirés du chargement Google Fonts (`index.html`).
 - Vérifié : `tsc` 0, `npm run build` OK. Poussé directement sur develop (règle « push direct » de MEDMEDBEN du 2026-12-26).

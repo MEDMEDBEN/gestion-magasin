@@ -260,7 +260,8 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       <button
         key={cat}
         type="button"
-        onClick={() => setSelectedCat(cat)}
+        // Bascule (2026-12-26) : un 2e clic sur le rayon actif revient à « Tout ».
+        onClick={() => setSelectedCat(active && cat !== 'Tout' ? 'Tout' : cat)}
         aria-pressed={active}
         className={
           side
@@ -358,8 +359,18 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                 <span className="rounded-full bg-[#F7F8F6] border border-[#1B231E]/10 px-2.5 py-1">{products.length} références</span>
                 <span className="rounded-full bg-[#F7F8F6] border border-[#1B231E]/10 px-2.5 py-1">{CATEGORIES.length - 1} rayons</span>
                 {promoCount > 0 && (
-                  <button type="button" onClick={() => setPromoOnly(true)} className="rounded-full bg-[var(--coral-tint)] text-[var(--coral-deep)] font-semibold px-2.5 py-1 cursor-pointer">
+                  <button
+                    type="button"
+                    onClick={() => setPromoOnly((v) => !v)}
+                    aria-pressed={promoOnly}
+                    className={`inline-flex items-center gap-1.5 rounded-full font-semibold px-2.5 py-1 cursor-pointer transition-colors ${
+                      promoOnly
+                        ? 'bg-[var(--coral)] text-white'
+                        : 'bg-[var(--coral-tint)] text-[var(--coral-deep)] hover:bg-[var(--coral)]/20'
+                    }`}
+                  >
                     {promoCount} en promo
+                    {promoOnly && <X className="w-3 h-3" aria-hidden="true" />}
                   </button>
                 )}
               </>
