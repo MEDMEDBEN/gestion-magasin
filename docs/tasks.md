@@ -4,6 +4,10 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : nouvelle typographie (serif pour les titres) — 2026-12-26 (MEDMEDBEN, Claude)
+- Sur le modèle envoyé par MEDMEDBEN : titres (h1–h4) et noms d'articles en **Gelasio** (serif proche de Georgia, graisse 500, classe `.font-heading`) ; textes, boutons, prix et libellés en **Assistant** (`--font-display` et `--font-body`). Space Grotesk et Plus Jakarta Sans retirés du chargement Google Fonts (`index.html`).
+- Vérifié : `tsc` 0, `npm run build` OK. Poussé directement sur develop (règle « push direct » de MEDMEDBEN du 2026-12-26).
+
 ### Site : fiche produit rangée (caractéristiques avant l'achat, espacements) — 2026-12-26 (MEDMEDBEN, Claude)
 - `ProductDetailPage.tsx` : ordre du bloc d'achat = catégorie, nom, prix, résumé, **Caractéristiques** (6 lignes + « Voir les N caractéristiques »), couleurs, Acheter + formulaire, WhatsApp/Partager, engagements sous un filet. Les tuiles « points clés » et la carte « Fiche technique » du bas sont remplacées par ce bloc.
 - Bas de page : description seule, pleine largeur (titre à gauche, texte à 68 caractères par ligne max) ; grand espace puis filet avant « Complétez votre installation ».

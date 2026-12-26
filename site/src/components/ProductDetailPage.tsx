@@ -487,7 +487,7 @@ function AutoCarousel({ items, onOpen }: { items: Product[]; onOpen: (p: Product
             </div>
             <div className="p-3.5 sm:p-4">
               <p className="text-[11px] uppercase tracking-[0.1em] text-[#1E3328] truncate">{p.category}</p>
-              <p className="mt-1 font-display font-semibold text-[14.5px] text-[#1B231E] line-clamp-2">{p.name}</p>
+              <p className="mt-1 font-heading font-semibold text-[14.5px] text-[#1B231E] line-clamp-2">{p.name}</p>
               <p className="mt-2 flex items-baseline gap-2">
                 <span className="num-soft text-[15px] text-[#1E3328]">{formatDA(p.price)}</span>
                 {p.oldPrice ? <span className="text-[12px] text-[#536058]/70 line-through">{formatDA(p.oldPrice)}</span> : null}

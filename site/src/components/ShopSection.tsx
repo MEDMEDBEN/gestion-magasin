@@ -206,7 +206,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[11px] uppercase tracking-[0.08em] text-[#1E3328] font-medium">{product.category}</p>
-              <button type="button" onClick={() => onOpenProduct(product)} className="mt-0.5 font-display text-[14.5px] sm:text-[17px] font-semibold text-[#1B231E] hover:text-[#1E3328] text-left cursor-pointer line-clamp-2">
+              <button type="button" onClick={() => onOpenProduct(product)} className="mt-0.5 font-heading text-[14.5px] sm:text-[17px] font-semibold text-[#1B231E] hover:text-[#1E3328] text-left cursor-pointer line-clamp-2">
                 {product.name}
               </button>
               <p className="hidden sm:block mt-1 text-[13px] text-[#536058] line-clamp-1">{product.summary}</p>
@@ -238,7 +238,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           <button
             type="button"
             onClick={() => onOpenProduct(product)}
-            className={`mt-1 font-display leading-snug font-semibold text-[#1B231E] hover:text-[#1E3328] transition-colors text-left cursor-pointer line-clamp-2 ${big ? 'text-[17px] sm:text-[19px]' : 'text-[14px] sm:text-[16px]'}`}
+            className={`mt-1 font-heading leading-snug font-semibold text-[#1B231E] hover:text-[#1E3328] transition-colors text-left cursor-pointer line-clamp-2 ${big ? 'text-[17px] sm:text-[19px]' : 'text-[14px] sm:text-[16px]'}`}
           >
             {product.name}
           </button>

@@ -182,7 +182,7 @@ function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onA
         )}
       </button>
       <div className="p-3 sm:p-4 flex flex-col gap-2 flex-1">
-        <button type="button" onClick={onOpen} className="text-left font-display font-semibold text-[14px] sm:text-[15px] leading-snug line-clamp-2 cursor-pointer hover:text-[#1E3328]">
+        <button type="button" onClick={onOpen} className="text-left font-heading font-semibold text-[14px] sm:text-[15px] leading-snug line-clamp-2 cursor-pointer hover:text-[#1E3328]">
           {p.name}
         </button>
         {/* Prix sur une ligne ; bouton sous le prix sur téléphone (2026-12-26). */}

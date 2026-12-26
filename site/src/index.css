@@ -24,9 +24,20 @@
   --hair: rgba(27, 35, 30, 0.11);
   --hair-light: rgba(255, 255, 255, 0.85);
   --ease-calm: cubic-bezier(0.16, 1, 0.3, 1);
-  --font-display: 'Space Grotesk', sans-serif;
-  --font-body: 'Plus Jakarta Sans', sans-serif;
+  /* Typographie (2026-12-26, sur le modèle fourni par MEDMEDBEN) : titres et
+     noms d'articles en serif élégant (Gelasio, proche de Georgia) ; tout le
+     reste — textes, boutons, prix, libellés — en sans-serif humaniste (Assistant). */
+  --font-heading: 'Gelasio', Georgia, 'Times New Roman', serif;
+  --font-display: 'Assistant', system-ui, sans-serif;
+  --font-body: 'Assistant', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+}
+
+/* Titres en serif : graisse moyenne et approche neutre, quelles que soient les
+   classes posées dessus (pensées pour l'ancienne police). */
+h1, h2, h3, h4, .font-heading {
+  font-weight: 500 !important;
+  letter-spacing: -0.005em !important;
 }
 
 @layer base {
@@ -54,10 +65,12 @@
     max-width: 100%;
   }
 
-  h1, h2, h3, h4, .font-display {
+  .font-display {
     font-family: var(--font-display);
+  }
+  h1, h2, h3, h4, .font-heading {
+    font-family: var(--font-heading);
     text-wrap: balance;
-    letter-spacing: -0.025em;
   }
 
   .num-soft {
