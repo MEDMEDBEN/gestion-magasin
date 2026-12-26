@@ -1,25 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #eaece9;
-  --surface: #f7f8f6;
-  --surface-soft: #e2e6e1;
-  --sage: #3F5A4A;
-  --sage-deep: #1E3328;
-  --sage-tint: rgba(63, 90, 74, 0.14);
-  --gold: #c29b52;
-  --gold-bright: #dfc07c;
-  --gold-deep: #967231;
-  /* Accent corail (2026-12-26, demande MEDMEDBEN : un site plus vivant) :
-     UNE seule couleur en plus, gardée pour ce qui doit attirer l'œil —
-     bouton Acheter, promos, nouveautés, repères de section. */
-  --coral: #e2603f;
-  --coral-deep: #c9472a;
-  --coral-tint: rgba(226, 96, 63, 0.12);
-  --ink: #1b231e;
+  /* Palette (2026-12-26) : 8 couleurs de base, réglables depuis le logiciel
+     (Site › Réglages › Apparence, appliquées par `applyAppearance`) ; les
+     nuances se déduisent des couleurs de base. */
+  --bg: #eaece9;            /* fond */
+  --surface: #f7f8f6;       /* cartes, panneaux clairs */
+  --sage-deep: #1e3328;     /* principale : boutons, sélection */
+  --coral: #e2603f;         /* accent : Acheter, promos, repères */
+  --gold: #c29b52;          /* secondaire : filets, détails */
+  --ink: #1b231e;           /* texte */
+  --mid: #536058;           /* texte secondaire */
+  --panel: #212b25;         /* pied de page, panneaux sombres */
+  --surface-soft: color-mix(in srgb, var(--bg) 88%, var(--ink));
+  --sage: color-mix(in srgb, var(--sage-deep) 75%, white);
+  --sage-tint: color-mix(in srgb, var(--sage) 14%, transparent);
+  --gold-bright: color-mix(in srgb, var(--gold) 70%, white);
+  --gold-deep: color-mix(in srgb, var(--gold) 78%, black);
+  --coral-deep: color-mix(in srgb, var(--coral) 84%, black);
+  --coral-tint: color-mix(in srgb, var(--coral) 12%, transparent);
   --obsidian: #242f28;
-  --mid: #536058;
-  --panel: #212b25;
   --panel-ink: #f4f6f4;
   --hair: rgba(27, 35, 30, 0.11);
   --hair-light: rgba(255, 255, 255, 0.85);
@@ -139,7 +139,7 @@ h1, h2, h3, h4, .font-heading {
 }
 
 .btn-obsidian:hover {
-  background-color: #13221A;
+  background-color: color-mix(in srgb, var(--sage-deep) 85%, black);
   box-shadow: 0 10px 20px -8px rgba(30, 51, 40, 0.55);
   transform: translateY(-1px);
 }
@@ -168,7 +168,7 @@ h1, h2, h3, h4, .font-heading {
 }
 
 .btn-sage:hover {
-  background-color: #13221A;
+  background-color: color-mix(in srgb, var(--sage-deep) 85%, black);
   transform: translateY(-1px);
 }
 
@@ -187,7 +187,7 @@ h1, h2, h3, h4, .font-heading {
   font-weight: 600;
   letter-spacing: 0.01em;
   color: #1b231e;
-  background: linear-gradient(135deg, #e5c98a 0%, #c79f55 100%);
+  background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold) 100%);
   border: 1px solid rgba(194, 155, 82, 0.45);
   border-radius: 9999px;
   cursor: pointer;
@@ -212,19 +212,19 @@ h1, h2, h3, h4, .font-heading {
   font-weight: 700;
   letter-spacing: 0.01em;
   color: #fff;
-  background: linear-gradient(135deg, #e8704f 0%, #cf4e2d 100%);
-  border: 1px solid #c9472a;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--coral) 90%, white) 0%, var(--coral-deep) 100%);
+  border: 1px solid var(--coral-deep);
   border-radius: 9999px;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 8px 20px -8px rgba(201, 71, 42, 0.55);
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--coral-deep) 55%, transparent);
   transition: filter 180ms var(--ease-calm), transform 180ms var(--ease-calm), box-shadow 180ms var(--ease-calm);
 }
 
 .btn-coral:hover {
   filter: brightness(1.05);
   transform: translateY(-1px);
-  box-shadow: 0 12px 24px -10px rgba(201, 71, 42, 0.6);
+  box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--coral-deep) 60%, transparent);
 }
 
 .btn-coral:active {

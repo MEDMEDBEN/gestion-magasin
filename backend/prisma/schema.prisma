@@ -1773,6 +1773,9 @@ model SiteSettings {
   shopOrder           String    @default("manual")
   /// Boutique groupée par catégorie (un titre par catégorie).
   shopGrouped         Boolean   @default(false)
+  /// Apparence (2026-12-26) : couleurs du site et textes de la photo
+  /// d'accueil, voir `SiteAppearanceDto`. `null` = apparence d'origine.
+  appearance          Json?
   updatedAt           DateTime  @updatedAt
 }
 

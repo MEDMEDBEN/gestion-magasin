@@ -16,18 +16,18 @@ interface Props {
 export function SiteFooter({ settings, products, onNavigate }: Props) {
   const categories = [...new Set(products.map((p) => String(p.category)))].slice(0, 6);
   const wa = settings.whatsapp?.replace(/[^\d]/g, '').replace(/^0/, '213');
-  const link = 'text-[13px] text-[#CBD7CE] hover:text-[#DFC07C] transition-colors cursor-pointer text-left';
-  const head = 'font-display text-[12px] font-semibold uppercase tracking-[0.14em] text-[#DFC07C] mb-3';
+  const link = 'text-[13px] text-[#CBD7CE] hover:text-[color:var(--gold-bright)] transition-colors cursor-pointer text-left';
+  const head = 'font-display text-[12px] font-semibold uppercase tracking-[0.14em] text-[color:var(--gold-bright)] mb-3';
   return (
-    <footer className="bg-[#212B25] text-[#F4F6F4]">
+    <footer className="bg-[color:var(--panel)] text-[#F4F6F4]">
       <div className="m-compact">
-      <div className="h-[3px] bg-gradient-to-r from-[#1E3328] via-[#C29B52] to-[var(--coral)]" aria-hidden="true" />
+      <div className="h-[3px] bg-gradient-to-r from-[color:var(--sage-deep)] via-[color:var(--gold)] to-[var(--coral)]" aria-hidden="true" />
       <div className="mx-auto max-w-[1320px] px-5 sm:px-10 py-10 sm:py-14 grid grid-cols-2 md:grid-cols-4 gap-8">
         <div className="col-span-2 md:col-span-1">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1" aria-hidden="true">
-              <span className="w-2 h-2 rounded-full bg-[#3F5A4A]" />
-              <span className="w-2 h-2 rounded-full bg-[#DFC07C]" />
+              <span className="w-2 h-2 rounded-full bg-[color:var(--sage)]" />
+              <span className="w-2 h-2 rounded-full bg-[color:var(--gold-bright)]" />
               <span className="w-2 h-2 rounded-full bg-[var(--coral)]" />
             </span>
             <p className="font-display font-semibold text-[16px] tracking-[0.06em]">LOOKMAN ELEC</p>
