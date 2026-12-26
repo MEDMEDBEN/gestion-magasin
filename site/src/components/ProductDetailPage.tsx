@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Banknote,
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock,
+  ChevronDown,
   House,
   MapPin,
   MessageCircle,
   Phone,
+  PhoneCall,
   Share2,
   ShoppingBag,
   Store,
@@ -19,24 +21,27 @@ import {
 } from 'lucide-react';
 import { formatDA, Product } from '../data/catalog';
 import { showCategory, useCatalog } from '../data/storefront';
+import { OrderForm } from './OrderForm';
 
 interface ProductDetailPageProps {
   product: Product;
   onSelectProduct: (p: Product) => void;
-  onAddToCart: (p: Product, qty: number, finish: string) => void;
+  /// Arrivé par un bouton « Acheter » : le formulaire s'ouvre tout de suite.
+  startBuying?: boolean;
   onBackToShop: () => void;
   onHome: () => void;
   onBack: () => void;
 }
 
-/// FICHE PRODUIT (2026-12-24) : mise en page de grand magasin — galerie avec
-/// zoom plein écran, bloc d'achat, fiche technique lisible, suggestions en
-/// carrousel qui défile seul. Tout vient de la fiche du logiciel : rien n'est
-/// affiché s'il n'est pas rempli.
+/// FICHE PRODUIT = LANDING PAGE (2026-12-26, demande MEDMEDBEN) : chaque
+/// article a sa page complète et partageable (/produit/<slug>) où l'on peut
+/// acheter directement, sans panier. Plus compacte : achat, points clés et
+/// fiche technique tiennent en haut ; puis confiance, étapes, suggestions.
+/// Tout vient de la fiche du logiciel : rien n'est affiché s'il n'est pas rempli.
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   product,
   onSelectProduct,
-  onAddToCart,
+  startBuying = false,
   onBackToShop,
   onHome,
   onBack,
@@ -44,6 +49,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const [qty, setQty] = useState(1);
   const [copied, setCopied] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [buying, setBuying] = useState(startBuying);
+  const buyRef = useRef<HTMLDivElement>(null);
   const { products, settings } = useCatalog();
   const variants = product.variants ?? [];
   const [variantIdx, setVariantIdx] = useState(0);
@@ -59,6 +66,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const wa = settings.whatsapp?.replace(/[^\d]/g, '').replace(/^0/, '213');
   const phone = settings.phone ?? settings.whatsapp;
   const saving = product.oldPrice ? product.oldPrice - product.price : 0;
+  const highlights = product.metrics.slice(0, 4);
 
   // Suggestions : associés choisis dans le logiciel, puis même catégorie, puis le reste.
   const suggestions = useMemo(() => {
@@ -78,6 +86,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     ...product.metrics,
   ];
 
+  useEffect(() => {
+    if (startBuying) buyRef.current?.scrollIntoView({ block: 'center' });
+  }, [startBuying]);
+
+  /// « Acheter » de n'importe où sur la page : ouvre le formulaire et y amène.
+  const openBuy = () => {
+    setBuying(true);
+    requestAnimationFrame(() => buyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
+
   const share = async () => {
     const url = window.location.href;
     try {
@@ -96,18 +114,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         `Bonjour, je souhaite commander : ${product.name}${variant ? ` (${variant.name})` : ''} × ${qty} — ${window.location.href}`,
       )}`
     : null;
-  const add = () => onAddToCart(product, qty, variant?.name ?? '');
 
   return (
     <div className="pt-20 sm:pt-24 pb-28 lg:pb-20 w-full overflow-x-clip">
       <div className="px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
         {/* Navigation : retour, fil d'Ariane, Accueil et Boutique à portée de main */}
-        <div className="mb-5 sm:mb-8 flex flex-wrap items-center justify-between gap-3 min-w-0">
+        <div className="mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 shrink-0 h-10 pl-3 pr-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 text-[13px] font-display font-semibold text-[#1B231E] hover:border-[#C29B52] active:scale-95 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 shrink-0 h-10 pl-3 pr-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 text-[13px] font-display font-semibold text-[#1B231E] hover:border-[var(--coral)] active:scale-95 transition cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" /> Retour
             </button>
@@ -130,26 +147,26 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <span className="text-[#1B231E] font-medium truncate">{product.name}</span>
             </nav>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden md:flex items-center gap-2 shrink-0">
             <NavPill icon={House} label="Accueil" onClick={onHome} />
             <NavPill icon={Store} label="Boutique" onClick={onBackToShop} />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 lg:gap-14 items-start">
-          {/* Galerie */}
+        {/* 1 · Haut de page : galerie + achat */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-7 min-w-0">
             <div className="flex flex-col-reverse md:flex-row gap-3">
               {gallery.length > 1 && (
-                <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto md:max-h-[560px] pb-1 md:pb-0 md:w-[84px] shrink-0">
+                <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto md:max-h-[540px] pb-1 md:pb-0 md:w-[76px] shrink-0">
                   {gallery.map((src) => (
                     <button
                       key={src}
                       type="button"
                       onClick={() => setShown(src)}
                       aria-label="Voir cette photo"
-                      className={`shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 bg-white cursor-pointer transition ${
-                        photo === src ? 'border-[#C29B52]' : 'border-[#1B231E]/8 opacity-70 hover:opacity-100'
+                      className={`shrink-0 w-[72px] h-[72px] rounded-xl overflow-hidden border-2 bg-white cursor-pointer transition ${
+                        photo === src ? 'border-[var(--coral)]' : 'border-[#1B231E]/8 opacity-70 hover:opacity-100'
                       }`}
                     >
                       <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="product-photo-fit" />
@@ -157,16 +174,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   ))}
                 </div>
               )}
-              <div className="group relative flex-1 min-w-0 rounded-3xl overflow-hidden border border-[#1B231E]/10 shadow-[0_18px_44px_-22px_rgba(27,35,30,0.22)]">
+              <div className="group relative flex-1 min-w-0 rounded-3xl overflow-hidden border border-[#1B231E]/10 bg-white shadow-[0_18px_44px_-22px_rgba(27,35,30,0.22)]">
                 {photo && (
                   <button type="button" onClick={() => setZoom(true)} className="block w-full cursor-zoom-in" aria-label="Agrandir la photo">
                     <img src={photo} alt={product.name} referrerPolicy="no-referrer" className="product-photo" />
                   </button>
                 )}
                 <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none">
-                  {product.promoPercent ? (
-                    <span className="rounded-full bg-[#C29B52] px-2.5 py-1 text-[11.5px] font-semibold text-white">−{product.promoPercent}%</span>
-                  ) : null}
+                  {product.promoPercent ? <span className="tag-coral">−{product.promoPercent} %</span> : null}
                   {product.badges?.map((b) => (
                     <span key={b} className="rounded-full bg-[#F7F8F6]/95 px-2.5 py-1 text-[11.5px] font-semibold text-[#4E6C58]">{b}</span>
                   ))}
@@ -189,175 +204,201 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
           {/* Bloc d'achat */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 min-w-0">
-            <p className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#9A7A3C]">
-              <span className="h-px w-6 bg-[#C29B52]" />
-              {product.category}
-            </p>
-            <h1 className="mt-2 font-display font-semibold text-[clamp(26px,3vw,38px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E] break-words">
+            <p className="eyebrow">{product.category}</p>
+            <h1 className="mt-2 font-display font-semibold text-[clamp(25px,2.8vw,36px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E] break-words">
               {product.name}
             </h1>
+            {product.summary && (
+              <p className="mt-2.5 text-[14.5px] leading-[1.6] text-[#3E4A43]">{product.summary}</p>
+            )}
 
-            <div className="mt-4 rounded-2xl border border-[#C29B52]/30 bg-gradient-to-br from-[#FBF7EE] to-[#F7F8F6] p-4 sm:p-5">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="num-soft text-[30px] sm:text-[34px] leading-none text-[#1B231E]">{formatDA(product.price)}</span>
-                {product.oldPrice ? (
-                  <span className="text-[16px] text-[#536058]/70 line-through">{formatDA(product.oldPrice)}</span>
-                ) : null}
-              </div>
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="num-soft text-[30px] sm:text-[34px] leading-none text-[#1B231E]">{formatDA(product.price)}</span>
+              {product.oldPrice ? (
+                <span className="text-[16px] text-[#536058]/70 line-through">{formatDA(product.oldPrice)}</span>
+              ) : null}
               {saving > 0 && (
-                <p className="mt-2 text-[13px] font-semibold text-[#9A7A3C]">Vous économisez {formatDA(saving)}</p>
+                <span className="rounded-full bg-[var(--coral-tint)] px-2.5 py-1 text-[12px] font-semibold text-[var(--coral-deep)]">
+                  − {formatDA(saving)}
+                </span>
               )}
             </div>
 
-            {product.summary && (
-              <p className="mt-4 text-[14.5px] sm:text-[15px] leading-[1.6] text-[#3E4A43]">{product.summary}</p>
+            {/* Points clés : les premières caractéristiques, en tuiles compactes */}
+            {highlights.length > 0 && (
+              <dl className="mt-4 grid grid-cols-2 gap-2">
+                {highlights.map((m, i) => (
+                  <div key={`${m.label}-${i}`} className="rounded-xl border border-[#1B231E]/8 bg-white px-3 py-2.5 min-w-0">
+                    <dt className="text-[11px] text-[#536058] truncate">{m.label}</dt>
+                    <dd className="mt-0.5 font-display text-[14px] font-semibold text-[#1B231E] truncate">{m.value}</dd>
+                  </div>
+                ))}
+              </dl>
             )}
 
-            {variants.length > 0 && (
-              <div className="mt-5">
-                <div className="flex items-center justify-between text-[12.5px] mb-2.5">
-                  <span className="text-[#536058]">Couleur / finition</span>
-                  <span className="font-display font-semibold text-[#1B231E]">{variant?.name}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {variants.map((v, i) => (
-                    <button
-                      key={v.name}
-                      type="button"
-                      onClick={() => {
-                        setVariantIdx(i);
-                        setShown(null);
-                      }}
-                      className={`flex items-center gap-2 px-3 min-h-[44px] rounded-xl border text-[12.5px] font-display font-medium transition-colors cursor-pointer ${
-                        i === variantIdx
-                          ? 'border-[#C29B52] bg-[#C29B52]/10 text-[#1B231E]'
-                          : 'border-[#1B231E]/12 bg-[#F7F8F6] text-[#536058] hover:border-[#C29B52]/60'
-                      }`}
-                    >
-                      <span className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15" style={{ backgroundColor: v.hex }} aria-hidden="true" />
-                      {v.name}
-                    </button>
+            {variants.length > 0 && !buying && (
+              <p className="mt-3 flex items-center gap-2 text-[12.5px] text-[#536058]">
+                <span className="inline-flex -space-x-1">
+                  {variants.slice(0, 5).map((v) => (
+                    <span key={v.name} className="w-4 h-4 rounded-full border-2 border-[#EAECE9]" style={{ backgroundColor: v.hex }} aria-hidden="true" />
                   ))}
-                </div>
-              </div>
+                </span>
+                {variants.length} couleur{variants.length > 1 ? 's' : ''} au choix
+              </p>
             )}
 
-            <div className="mt-6 flex items-stretch gap-2.5">
-              <div className="inline-flex items-center h-12 rounded-full border border-[#1B231E]/14 bg-[#F7F8F6]">
-                <button type="button" aria-label="Diminuer la quantité" onClick={() => setQty((q) => Math.max(1, q - 1))} className="w-11 h-full text-[18px] text-[#536058] hover:text-[#1B231E] cursor-pointer">−</button>
-                <span className="num-soft w-7 text-center text-[15px] text-[#1B231E]">{qty}</span>
-                <button type="button" aria-label="Augmenter la quantité" onClick={() => setQty((q) => Math.min(99, q + 1))} className="w-11 h-full text-[18px] text-[#536058] hover:text-[#1B231E] cursor-pointer">+</button>
-              </div>
-              <button type="button" onClick={add} className="flex-1 h-12 btn-sage text-[14px]">
-                <ShoppingBag className="w-4 h-4" /> Ajouter au panier · {formatDA(product.price * qty)}
+            <div ref={buyRef} className="mt-5 scroll-mt-28">
+              <button
+                type="button"
+                onClick={() => (buying ? setBuying(false) : openBuy())}
+                aria-expanded={buying}
+                className="btn-coral w-full min-h-[52px] text-[15px]"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                Acheter maintenant
+                <ChevronDown className={`w-4 h-4 transition-transform ${buying ? 'rotate-180' : ''}`} />
               </button>
+              <AnimatePresence initial={false}>
+                {buying && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <div className="pt-3">
+                      <OrderForm
+                        product={product}
+                        variantIdx={variantIdx}
+                        onVariant={(i) => {
+                          setVariantIdx(i);
+                          setShown(null);
+                        }}
+                        qty={qty}
+                        onQty={setQty}
+                      />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
               {waOrder ? (
-                <a href={waOrder} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#1F8A4C] text-white text-[13px] font-display font-semibold hover:bg-[#19733F] transition">
-                  <MessageCircle className="w-4 h-4" /> Commander sur WhatsApp
+                <a href={waOrder} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 h-10 rounded-full bg-[#1F8A4C] text-white text-[12.5px] font-display font-semibold hover:bg-[#19733F] transition">
+                  <MessageCircle className="w-4 h-4" /> WhatsApp
                 </a>
               ) : (
-                <button type="button" onClick={onBackToShop} className="inline-flex items-center justify-center gap-2 h-11 rounded-full border border-[#1B231E]/14 bg-white text-[13px] font-display font-semibold text-[#1B231E] hover:border-[#C29B52] transition cursor-pointer">
-                  <Store className="w-4 h-4" /> Continuer mes achats
+                <button type="button" onClick={onBackToShop} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#1B231E]/14 bg-white text-[12.5px] font-display font-semibold text-[#1B231E] hover:border-[#4E6C58] transition cursor-pointer">
+                  <Store className="w-4 h-4" /> Voir la boutique
                 </button>
               )}
-              <button type="button" onClick={share} className="inline-flex items-center justify-center gap-2 h-11 rounded-full border border-[#1B231E]/14 bg-white text-[13px] font-display font-semibold text-[#1B231E] hover:border-[#C29B52] transition cursor-pointer">
+              <button type="button" onClick={share} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#1B231E]/14 bg-white text-[12.5px] font-display font-semibold text-[#1B231E] hover:border-[#4E6C58] transition cursor-pointer">
                 {copied ? <Check className="w-4 h-4 text-[#4E6C58]" /> : <Share2 className="w-4 h-4" />}
                 {copied ? 'Lien copié' : 'Partager'}
               </button>
             </div>
 
-            {/* Engagements */}
-            <ul className="mt-6 grid grid-cols-2 gap-2.5">
-              <Pledge icon={Banknote} title="Paiement à la livraison" text="Vous payez à réception" />
+            {/* Engagements en une ligne */}
+            <ul className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <Pledge icon={Banknote} text="Paiement à la livraison" />
               <Pledge
                 icon={Truck}
-                title="Livraison à domicile"
-                text={settings.freeShippingFrom ? `Offerte dès ${formatDA(settings.freeShippingFrom)}` : 'Partout où nous livrons'}
+                text={settings.freeShippingFrom ? `Livraison offerte dès ${formatDA(settings.freeShippingFrom)}` : 'Livraison à domicile'}
               />
-              {phone && <Pledge icon={Phone} title="Conseil d’expert" text={phone} href={`tel:${phone.replace(/\s/g, '')}`} />}
-              {settings.hours && <Pledge icon={Clock} title="Horaires" text={settings.hours} />}
+              <Pledge icon={PhoneCall} text="Appel de confirmation" />
             </ul>
           </div>
         </div>
 
-        {/* Fiche technique + description */}
-        <section className="mt-14 sm:mt-20 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
-          <div className="lg:col-span-7 rounded-3xl border border-[#1B231E]/10 bg-white overflow-hidden">
-            <SectionHead kicker="Caractéristiques" title="Fiche technique" />
-            <dl>
+        {/* 2 · Présentation + fiche technique, dans une seule carte */}
+        <section className="mt-12 sm:mt-16 rounded-3xl border border-[#1B231E]/10 bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-2">
+          {(description || product.summary) && (
+            <div className="p-5 sm:p-8 border-b lg:border-b-0 lg:border-r border-[#1B231E]/8">
+              <p className="eyebrow">Présentation</p>
+              <h2 className="mt-2 font-display text-[21px] sm:text-[24px] font-semibold text-[#1B231E]">Pourquoi le choisir</h2>
+              <p className="mt-3 text-[14.5px] leading-[1.7] text-[#3E4A43] whitespace-pre-line break-words">
+                {description || product.summary}
+              </p>
+            </div>
+          )}
+          <div className={`p-5 sm:p-8 ${description || product.summary ? '' : 'lg:col-span-2'}`}>
+            <p className="eyebrow">Caractéristiques</p>
+            <h2 className="mt-2 font-display text-[21px] sm:text-[24px] font-semibold text-[#1B231E]">Fiche technique</h2>
+            <dl className="mt-3 divide-y divide-[#1B231E]/8">
               {specs.map((m, i) => (
-                <div key={`${m.label}-${i}`} className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-5 sm:px-7 py-3.5 ${i % 2 ? 'bg-white' : 'bg-[#F7F8F6]'}`}>
+                <div key={`${m.label}-${i}`} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
                   <dt className="text-[13.5px] text-[#536058]">{m.label}</dt>
                   <dd className="text-[14px] font-medium text-[#1B231E] break-words">{m.value}</dd>
                 </div>
               ))}
             </dl>
           </div>
-          <div className="lg:col-span-5 space-y-6">
-            {(description || product.summary) && (
-              <div className="rounded-3xl border border-[#1B231E]/10 bg-white overflow-hidden">
-                <SectionHead kicker="Présentation" title="Description" />
-                <p className="px-5 sm:px-7 pb-6 text-[14.5px] leading-[1.7] text-[#3E4A43] whitespace-pre-line break-words">
-                  {description || product.summary}
-                </p>
-              </div>
-            )}
+        </section>
+
+        {/* 3 · Comment commander : trois étapes, puis rappel d'achat */}
+        <section className="mt-6 sm:mt-8 rounded-3xl bg-[#1B231E] text-[#F4F6F4] p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+          <div className="lg:col-span-7">
+            <p className="eyebrow !text-[#DFC07C]">Commande simple</p>
+            <ol className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                ['Choisissez', 'Couleur et quantité'],
+                ['Vos coordonnées', 'Nom, téléphone, wilaya'],
+                ['On vous appelle', 'Pour confirmer, puis livraison'],
+              ].map(([t, d], i) => (
+                <li key={t} className="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+                  <span className="num-soft text-[13px] text-[var(--coral)]">0{i + 1}</span>
+                  <p className="mt-1 font-display font-semibold text-[15px]">{t}</p>
+                  <p className="text-[12.5px] text-[#CBD7CE]">{d}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="lg:col-span-5 flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-display font-semibold text-[16px] truncate">{product.name}</span>
+              <span className="num-soft text-[22px] shrink-0">{formatDA(product.price)}</span>
+            </div>
+            <button type="button" onClick={openBuy} className="btn-coral w-full min-h-[50px] text-[15px]">
+              <ShoppingBag className="w-4 h-4" /> Commander maintenant
+            </button>
             {(phone || settings.address) && (
-              <div className="rounded-3xl bg-[#1B231E] text-[#F7F8F6] p-6 sm:p-7">
-                <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#DFC07C]">Besoin d’aide ?</p>
-                <p className="mt-2 font-display text-[20px] font-semibold">Nos conseillers vous répondent</p>
-                <div className="mt-4 space-y-2.5 text-[14px] text-[#CBD7CE]">
-                  {phone && (
-                    <a href={`tel:${phone.replace(/\s/g, '')}`} className="flex items-center gap-2.5 hover:text-white">
-                      <Phone className="w-4 h-4 text-[#C29B52]" /> {phone}
-                    </a>
-                  )}
-                  {wa && (
-                    <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 hover:text-white">
-                      <MessageCircle className="w-4 h-4 text-[#C29B52]" /> WhatsApp
-                    </a>
-                  )}
-                  {settings.address && (
-                    <p className="flex items-start gap-2.5">
-                      <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-[#C29B52]" /> {settings.address}
-                    </p>
-                  )}
-                </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-[#CBD7CE]">
+                {phone && (
+                  <a href={`tel:${phone.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 hover:text-white">
+                    <Phone className="w-3.5 h-3.5 text-[#DFC07C]" /> {phone}
+                  </a>
+                )}
+                {settings.address && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#DFC07C]" /> {settings.address}
+                  </span>
+                )}
               </div>
             )}
           </div>
         </section>
       </div>
 
-      {/* Suggestions : carrousel qui défile seul */}
+      {/* 4 · Suggestions (2026-12-26) : dans la suite de la page, avec juste un
+          titre marqué (filet corail) pour leur donner de l'importance. */}
       {suggestions.length > 0 && (
-        <section className="mt-16 sm:mt-24 py-12 sm:py-16 bg-[#F1F2EE] border-y border-[#C29B52]/20">
-          <div className="px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
-            <div className="mb-6 sm:mb-8 flex items-end justify-between gap-4">
-              <div>
-                <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#9A7A3C]">Sélection</p>
-                <h2 className="mt-1.5 font-display text-[24px] sm:text-[30px] font-semibold text-[#1B231E]">Vous aimerez aussi</h2>
-              </div>
-              <button type="button" onClick={onBackToShop} className="shrink-0 text-[13px] font-display font-semibold text-[#4E6C58] hover:text-[#1B231E] cursor-pointer">
-                Toute la boutique →
-              </button>
+        <section className="mt-12 sm:mt-16 px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
+          <div className="mb-5 sm:mb-6 flex items-end justify-between gap-4">
+            <div className="border-l-[3px] border-[var(--coral)] pl-3.5">
+              <p className="eyebrow">À associer</p>
+              <h2 className="mt-1 font-display text-[22px] sm:text-[28px] leading-[1.1] font-semibold text-[#1B231E]">
+                Complétez votre installation
+              </h2>
             </div>
-            <AutoCarousel items={suggestions} onOpen={onSelectProduct} />
+            <button type="button" onClick={onBackToShop} className="shrink-0 text-[13px] font-display font-semibold text-[#4E6C58] hover:text-[var(--coral-deep)] cursor-pointer">
+              Toute la boutique →
+            </button>
           </div>
+          <AutoCarousel items={suggestions} onOpen={onSelectProduct} />
         </section>
       )}
-
-      {/* Retour à la main, en bas de page */}
-      <div className="mt-12 flex flex-wrap justify-center gap-3 px-4">
-        <button type="button" onClick={onBackToShop} className="btn-sage h-12 px-6">
-          <Store className="w-4 h-4" /> Retour à la boutique
-        </button>
-        <button type="button" onClick={onHome} className="inline-flex items-center gap-2 h-12 px-6 rounded-full border border-[#1B231E]/14 bg-white text-[13.5px] font-display font-semibold text-[#1B231E] hover:border-[#C29B52] transition cursor-pointer">
-          <House className="w-4 h-4" /> Accueil
-        </button>
-      </div>
 
       {/* Barre d'achat fixe sur téléphone */}
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-[#1B231E]/10 bg-[#F7F8F6]/95 backdrop-blur-md px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
@@ -365,8 +406,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           <p className="text-[11.5px] text-[#536058] truncate">{product.name}</p>
           <p className="num-soft text-[18px] leading-tight text-[#1B231E]">{formatDA(product.price * qty)}</p>
         </div>
-        <button type="button" onClick={add} className="ml-auto h-11 btn-sage">
-          <ShoppingBag className="w-4 h-4" /> Ajouter
+        <button type="button" onClick={openBuy} className="ml-auto h-11 btn-coral">
+          <ShoppingBag className="w-4 h-4" /> Acheter
         </button>
       </div>
 
@@ -383,12 +424,21 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   );
 };
 
+function Pledge({ icon: Icon, text }: { icon: typeof House; text: string }) {
+  return (
+    <li className="flex flex-col items-center gap-1.5 rounded-xl border border-[#1B231E]/8 bg-white px-2 py-2.5">
+      <Icon className="w-4 h-4 text-[var(--coral)]" />
+      <span className="text-[11.5px] leading-[1.3] font-medium text-[#1B231E]">{text}</span>
+    </li>
+  );
+}
+
 function NavPill({ icon: Icon, label, onClick }: { icon: typeof House; label: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-[#1B231E]/12 bg-white text-[13px] font-display font-semibold text-[#1B231E] hover:border-[#C29B52] hover:text-[#4E6C58] active:scale-95 transition cursor-pointer"
+      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-[#1B231E]/12 bg-white text-[13px] font-display font-semibold text-[#1B231E] hover:border-[var(--coral)] hover:text-[#4E6C58] active:scale-95 transition cursor-pointer"
     >
       <Icon className="w-4 h-4" /> {label}
     </button>
@@ -406,30 +456,6 @@ function ArrowButton({ side, onClick }: { side: 'left' | 'right'; onClick: () =>
     >
       <Icon className="w-5 h-5" />
     </button>
-  );
-}
-
-function Pledge({ icon: Icon, title, text, href }: { icon: typeof House; title: string; text: string; href?: string }) {
-  const body = (
-    <>
-      <Icon className="w-5 h-5 shrink-0 text-[#C29B52]" />
-      <span className="min-w-0">
-        <span className="block text-[12.5px] font-display font-semibold text-[#1B231E]">{title}</span>
-        <span className="block text-[12px] text-[#536058] break-words">{text}</span>
-      </span>
-    </>
-  );
-  const cls = 'flex items-start gap-2.5 rounded-xl border border-[#1B231E]/8 bg-white p-3 h-full';
-  return <li>{href ? <a href={href} className={`${cls} hover:border-[#C29B52]`}>{body}</a> : <div className={cls}>{body}</div>}</li>;
-}
-
-function SectionHead({ kicker, title }: { kicker: string; title: string }) {
-  return (
-    <div className="px-5 sm:px-7 pt-6 pb-4">
-      <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#9A7A3C]">{kicker}</p>
-      <h2 className="mt-1 font-display text-[20px] sm:text-[22px] font-semibold text-[#1B231E]">{title}</h2>
-      <span className="mt-3 block h-[2px] w-10 bg-[#C29B52]" />
-    </div>
   );
 }
 
@@ -490,31 +516,34 @@ function AutoCarousel({ items, onOpen }: { items: Product[]; onOpen: (p: Product
             onClick={() => onOpen(p)}
             aria-hidden={i >= items.length || undefined}
             tabIndex={i >= items.length ? -1 : undefined}
-            className="group shrink-0 w-[200px] sm:w-[250px] text-left rounded-2xl overflow-hidden bg-white border border-[#1B231E]/8 hover:border-[#C29B52]/70 hover:shadow-[0_16px_34px_-18px_rgba(27,35,30,0.25)] transition cursor-pointer"
+            className="group shrink-0 w-[200px] sm:w-[250px] text-left rounded-2xl overflow-hidden bg-white border border-[#1B231E]/8 hover:border-[var(--coral)]/60 hover:-translate-y-1 hover:shadow-[0_16px_34px_-18px_rgba(27,35,30,0.25)] transition cursor-pointer"
           >
             <div className="relative overflow-hidden">
               {p.image && <img src={p.image} alt={p.name} loading="lazy" referrerPolicy="no-referrer" className="product-photo transition-transform duration-500 group-hover:scale-[1.03]" />}
               {p.promoPercent ? (
-                <span className="absolute top-2.5 left-2.5 rounded-full bg-[#C29B52] px-2 py-0.5 text-[11px] font-semibold text-white">−{p.promoPercent}%</span>
+                <span className="absolute top-2.5 left-2.5 tag-coral">−{p.promoPercent} %</span>
               ) : null}
             </div>
             <div className="p-3.5 sm:p-4">
-              <p className="text-[11px] uppercase tracking-[0.1em] text-[#9A7A3C] truncate">{p.category}</p>
+              <p className="text-[11px] uppercase tracking-[0.1em] text-[#4E6C58] truncate">{p.category}</p>
               <p className="mt-1 font-display font-semibold text-[14.5px] text-[#1B231E] line-clamp-2">{p.name}</p>
               <p className="mt-2 flex items-baseline gap-2">
                 <span className="num-soft text-[15px] text-[#4E6C58]">{formatDA(p.price)}</span>
                 {p.oldPrice ? <span className="text-[12px] text-[#536058]/70 line-through">{formatDA(p.oldPrice)}</span> : null}
               </p>
+              <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-display font-semibold text-[var(--coral-deep)]">
+                Voir et acheter <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </div>
           </button>
         ))}
       </div>
       {loop && (
         <>
-          <button type="button" aria-label="Précédents" onClick={() => by(-1)} className="hidden sm:flex absolute -left-4 top-[38%] w-11 h-11 rounded-full bg-white border border-[#1B231E]/10 shadow-md items-center justify-center hover:border-[#C29B52] cursor-pointer">
+          <button type="button" aria-label="Précédents" onClick={() => by(-1)} className="hidden sm:flex absolute -left-4 top-[38%] w-11 h-11 rounded-full bg-white border border-[#1B231E]/10 shadow-md items-center justify-center hover:border-[var(--coral)] cursor-pointer">
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Suivants" onClick={() => by(1)} className="hidden sm:flex absolute -right-4 top-[38%] w-11 h-11 rounded-full bg-white border border-[#1B231E]/10 shadow-md items-center justify-center hover:border-[#C29B52] cursor-pointer">
+          <button type="button" aria-label="Suivants" onClick={() => by(1)} className="hidden sm:flex absolute -right-4 top-[38%] w-11 h-11 rounded-full bg-white border border-[#1B231E]/10 shadow-md items-center justify-center hover:border-[var(--coral)] cursor-pointer">
             <ChevronRight className="w-5 h-5" />
           </button>
         </>

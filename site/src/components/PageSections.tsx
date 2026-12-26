@@ -106,7 +106,8 @@ function useCountdown(endsAt: string | null) {
 interface Props {
   section: PageSection;
   onOpenProduct: (p: Product) => void;
-  onAddToCart: (p: Product) => void;
+  /// Achat direct (2026-12-26) : ouvre la fiche, formulaire déplié.
+  onBuy: (p: Product) => void;
   onLink: (link: string) => void;
 }
 
@@ -177,9 +178,7 @@ function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onA
       <button type="button" onClick={onOpen} className="relative w-full overflow-hidden cursor-pointer">
         {p.image && <img loading="lazy" decoding="async" src={p.image} alt={p.name} className="product-photo" />}
         {p.promoPercent && (
-          <span className="absolute top-2.5 right-2.5 rounded-full bg-[#C29B52] px-2 py-0.5 text-[11px] font-semibold text-[#1B231E]">
-            −{p.promoPercent} %
-          </span>
+          <span className="absolute top-2.5 right-2.5 tag-coral">−{p.promoPercent} %</span>
         )}
       </button>
       <div className="p-3 sm:p-4 flex flex-col gap-2 flex-1">
@@ -196,10 +195,10 @@ function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onA
           <button
             type="button"
             onClick={onAdd}
-            aria-label={`Ajouter ${p.name} au panier`}
-            className="shrink-0 w-9 h-9 rounded-full bg-[#1B231E] text-[#F4F6F4] flex items-center justify-center hover:bg-[#4E6C58] transition-colors cursor-pointer"
+            aria-label={`Acheter ${p.name}`}
+            className="btn-coral shrink-0 !px-3.5 !py-2 !text-[12px]"
           >
-            <ShoppingBag className="w-4 h-4" />
+            <ShoppingBag className="w-3.5 h-3.5" /> Acheter
           </button>
         </div>
       </div>
@@ -207,7 +206,7 @@ function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onA
   );
 }
 
-export function PageSectionView({ section: s, onOpenProduct, onAddToCart, onLink }: Props) {
+export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Props) {
   const { products, settings } = useCatalog();
   const countdown = useCountdown(s.type === 'countdown' ? s.endsAt : null);
   const categories = useMemo(() => {
@@ -310,7 +309,7 @@ export function PageSectionView({ section: s, onOpenProduct, onAddToCart, onLink
           <Heading s={s} dark={tone.dark} />
           <div className={`grid grid-cols-2 ${COLS[s.columns] ?? COLS[3]} gap-3 sm:gap-5`}>
             {list.map((p) => (
-              <ProductCard key={p.id} p={p} onOpen={() => onOpenProduct(p)} onAdd={() => onAddToCart(p)} />
+              <ProductCard key={p.id} p={p} onOpen={() => onOpenProduct(p)} onAdd={() => onBuy(p)} />
             ))}
           </div>
           <div className={`flex ${s.align === 'center' ? 'justify-center' : s.align === 'right' ? 'justify-end' : ''}`}>
