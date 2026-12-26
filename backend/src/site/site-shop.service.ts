@@ -130,8 +130,24 @@ export class SiteShopService {
       trending: await this.trendingSlugs(s.trendingIds),
       sections: await this.publicSections(s.sections),
       shopGrouped: s.shopGrouped,
-      appearance: SiteShopService.publicAppearance(s.appearance),
+      appearance: await this.appearanceWithImage(s.appearance),
     };
+  }
+
+  /// Apparence publique + adresse de la photo d'accueil si elle existe encore
+  /// dans la médiathèque (2026-12-26) ; l'identifiant brut ne sort pas.
+  private async appearanceWithImage(raw: Prisma.JsonValue | null) {
+    const pub = SiteShopService.publicAppearance(raw);
+    if (!pub) return null;
+    const { imageId, ...hero } = pub.hero as Record<string, unknown>;
+    if (typeof imageId === 'string') {
+      const found = await this.prisma.siteMedia.findUnique({
+        where: { id: imageId },
+        select: { id: true },
+      });
+      if (found) hero.image = `/api/storefront/media/${found.id}`;
+    }
+    return { colors: pub.colors, hero };
   }
 
   /// Apparence telle que le site la lit : seules les couleurs #RRGGBB et les

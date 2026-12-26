@@ -4,6 +4,13 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site + logiciel : photo d'accueil importable + couleurs qui « n'arrivent pas » — 2026-12-26 (MEDMEDBEN, Claude)
+- Enquête « couleurs changées dans le logiciel, site inchangé » : la chaîne est bonne dans le code (DTO, service, route publique, `applyAppearance`, classes CSS compilées). Cause probable = déploiement : serveur pas reconstruit/migré (le PUT échoue alors), fichiers du site pas reconstruits, ou ancienne page d'entrée gardée par le navigateur (Nginx ne mettait aucun Cache-Control sur index.html).
+- Nginx (`infra/proxy/nginx/conf.d/lookmanelec.mohamedbennabi.tech.conf`) : `location = /index.html` avec `Cache-Control: no-cache` (+ en-têtes de sécurité). À recopier dans `/opt/proxy/nginx/conf.d/` puis `nginx -s reload`.
+- Fond de la photo d'accueil (`.hero-stage`), grand mot LOKMAN et son dégradé suivent maintenant la palette (étaient en dur).
+- Photo d'accueil : `hero.imageId` (UUID d'une image de la médiathèque du site) dans `appearance` ; public → `hero.image` = `/api/storefront/media/<id>` seulement si l'image existe encore (`appearanceWithImage`), l'identifiant brut ne sort pas. Site : `HeroUnmask` l'affiche à la place de la photo d'origine (bulles des luminaires masquées, elles visent la photo d'origine). Logiciel : carte « Apparence du site » → « Importer une photo » (envoi dans la médiathèque) / « Photo d'origine ».
+- Vérifié : backend jest 204/204 (2 tests de plus dans `site-appearance.spec.ts`), `tsc` 0 ; site `tsc` 0 + build OK. Flutter non compilé, Nginx non testé ici.
+
 ### Retours : client d'un retour sans bon — 2026-12-26 (MEDMEDBEN, Claude)
 - Décision MEDMEDBEN du 2026-12-26 : un retour fait à partir d'un produit (retour libre, sans bon) peut nommer le client, choisi dans la liste ou saisi (nom, téléphone), pour que le bon de retour le mentionne. Ni dette ni compte client ne bougent ; un retour sur un bon garde le client du bon.
 - Serveur : `SaleReturn.customerId` (lien `Customer`), `customerName`, `customerPhone` (migration `20261226180000_sale_return_customer`). `POST /sales/returns` accepte `customerId` OU `customerName`/`customerPhone` ; client de la liste : nom et téléphone figés sur le retour. Historique : nom du client affiché et cherchable ; PDF « BON DE RETOUR » : bloc client (adresse de la fiche si client de la liste).

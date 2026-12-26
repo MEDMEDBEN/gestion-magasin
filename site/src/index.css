@@ -342,7 +342,7 @@ h1, h2, h3, h4, .font-heading {
   height: 100svh;
   min-height: 580px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 38%, #f3f4f1 0%, #eaece9 56%, #dce0db 100%);
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--bg) 55%, white) 0%, var(--bg) 56%, color-mix(in srgb, var(--bg) 92%, black) 100%);
   touch-action: none;
   cursor: crosshair;
   user-select: none;
@@ -399,7 +399,7 @@ h1, h2, h3, h4, .font-heading {
   font-size: 196px;
   line-height: 0.88;
   letter-spacing: -0.04em;
-  color: #1b231e;
+  color: var(--ink);
   text-shadow: 0 10px 40px rgba(30, 51, 40, 0.18);
   white-space: nowrap;
 }
@@ -419,7 +419,7 @@ h1, h2, h3, h4, .font-heading {
   line-height: 0.88;
   letter-spacing: 0.16em;
   color: rgba(30, 51, 40, 0.1);
-  -webkit-text-stroke: 2.6px #1E3328;
+  -webkit-text-stroke: 2.6px var(--sage-deep);
   white-space: nowrap;
 }
 
@@ -427,7 +427,7 @@ h1, h2, h3, h4, .font-heading {
   width: 108px;
   height: 8px;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #1E3328 0%, #3F5A4A 55%, #c29b52 100%);
+  background: linear-gradient(90deg, var(--sage-deep) 0%, var(--sage) 55%, var(--gold) 100%);
 }
 
 /* Mobile Responsive Wordmark "LOOKMAN ELEC" fitted inside viewport */

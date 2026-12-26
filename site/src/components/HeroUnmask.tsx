@@ -105,6 +105,13 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
   const hero: SiteAppearance['hero'] = useCatalog().settings.appearance?.hero ?? {};
   const title = hero.title?.trim() || TITLE;
   const lead = hero.lead?.trim() || LEAD;
+  // Photo envoyée depuis le logiciel (2026-12-26) : elle remplace la photo du
+  // salon ; ses repères de luminaires ne la concernent pas, ils sont masqués.
+  const photo = hero.image || HERO_MEDIA.portrait;
+  const customPhoto = !!hero.image;
+  const customPhotoRef = useRef(customPhoto);
+  customPhotoRef.current = customPhoto;
+  const callouts = customPhoto ? [] : DESKTOP_CALLOUTS;
   const ownBenefits = (hero.benefits ?? []).map((b) => b.trim()).filter(Boolean);
   const benefits = ownBenefits.length ? ownBenefits : HERO_BENEFITS;
   const stageRef = useRef<HTMLDivElement>(null);
@@ -243,7 +250,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
       if (target.closest('button') || target.closest('[data-spec-card]')) return;
       const cRect = sceneBoxRef.current?.getBoundingClientRect();
       if (cRect && cRect.width > 0 && cRect.height > 0) {
-        const hit = hitTestPiece(
+        const hit = customPhotoRef.current ? null : hitTestPiece(
           ((e.clientX - cRect.left) / cRect.width) * DESK_W,
           ((e.clientY - cRect.top) / cRect.height) * DESK_H,
         );
@@ -333,7 +340,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
     }
     const cRect = sceneBoxRef.current?.getBoundingClientRect();
     if (!cRect || cRect.width <= 0 || cRect.height <= 0) return;
-    const hit = hitTestPiece(
+    const hit = customPhotoRef.current ? null : hitTestPiece(
       ((e.clientX - cRect.left) / cRect.width) * DESK_W,
       ((e.clientY - cRect.top) / cRect.height) * DESK_H,
     );
@@ -405,12 +412,12 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
             <div className="hero-frame" style={{ transform: `translate(${scaleMetrics.fx}px, ${scaleMetrics.fy}px) scale(${scaleMetrics.s})` }}>
               <div ref={sceneBoxRef} className={`relative w-[1600px] h-[900px] overflow-hidden ${introDone ? 'anim-model-in' : 'opacity-0'}`}>
                 <div ref={bgPlaneRef} className="absolute inset-0 w-full h-full will-change-transform" style={{ transform: 'translate3d(0px, 0px, 0px) scale(1.018)' }}>
-                  <img src={HERO_MEDIA.portrait} alt={HERO_MEDIA.alt} className="w-full h-full object-cover object-center" />
+                  <img src={photo} alt={customPhoto ? title : HERO_MEDIA.alt} className="w-full h-full object-cover object-center" />
                 </div>
 
                 <div ref={calloutLayerRef} className="absolute inset-0 w-full h-full pointer-events-none will-change-transform z-[12]" style={{ transform: 'translate3d(0px, 0px, 0px)' }}>
                   <svg viewBox={`0 0 ${DESK_W} ${DESK_H}`} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none">
-                    {DESKTOP_CALLOUTS.map((c) => {
+                    {callouts.map((c) => {
                       const isActive = activeId === c.pieceId || spec?.piece.id === c.pieceId;
                       const points =
                         c.elbowX !== undefined && c.elbowY !== undefined
@@ -428,7 +435,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
                     })}
                   </svg>
 
-                  {DESKTOP_CALLOUTS.map((c) => {
+                  {callouts.map((c) => {
                     const piece = getPieceById(c.pieceId);
                     const isActive = activeId === piece.id || spec?.piece.id === piece.id;
                     return (
@@ -487,7 +494,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
             <div data-hero-copy className={`pointer-events-auto max-w-[820px] mx-auto text-center flex flex-col items-center [text-shadow:0_1px_14px_rgba(255,255,255,0.85)] ${introDone ? 'anim-hud-in' : 'opacity-0'}`}>
               {isMobile && (
                 <p className="mb-2 px-3 py-1 rounded-full bg-[#0D110F]/75 text-[10.5px] tracking-[0.08em] text-[#F0D48D] [text-shadow:none]">
-                  ← Faites glisser la photo · touchez un luminaire →
+                  {customPhoto ? '← Faites glisser la photo →' : '← Faites glisser la photo · touchez un luminaire →'}
                 </p>
               )}
               <h1 className="font-display font-semibold text-[clamp(23px,2.5vw,36px)] leading-[1.08] tracking-[-0.025em] text-[color:var(--ink)]">{title}</h1>

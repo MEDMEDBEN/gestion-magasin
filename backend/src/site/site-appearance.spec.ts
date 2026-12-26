@@ -41,4 +41,25 @@ describe('Apparence du site', () => {
     expect(SiteShopService.publicAppearance(null)).toBeNull();
     expect(SiteShopService.publicAppearance([] as never)).toBeNull();
   });
+
+  it('photo d’accueil : un identifiant UUID seulement', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    expect(await errorsOf({ appearance: { hero: { imageId: id } } })).toHaveLength(0);
+    for (const bad of ['../etc/passwd', 'https://evil.example/x.jpg', '123']) {
+      expect((await errorsOf({ appearance: { hero: { imageId: bad } } })).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('publie l’adresse de la photo si elle existe, jamais l’identifiant brut', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const make = (found: boolean) =>
+      new SiteShopService({
+        siteMedia: { findUnique: jest.fn().mockResolvedValue(found ? { id } : null) },
+      } as never);
+    const raw = { colors: {}, hero: { title: 'Salut', imageId: id } };
+    const withImage = await (make(true) as never as { appearanceWithImage: (r: unknown) => Promise<unknown> }).appearanceWithImage(raw);
+    expect(withImage).toEqual({ colors: {}, hero: { title: 'Salut', image: `/api/storefront/media/${id}` } });
+    const gone = await (make(false) as never as { appearanceWithImage: (r: unknown) => Promise<unknown> }).appearanceWithImage(raw);
+    expect(gone).toEqual({ colors: {}, hero: { title: 'Salut' } });
+  });
 });

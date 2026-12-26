@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/error/api_exception.dart';
+import '../../../core/photos.dart';
 import '../data/site_shop_api.dart';
 import 'site_theme.dart';
 import 'site_zone_visuals.dart';
@@ -51,7 +52,10 @@ class _SiteAppearanceCardState extends ConsumerState<SiteAppearanceCard> {
   final _colors = <String, String?>{};
   final _hero = <String, TextEditingController>{};
   final _benefits = TextEditingController();
+  // Photo d'accueil : image de la médiathèque (null = photo d'origine).
+  String? _imageId;
   bool _busy = false;
+  bool _uploading = false;
 
   @override
   void initState() {
@@ -68,6 +72,8 @@ class _SiteAppearanceCardState extends ConsumerState<SiteAppearanceCard> {
       final v = hero is Map ? hero[f.$1] : null;
       _hero[f.$1] = TextEditingController(text: v is String ? v : '');
     }
+    final image = hero is Map ? hero['imageId'] : null;
+    _imageId = image is String && image.isNotEmpty ? image : null;
     final benefits = hero is Map ? hero['benefits'] : null;
     _benefits.text = benefits is List ? benefits.whereType<String>().join('\n') : '';
   }
@@ -102,6 +108,7 @@ class _SiteAppearanceCardState extends ConsumerState<SiteAppearanceCard> {
         .take(6)
         .toList();
     if (benefits.isNotEmpty) hero['benefits'] = benefits;
+    if (_imageId != null) hero['imageId'] = _imageId!;
     setState(() => _busy = true);
     try {
       await ref.read(siteShopApiProvider).saveSettings({
@@ -125,6 +132,84 @@ class _SiteAppearanceCardState extends ConsumerState<SiteAppearanceCard> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Importe une photo de l'appareil dans la médiathèque du site ; elle
+  /// devient la photo d'accueil à l'enregistrement.
+  Future<void> _pickHeroPhoto() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _uploading = true);
+    try {
+      final bytes = await ref.read(pickSitePhotoProvider)();
+      if (bytes == null) return;
+      final id = await ref.read(siteShopApiProvider).addMedia(bytes);
+      ref.invalidate(siteMediaProvider);
+      if (mounted) setState(() => _imageId = id);
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.userMessage)));
+    } on FormatException {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Image illisible, choisissez-en une autre.')),
+      );
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Widget _heroPhoto() {
+    final id = _imageId;
+    final preview = id == null
+        ? const Center(
+            child: Text(
+              'Photo d’origine du site',
+              style: TextStyle(color: SiteColors.mid, fontSize: 12.5),
+            ),
+          )
+        : ref.watch(siteMediaImageProvider(id)).when(
+            data: (bytes) => Image.memory(bytes, fit: BoxFit.cover),
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => const Center(child: Icon(LucideIcons.imageOff)),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            height: 150,
+            color: SiteColors.line.withValues(alpha: 0.35),
+            child: preview,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _uploading ? null : _pickHeroPhoto,
+                icon: _uploading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.imagePlus, size: 18),
+                label: Text(id == null ? 'Importer une photo' : 'Changer la photo'),
+              ),
+            ),
+            if (id != null) ...[
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: () => setState(() => _imageId = null),
+                icon: const Icon(LucideIcons.rotateCcw, size: 16),
+                label: const Text('Photo d’origine'),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
   }
 
   Future<void> _pick(_PaletteEntry entry) async {
@@ -372,7 +457,7 @@ class _SiteAppearanceCardState extends ConsumerState<SiteAppearanceCard> {
         children: [
           Text('Apparence du site', style: siteDisplay.copyWith(fontSize: 17)),
           const Text(
-            'Couleurs et textes de la photo d’accueil. Vide = valeur d’origine.',
+            'Couleurs, photo et textes de l’accueil. Vide = valeur d’origine.',
             style: TextStyle(color: SiteColors.mid, fontSize: 12.5),
           ),
           const SizedBox(height: 14),
@@ -382,6 +467,7 @@ class _SiteAppearanceCardState extends ConsumerState<SiteAppearanceCard> {
           const Divider(height: 28),
           Text('Photo d’accueil', style: siteDisplay.copyWith(fontSize: 15)),
           const SizedBox(height: 8),
+          _heroPhoto(),
           for (final f in _heroFields)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
