@@ -379,11 +379,11 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
                   LOOKMAN ELEC
                 </span>
               </div>
-              <span className="mono-soft text-[11px] tracking-[0.22em] text-[#74967F]">ÉCLAIRAGE ARCHITECTURAL · ORAN</span>
+              <span className="mono-soft text-[11px] tracking-[0.22em] text-[#3F5A4A]">ÉCLAIRAGE ARCHITECTURAL · ORAN</span>
             </div>
           )}
           <div
-            className="absolute bottom-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#74967F] via-[#C29B52] to-[#DFC07C] origin-left transition-transform duration-300"
+            className="absolute bottom-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#3F5A4A] via-[#C29B52] to-[#DFC07C] origin-left transition-transform duration-300"
             style={{ transform: introDone ? 'scaleX(1)' : 'scaleX(0.75)' }}
           />
         </div>
@@ -489,7 +489,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
                 <button
                   type="button"
                   onClick={onExploreShop}
-                  style={{ boxShadow: '0 10px 24px -8px rgba(78, 108, 88, 0.55), 0 0 0 1px rgba(223, 192, 124, 0.45)' }}
+                  style={{ boxShadow: '0 10px 24px -8px rgba(30, 51, 40, 0.55), 0 0 0 1px rgba(223, 192, 124, 0.45)' }}
                   className="btn-sage flex-1 md:flex-none min-h-[46px] md:min-h-0"
                 >
                   Boutique
@@ -519,7 +519,7 @@ export const HeroUnmask: React.FC<HeroUnmaskProps> = ({ onExploreShop, onExplore
           <div className="flex items-center justify-between gap-3 mb-3 pb-2.5 border-b border-[#1B231E]/10">
             <div className="min-w-0">
               <h2 className="font-display text-[15px] font-semibold text-[#1B231E] truncate">{spec.piece.label}</h2>
-              <p className="text-[11.5px] font-medium text-[#4E6C58]">{spec.piece.code}</p>
+              <p className="text-[11.5px] font-medium text-[#1E3328]">{spec.piece.code}</p>
             </div>
             <button
               type="button"

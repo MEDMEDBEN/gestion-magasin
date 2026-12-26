@@ -129,9 +129,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <ArrowLeft className="w-4 h-4" /> Retour
             </button>
             <nav aria-label="Fil d'Ariane" className="hidden sm:flex items-center gap-2 text-[12.5px] text-[#536058] min-w-0 overflow-hidden">
-              <button type="button" onClick={onHome} className="hover:text-[#4E6C58] cursor-pointer shrink-0 py-1">Accueil</button>
+              <button type="button" onClick={onHome} className="hover:text-[#1E3328] cursor-pointer shrink-0 py-1">Accueil</button>
               <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#C29B52]" />
-              <button type="button" onClick={onBackToShop} className="hover:text-[#4E6C58] cursor-pointer shrink-0 py-1">Boutique</button>
+              <button type="button" onClick={onBackToShop} className="hover:text-[#1E3328] cursor-pointer shrink-0 py-1">Boutique</button>
               <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#C29B52]" />
               <button
                 type="button"
@@ -139,7 +139,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   showCategory(String(product.category));
                   onBackToShop();
                 }}
-                className="hover:text-[#4E6C58] cursor-pointer shrink-0 py-1"
+                className="hover:text-[#1E3328] cursor-pointer shrink-0 py-1"
               >
                 {product.category}
               </button>
@@ -183,7 +183,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none">
                   {product.promoPercent ? <span className="tag-coral">−{product.promoPercent} %</span> : null}
                   {product.badges?.map((b) => (
-                    <span key={b} className="rounded-full bg-[#F7F8F6]/95 px-2.5 py-1 text-[11.5px] font-semibold text-[#4E6C58]">{b}</span>
+                    <span key={b} className="rounded-full bg-[#F7F8F6]/95 px-2.5 py-1 text-[11.5px] font-semibold text-[#1E3328]">{b}</span>
                   ))}
                 </div>
                 {photo && (
@@ -290,12 +290,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <MessageCircle className="w-4 h-4" /> WhatsApp
                 </a>
               ) : (
-                <button type="button" onClick={onBackToShop} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#1B231E]/14 bg-white text-[12.5px] font-display font-semibold text-[#1B231E] hover:border-[#4E6C58] transition cursor-pointer">
+                <button type="button" onClick={onBackToShop} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#1B231E]/14 bg-white text-[12.5px] font-display font-semibold text-[#1B231E] hover:border-[#1E3328] transition cursor-pointer">
                   <Store className="w-4 h-4" /> Voir la boutique
                 </button>
               )}
-              <button type="button" onClick={share} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#1B231E]/14 bg-white text-[12.5px] font-display font-semibold text-[#1B231E] hover:border-[#4E6C58] transition cursor-pointer">
-                {copied ? <Check className="w-4 h-4 text-[#4E6C58]" /> : <Share2 className="w-4 h-4" />}
+              <button type="button" onClick={share} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#1B231E]/14 bg-white text-[12.5px] font-display font-semibold text-[#1B231E] hover:border-[#1E3328] transition cursor-pointer">
+                {copied ? <Check className="w-4 h-4 text-[#1E3328]" /> : <Share2 className="w-4 h-4" />}
                 {copied ? 'Lien copié' : 'Partager'}
               </button>
             </div>
@@ -337,48 +337,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </div>
         </section>
 
-        {/* 3 · Comment commander : trois étapes, puis rappel d'achat */}
-        <section className="mt-6 sm:mt-8 rounded-3xl bg-[#1B231E] text-[#F4F6F4] p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-          <div className="lg:col-span-7">
-            <p className="eyebrow !text-[#DFC07C]">Commande simple</p>
-            <ol className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                ['Choisissez', 'Couleur et quantité'],
-                ['Vos coordonnées', 'Nom, téléphone, wilaya'],
-                ['On vous appelle', 'Pour confirmer, puis livraison'],
-              ].map(([t, d], i) => (
-                <li key={t} className="rounded-2xl bg-white/5 border border-white/10 p-3.5">
-                  <span className="num-soft text-[13px] text-[var(--coral)]">0{i + 1}</span>
-                  <p className="mt-1 font-display font-semibold text-[15px]">{t}</p>
-                  <p className="text-[12.5px] text-[#CBD7CE]">{d}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <div className="lg:col-span-5 flex flex-col gap-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="font-display font-semibold text-[16px] truncate">{product.name}</span>
-              <span className="num-soft text-[22px] shrink-0">{formatDA(product.price)}</span>
-            </div>
-            <button type="button" onClick={openBuy} className="btn-coral w-full min-h-[50px] text-[15px]">
-              <ShoppingBag className="w-4 h-4" /> Commander maintenant
-            </button>
-            {(phone || settings.address) && (
-              <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-[#CBD7CE]">
-                {phone && (
-                  <a href={`tel:${phone.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 hover:text-white">
-                    <Phone className="w-3.5 h-3.5 text-[#DFC07C]" /> {phone}
-                  </a>
-                )}
-                {settings.address && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#DFC07C]" /> {settings.address}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
       </div>
 
       {/* 4 · Suggestions (2026-12-26) : dans la suite de la page, avec juste un
@@ -392,7 +350,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 Complétez votre installation
               </h2>
             </div>
-            <button type="button" onClick={onBackToShop} className="shrink-0 text-[13px] font-display font-semibold text-[#4E6C58] hover:text-[var(--coral-deep)] cursor-pointer">
+            <button type="button" onClick={onBackToShop} className="shrink-0 text-[13px] font-display font-semibold text-[#1E3328] hover:text-[var(--coral-deep)] cursor-pointer">
               Toute la boutique →
             </button>
           </div>
@@ -438,7 +396,7 @@ function NavPill({ icon: Icon, label, onClick }: { icon: typeof House; label: st
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-[#1B231E]/12 bg-white text-[13px] font-display font-semibold text-[#1B231E] hover:border-[var(--coral)] hover:text-[#4E6C58] active:scale-95 transition cursor-pointer"
+      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-[#1B231E]/12 bg-white text-[13px] font-display font-semibold text-[#1B231E] hover:border-[var(--coral)] hover:text-[#1E3328] active:scale-95 transition cursor-pointer"
     >
       <Icon className="w-4 h-4" /> {label}
     </button>
@@ -525,10 +483,10 @@ function AutoCarousel({ items, onOpen }: { items: Product[]; onOpen: (p: Product
               ) : null}
             </div>
             <div className="p-3.5 sm:p-4">
-              <p className="text-[11px] uppercase tracking-[0.1em] text-[#4E6C58] truncate">{p.category}</p>
+              <p className="text-[11px] uppercase tracking-[0.1em] text-[#1E3328] truncate">{p.category}</p>
               <p className="mt-1 font-display font-semibold text-[14.5px] text-[#1B231E] line-clamp-2">{p.name}</p>
               <p className="mt-2 flex items-baseline gap-2">
-                <span className="num-soft text-[15px] text-[#4E6C58]">{formatDA(p.price)}</span>
+                <span className="num-soft text-[15px] text-[#1E3328]">{formatDA(p.price)}</span>
                 {p.oldPrice ? <span className="text-[12px] text-[#536058]/70 line-through">{formatDA(p.oldPrice)}</span> : null}
               </p>
               <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-display font-semibold text-[var(--coral-deep)]">

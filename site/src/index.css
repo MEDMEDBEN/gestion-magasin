@@ -4,9 +4,9 @@
   --bg: #eaece9;
   --surface: #f7f8f6;
   --surface-soft: #e2e6e1;
-  --sage: #74967f;
-  --sage-deep: #4e6c58;
-  --sage-tint: rgba(116, 150, 127, 0.14);
+  --sage: #3F5A4A;
+  --sage-deep: #1E3328;
+  --sage-tint: rgba(63, 90, 74, 0.14);
   --gold: #c29b52;
   --gold-bright: #dfc07c;
   --gold-deep: #967231;
@@ -121,13 +121,13 @@
   border-radius: 9999px;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 6px 16px -6px rgba(78, 108, 88, 0.45);
+  box-shadow: 0 6px 16px -6px rgba(30, 51, 40, 0.45);
   transition: background-color 180ms var(--ease-calm), transform 180ms var(--ease-calm), box-shadow 180ms var(--ease-calm);
 }
 
 .btn-obsidian:hover {
-  background-color: #3f5948;
-  box-shadow: 0 10px 20px -8px rgba(78, 108, 88, 0.55);
+  background-color: #13221A;
+  box-shadow: 0 10px 20px -8px rgba(30, 51, 40, 0.55);
   transform: translateY(-1px);
 }
 
@@ -147,7 +147,7 @@
   letter-spacing: 0.01em;
   color: #f7f8f6;
   background-color: var(--sage-deep);
-  border: 1px solid rgba(78, 108, 88, 0.9);
+  border: 1px solid rgba(30, 51, 40, 0.9);
   border-radius: 9999px;
   cursor: pointer;
   white-space: nowrap;
@@ -155,7 +155,7 @@
 }
 
 .btn-sage:hover {
-  background-color: #3f5948;
+  background-color: #13221A;
   transform: translateY(-1px);
 }
 
@@ -380,7 +380,7 @@
   line-height: 0.88;
   letter-spacing: -0.04em;
   color: #1b231e;
-  text-shadow: 0 10px 40px rgba(78, 108, 88, 0.18);
+  text-shadow: 0 10px 40px rgba(30, 51, 40, 0.18);
   white-space: nowrap;
 }
 
@@ -398,8 +398,8 @@
   font-size: 112px;
   line-height: 0.88;
   letter-spacing: 0.16em;
-  color: rgba(78, 108, 88, 0.1);
-  -webkit-text-stroke: 2.6px #4e6c58;
+  color: rgba(30, 51, 40, 0.1);
+  -webkit-text-stroke: 2.6px #1E3328;
   white-space: nowrap;
 }
 
@@ -407,7 +407,7 @@
   width: 108px;
   height: 8px;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #4e6c58 0%, #74967f 55%, #c29b52 100%);
+  background: linear-gradient(90deg, #1E3328 0%, #3F5A4A 55%, #c29b52 100%);
 }
 
 /* Mobile Responsive Wordmark "LOOKMAN ELEC" fitted inside viewport */
@@ -442,8 +442,8 @@
   line-height: 0.94;
   letter-spacing: 0.2em;
   padding-left: 0.2em;
-  color: rgba(78, 108, 88, 0.1);
-  -webkit-text-stroke: 1.6px #4e6c58;
+  color: rgba(30, 51, 40, 0.1);
+  -webkit-text-stroke: 1.6px #1E3328;
   white-space: nowrap;
 }
 

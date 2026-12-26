@@ -4,6 +4,13 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : cartes refaites, filtres et vues de la boutique, vert sombre unique — 2026-12-26 (MEDMEDBEN, Claude)
+- Cartes produit (`ShopSection.tsx`, `PageSections.tsx`) : prix toujours sur une ligne (`whitespace-nowrap`) ; sur téléphone en grille, bouton Acheter sous le prix, pleine largeur.
+- Boutique : 3 filtres (catégorie = rayons, « En promo seulement », prix min/max en DA) — colonne sur ordinateur, bouton « Filtres » sur téléphone ; 3 vues (grille, colonnes = grandes cartes, ligne = liste). « En promo » n'est plus un rayon mais un filtre.
+- Fiche produit : bande sombre « Commande simple » sous la présentation retirée (jugée en trop).
+- Palette (décision MEDMEDBEN du 2026-12-26) : le vert sauge est remplacé partout par le vert sombre des nouveaux boutons (`--sage-deep` #1E3328, `--sage` #3F5A4A) → 3 couleurs : vert sombre, or, corail.
+- Vérifié : `tsc` 0, `npm run build` OK. Pas de capture. Rien côté serveur.
+
 ### Site : couleur corail, boutique en rayons, achat direct sans panier, fiche = landing page — 2026-12-26 (MEDMEDBEN, Claude)
 - Design system (`index.css`) : UNE couleur en plus, corail (`--coral` #E2603F, `--coral-deep`, `--coral-tint`), gardée pour ce qui doit attirer l'œil : bouton Acheter (`.btn-coral`), promos (`.tag-coral`), repères de section (`.eyebrow`, point corail), champs actifs (`.field`).
 - **Plus de panier** (décision MEDMEDBEN du 2026-12-26) : `CartDrawer.tsx` supprimé, bouton Panier retiré du haut (remplacé par « Acheter en ligne » → boutique). Partout, « Acheter » ouvre la fiche avec le formulaire déplié (`App.tsx` `openProduct(p, true)`).

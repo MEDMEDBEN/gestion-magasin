@@ -37,7 +37,7 @@ const numberFrom = (specs: ApiProduct['specs'], pattern: RegExp): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const PALETTE: [string, string, string] = ['#C29B52', '#74967F', '#1B231E'];
+const PALETTE: [string, string, string] = ['#C29B52', '#3F5A4A', '#1B231E'];
 
 /// Fiche du logiciel → produit du site (prix en DINARS, comme le site).
 export function toProduct(p: ApiProduct): Product {

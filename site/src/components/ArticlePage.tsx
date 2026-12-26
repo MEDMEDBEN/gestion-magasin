@@ -25,7 +25,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({ onGoShop }) => {
       className="py-10 sm:py-16 px-4 sm:px-10 mx-auto max-w-[1160px] w-full overflow-x-clip"
     >
       <header className="max-w-[760px] mb-8 sm:mb-10">
-        <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#4E6C58] font-medium">
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#1E3328] font-medium">
           <span>Architecture lumineuse</span>
           <span aria-hidden="true">·</span>
           <span>Atelier d’Oran</span>
@@ -50,7 +50,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({ onGoShop }) => {
           />
         </div>
         <figcaption className="mt-2.5 text-[12px] text-[#536058]">
-          Fig. 01 — Banc d’essai · Sauge #74967F &amp; Laiton CuZn37
+          Fig. 01 — Banc d’essai · Sauge #3F5A4A &amp; Laiton CuZn37
         </figcaption>
       </figure>
 
@@ -90,7 +90,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({ onGoShop }) => {
                 <button
                   type="button"
                   onClick={() => toggleChapter(ch.index)}
-                  className="md:hidden inline-flex items-center min-h-[40px] font-display text-[13px] font-medium text-[#4E6C58] underline underline-offset-4 decoration-[#C29B52] cursor-pointer"
+                  className="md:hidden inline-flex items-center min-h-[40px] font-display text-[13px] font-medium text-[#1E3328] underline underline-offset-4 decoration-[#C29B52] cursor-pointer"
                 >
                   {isOpen ? 'Réduire' : 'Lire les détails techniques'}
                 </button>
@@ -98,7 +98,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({ onGoShop }) => {
 
               <aside className="lg:col-span-5 panel-glass p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#1B231E]/10">
-                  <span className="text-[12px] font-medium text-[#4E6C58]">
+                  <span className="text-[12px] font-medium text-[#1E3328]">
                     {ch.calloutTitle}
                   </span>
                   <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#C29B52]" />

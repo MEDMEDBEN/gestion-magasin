@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Search, ShoppingBag, Tag, X } from 'lucide-react';
+import { Check, ChevronDown, Columns2, LayoutGrid, Rows3, Search, ShoppingBag, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CategoryKey,
@@ -26,8 +26,19 @@ const KNOWN_CATEGORIES: CategoryKey[] = [
   'Appareillage',
 ];
 
-/// Filtre spécial « En promo » (2026-12-26) : les articles à prix barré.
-const PROMOS = 'En promo';
+/// Vues de la boutique (2026-12-26, demande MEDMEDBEN) : grille, colonnes
+/// (grandes cartes), ligne (liste).
+type ViewKey = 'grid' | 'columns' | 'list';
+const VIEWS: { key: ViewKey; label: string; icon: typeof LayoutGrid }[] = [
+  { key: 'grid', label: 'Grille', icon: LayoutGrid },
+  { key: 'columns', label: 'Colonnes', icon: Columns2 },
+  { key: 'list', label: 'Ligne', icon: Rows3 },
+];
+const LAYOUT: Record<ViewKey, string> = {
+  grid: 'grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5',
+  columns: 'grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6',
+  list: 'flex flex-col gap-3',
+};
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'curated', label: 'Sélection' },
@@ -52,10 +63,23 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
   const counts = useMemo(() => {
     const m = new Map<string, number>([['Tout', products.length]]);
     for (const p of products) m.set(String(p.category), (m.get(String(p.category)) ?? 0) + 1);
-    m.set(PROMOS, products.filter((p) => p.oldPrice).length);
     return m;
   }, [products]);
-  const promoCount = counts.get(PROMOS) ?? 0;
+  const promoCount = useMemo(() => products.filter((p) => p.oldPrice).length, [products]);
+  // Filtres (2026-12-26) : promo, catégorie, prix (en dinars) ; vue choisie.
+  const [promoOnly, setPromoOnly] = useState(false);
+  const [priceMin, setPriceMin] = useState('');
+  const [priceMax, setPriceMax] = useState('');
+  const [view, setView] = useState<ViewKey>('grid');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const min = Number(priceMin) || 0;
+  const max = Number(priceMax) || 0;
+  const activeFilters = (promoOnly ? 1 : 0) + (min || max ? 1 : 0);
+  const resetFilters = () => {
+    setPromoOnly(false);
+    setPriceMin('');
+    setPriceMax('');
+  };
   const [selectedCat, setSelectedCat] = useState<string>(
     () => takePendingCategory() ?? 'Tout',
   );
@@ -104,9 +128,10 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const words = fold(searchQuery).split(/\s+/).filter(Boolean);
     const base = products.filter((p) => {
-      if (selectedCat === PROMOS) {
-        if (!p.oldPrice) return false;
-      } else if (selectedCat !== 'Tout' && p.category !== selectedCat) return false;
+      if (selectedCat !== 'Tout' && p.category !== selectedCat) return false;
+      if (promoOnly && !p.oldPrice) return false;
+      if (min && p.price < min) return false;
+      if (max && p.price > max) return false;
       if (words.length) {
         const hay = fold(`${p.name} ${p.category} ${p.finish} ${p.summary}`);
         if (!words.every((w) => hay.includes(w))) return false;
@@ -117,80 +142,115 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
     if (sortOrder === 'desc') return [...base].sort((a, b) => b.price - a.price);
     if (sortOrder === 'lm') return [...base].sort((a, b) => b.lm - a.lm);
     return base;
-  }, [products, selectedCat, sortOrder, searchQuery]);
+  }, [products, selectedCat, sortOrder, searchQuery, promoOnly, min, max]);
 
   // Boutique groupée par catégorie (réglage Vitrine), sur « Tout » sans recherche.
   const groups = useMemo(() => {
-    if (!settings.shopGrouped || selectedCat !== 'Tout' || searchQuery.trim()) {
+    if (!settings.shopGrouped || selectedCat !== 'Tout' || searchQuery.trim() || activeFilters) {
       return null;
     }
     const order = CATEGORIES.filter((c) => c !== 'Tout');
     return order
       .map((c) => [c, filtered.filter((p) => p.category === c)] as const)
       .filter(([, list]) => list.length > 0);
-  }, [settings.shopGrouped, selectedCat, searchQuery, filtered, CATEGORIES]);
+  }, [settings.shopGrouped, selectedCat, searchQuery, filtered, CATEGORIES, activeFilters]);
 
-  const renderCard = (product: Product, idx: number) => (
-    <motion.article
-      key={product.id}
-      layout
-      initial={{ opacity: 0, y: 12 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.1 }}
-      transition={{ duration: 0.28, delay: Math.min(idx * 0.03, 0.16), ease: [0.16, 1, 0.3, 1] }}
-      className="group flex flex-col bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden shadow-[0_10px_28px_-16px_rgba(27,35,30,0.14)] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--coral)]/45 hover:shadow-[0_20px_40px_-20px_rgba(27,35,30,0.24)] min-w-0"
+  /// Carte produit (2026-12-26) : prix TOUJOURS sur une ligne ; sur téléphone
+  /// en grille, le bouton passe sous le prix, pleine largeur.
+  const price = (product: Product, big = false) => (
+    <span className="min-w-0">
+      <span className={`num-soft whitespace-nowrap text-[#1B231E] leading-tight ${big ? 'text-[19px] sm:text-[22px]' : 'text-[15px] sm:text-[17px]'}`}>
+        {formatDA(product.price)}
+      </span>
+      {product.oldPrice ? (
+        <span className="ml-1.5 whitespace-nowrap text-[11.5px] text-[#536058]/70 line-through">{formatDA(product.oldPrice)}</span>
+      ) : null}
+    </span>
+  );
+  const buyButton = (product: Product, cls = '') => (
+    <button
+      type="button"
+      onClick={() => onBuy(product)}
+      aria-label={`Acheter ${product.name}`}
+      className={`btn-coral shrink-0 !px-4 !py-2 !text-[12.5px] min-h-[40px] ${cls}`}
     >
-      <button
-        type="button"
-        onClick={() => onOpenProduct(product)}
-        className="relative w-full overflow-hidden cursor-pointer text-left bg-white"
-      >
-        <img loading="lazy" decoding="async" src={product.image} alt={product.name} referrerPolicy="no-referrer" className="product-photo" />
-        <span className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
-          {product.promoPercent ? <span className="tag-coral">−{product.promoPercent} %</span> : null}
-          {product.badges?.slice(0, 1).map((b) => (
-            <span key={b} className="hidden sm:inline-flex rounded-full bg-[#1B231E]/80 px-2.5 py-1 text-[11px] font-semibold text-white">{b}</span>
-          ))}
-        </span>
-      </button>
+      <ShoppingBag className="w-3.5 h-3.5" /> Acheter
+    </button>
+  );
+  const promoTags = (product: Product) => (
+    <span className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
+      {product.promoPercent ? <span className="tag-coral">−{product.promoPercent} %</span> : null}
+      {product.badges?.slice(0, 1).map((b) => (
+        <span key={b} className="hidden sm:inline-flex rounded-full bg-[#1B231E]/80 px-2.5 py-1 text-[11px] font-semibold text-white">{b}</span>
+      ))}
+    </span>
+  );
+  const cardMotion = (idx: number) => ({
+    layout: true as const,
+    initial: { opacity: 0, y: 12 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, amount: 0.1 },
+    transition: { duration: 0.28, delay: Math.min(idx * 0.03, 0.16), ease: [0.16, 1, 0.3, 1] as const },
+  });
+  const cardBox =
+    'group bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden shadow-[0_10px_28px_-16px_rgba(27,35,30,0.14)] transition-[border-color,box-shadow,translate] duration-200 hover:border-[var(--coral)]/45 hover:shadow-[0_20px_40px_-20px_rgba(27,35,30,0.24)] min-w-0';
 
-      <div className="flex-1 flex flex-col p-3 sm:p-4 min-w-0">
-        <div className="flex items-center justify-between gap-2 text-[11px] text-[#536058] min-w-0">
-          <span className="truncate uppercase tracking-[0.08em] text-[#4E6C58] font-medium">{product.category}</span>
-          <span className="hidden sm:inline-flex items-center gap-1 shrink-0">
-            {product.palette.map((hex, i) => (
-              <span key={i} className="w-2.5 h-2.5 rounded-full border border-[#1B231E]/15" style={{ backgroundColor: hex }} aria-hidden="true" />
-            ))}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => onOpenProduct(product)}
-          className="mt-1 font-display text-[14px] sm:text-[16px] leading-snug font-semibold text-[#1B231E] hover:text-[#4E6C58] transition-colors text-left cursor-pointer line-clamp-2"
-        >
-          {product.name}
+  const renderCard = (product: Product, idx: number) => {
+    if (view === 'list') {
+      return (
+        <motion.article key={product.id} {...cardMotion(idx)} className={`${cardBox} flex items-stretch`}>
+          <button type="button" onClick={() => onOpenProduct(product)} className="relative w-[112px] sm:w-[180px] min-h-[112px] shrink-0 bg-white cursor-pointer">
+            <img loading="lazy" decoding="async" src={product.image} alt={product.name} referrerPolicy="no-referrer" className="product-photo-fit" />
+            {promoTags(product)}
+          </button>
+          <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px] uppercase tracking-[0.08em] text-[#1E3328] font-medium">{product.category}</p>
+              <button type="button" onClick={() => onOpenProduct(product)} className="mt-0.5 font-display text-[14.5px] sm:text-[17px] font-semibold text-[#1B231E] hover:text-[#1E3328] text-left cursor-pointer line-clamp-2">
+                {product.name}
+              </button>
+              <p className="hidden sm:block mt-1 text-[13px] text-[#536058] line-clamp-1">{product.summary}</p>
+            </div>
+            <div className="flex items-center justify-between sm:flex-col sm:items-end gap-2 shrink-0">
+              {price(product)}
+              {buyButton(product)}
+            </div>
+          </div>
+        </motion.article>
+      );
+    }
+    const big = view === 'columns';
+    return (
+      <motion.article key={product.id} {...cardMotion(idx)} className={`${cardBox} flex flex-col hover:-translate-y-1`}>
+        <button type="button" onClick={() => onOpenProduct(product)} className="relative w-full overflow-hidden cursor-pointer text-left bg-white">
+          <img loading="lazy" decoding="async" src={product.image} alt={product.name} referrerPolicy="no-referrer" className="product-photo" />
+          {promoTags(product)}
         </button>
-        <p className="hidden sm:block mt-1 text-[12.5px] leading-[1.45] text-[#536058] line-clamp-2">{product.summary}</p>
-
-        <div className="mt-auto pt-3 flex items-end justify-between gap-2">
-          <span className="num-soft text-[15px] sm:text-[17px] text-[#1B231E] leading-tight">
-            {formatDA(product.price)}
-            {product.oldPrice ? (
-              <span className="block text-[11.5px] font-normal text-[#536058]/70 line-through">{formatDA(product.oldPrice)}</span>
-            ) : null}
-          </span>
+        <div className={`flex-1 flex flex-col min-w-0 ${big ? 'p-4 sm:p-5' : 'p-3 sm:p-4'}`}>
+          <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
+            <span className="truncate uppercase tracking-[0.08em] text-[#1E3328] font-medium">{product.category}</span>
+            <span className="hidden sm:inline-flex items-center gap-1 shrink-0">
+              {product.palette.map((hex, i) => (
+                <span key={i} className="w-2.5 h-2.5 rounded-full border border-[#1B231E]/15" style={{ backgroundColor: hex }} aria-hidden="true" />
+              ))}
+            </span>
+          </div>
           <button
             type="button"
-            onClick={() => onBuy(product)}
-            aria-label={`Acheter ${product.name}`}
-            className="btn-coral shrink-0 !px-3 sm:!px-4 !py-2 !text-[12px]"
+            onClick={() => onOpenProduct(product)}
+            className={`mt-1 font-display leading-snug font-semibold text-[#1B231E] hover:text-[#1E3328] transition-colors text-left cursor-pointer line-clamp-2 ${big ? 'text-[17px] sm:text-[19px]' : 'text-[14px] sm:text-[16px]'}`}
           >
-            <ShoppingBag className="w-3.5 h-3.5" /> Acheter
+            {product.name}
           </button>
+          <p className={`${big ? 'block' : 'hidden sm:block'} mt-1 text-[12.5px] leading-[1.45] text-[#536058] line-clamp-2`}>{product.summary}</p>
+          <div className={`mt-auto pt-3 flex gap-2 ${big ? 'items-center justify-between' : 'flex-col sm:flex-row sm:items-center sm:justify-between'}`}>
+            {price(product, big)}
+            {buyButton(product, big ? '' : 'w-full sm:w-auto')}
+          </div>
         </div>
-      </div>
-    </motion.article>
-  );
+      </motion.article>
+    );
+  };
 
   /// Un rayon : pilule (téléphone) ou ligne de la colonne (ordinateur).
   const catButton = (cat: string, side: boolean) => {
@@ -205,15 +265,14 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
         className={
           side
             ? `w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left font-display text-[13.5px] transition-colors cursor-pointer ${
-                active ? 'bg-[#1B231E] text-white font-semibold' : 'text-[#1B231E] hover:bg-[#EAECE9]'
+                active ? 'bg-[#1E3328] text-white font-semibold' : 'text-[#1B231E] hover:bg-[#EAECE9]'
               }`
             : `relative px-4 min-h-[38px] rounded-full font-display text-[12.5px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
-                active ? 'bg-[#1B231E] text-[#F7F8F6]' : 'text-[#536058] hover:text-[#1B231E]'
+                active ? 'bg-[#1E3328] text-[#F7F8F6]' : 'text-[#536058] hover:text-[#1B231E]'
               }`
         }
       >
         <span className="inline-flex items-center gap-2 min-w-0">
-          {cat === PROMOS && <Tag className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-white' : 'text-[var(--coral)]'}`} />}
           <span className="truncate">{cat}</span>
         </span>
         {side && (
@@ -224,7 +283,57 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       </button>
     );
   };
-  const allCats = promoCount ? [...CATEGORIES, PROMOS] : CATEGORIES;
+  const allCats = CATEGORIES;
+
+  /// Filtres promo + prix (colonne sur ordinateur, panneau sur téléphone).
+  const filterPanel = (
+    <div className="space-y-4">
+      {promoCount > 0 && (
+        <label className="flex items-center justify-between gap-3 cursor-pointer">
+          <span className="inline-flex items-center gap-2 font-display text-[13.5px] text-[#1B231E]">
+            <Tag className="w-3.5 h-3.5 text-[var(--coral)]" /> En promo seulement
+          </span>
+          <input
+            type="checkbox"
+            checked={promoOnly}
+            onChange={(e) => setPromoOnly(e.target.checked)}
+            className="w-5 h-5 accent-[var(--coral)] cursor-pointer"
+          />
+        </label>
+      )}
+      <div>
+        <p className="font-display text-[13.5px] text-[#1B231E] mb-2">Prix (DA)</p>
+        <div className="grid grid-cols-2 gap-2">
+          <input className="field !h-10" inputMode="numeric" placeholder="Min" aria-label="Prix minimum" value={priceMin} onChange={(e) => setPriceMin(e.target.value.replace(/\D/g, ''))} />
+          <input className="field !h-10" inputMode="numeric" placeholder="Max" aria-label="Prix maximum" value={priceMax} onChange={(e) => setPriceMax(e.target.value.replace(/\D/g, ''))} />
+        </div>
+      </div>
+      {activeFilters > 0 && (
+        <button type="button" onClick={resetFilters} className="text-[12.5px] font-medium text-[var(--coral-deep)] hover:underline cursor-pointer">
+          Effacer les filtres
+        </button>
+      )}
+    </div>
+  );
+  const viewSwitch = (
+    <div className="inline-flex items-center p-1 rounded-full bg-[#F7F8F6] border border-[#1B231E]/10" role="group" aria-label="Affichage">
+      {VIEWS.map(({ key, label, icon: Icon }) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => setView(key)}
+          aria-pressed={view === key}
+          aria-label={`Vue ${label}`}
+          title={label}
+          className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+            view === key ? 'bg-[#1E3328] text-white' : 'text-[#536058] hover:text-[#1B231E]'
+          }`}
+        >
+          <Icon className="w-4 h-4" />
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <section
@@ -249,7 +358,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                 <span className="rounded-full bg-[#F7F8F6] border border-[#1B231E]/10 px-2.5 py-1">{products.length} références</span>
                 <span className="rounded-full bg-[#F7F8F6] border border-[#1B231E]/10 px-2.5 py-1">{CATEGORIES.length - 1} rayons</span>
                 {promoCount > 0 && (
-                  <button type="button" onClick={() => setSelectedCat(PROMOS)} className="rounded-full bg-[var(--coral-tint)] text-[var(--coral-deep)] font-semibold px-2.5 py-1 cursor-pointer">
+                  <button type="button" onClick={() => setPromoOnly(true)} className="rounded-full bg-[var(--coral-tint)] text-[var(--coral-deep)] font-semibold px-2.5 py-1 cursor-pointer">
                     {promoCount} en promo
                   </button>
                 )}
@@ -293,11 +402,11 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
               aria-haspopup="listbox"
               aria-expanded={sortOpen}
               aria-label="Trier les pièces"
-              className="w-full sm:w-[176px] h-11 sm:h-10 px-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 hover:border-[#4E6C58]/50 font-display font-medium text-[13.5px] text-[#1B231E] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              className="w-full sm:w-[176px] h-11 sm:h-10 px-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 hover:border-[#1E3328]/50 font-display font-medium text-[13.5px] text-[#1B231E] flex items-center justify-between gap-2 transition-colors cursor-pointer"
             >
               <span className="truncate">{currentSortLabel}</span>
               <ChevronDown
-                className={`w-4 h-4 text-[#4E6C58] shrink-0 transition-transform duration-200 ${
+                className={`w-4 h-4 text-[#1E3328] shrink-0 transition-transform duration-200 ${
                   sortOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -328,7 +437,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                           }}
                           className={`w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-display flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#1B231E] text-[#F7F8F6] font-semibold'
+                              ? 'bg-[#1E3328] text-[#F7F8F6] font-semibold'
                               : 'text-[#1B231E] hover:bg-[#EAECE9]'
                           }`}
                         >
@@ -346,13 +455,25 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
       </div>
 
       {/* Rayons en pilules (téléphone, tablette) */}
-      <div className="lg:hidden mt-4 sm:mt-6 flex items-center justify-between gap-4 min-w-0">
+      <div className="lg:hidden mt-4 sm:mt-6 min-w-0">
         <div className="flex sm:inline-flex items-center gap-1.5 p-1 rounded-full bg-[#F7F8F6]/85 border border-[#1B231E]/10 overflow-x-auto no-scrollbar max-w-full min-w-0">
           {allCats.map((cat) => catButton(cat, false))}
         </div>
-        <span className="hidden sm:inline num-soft text-[13px] text-[#536058] shrink-0">
-          {filtered.length} pièce{filtered.length > 1 ? 's' : ''}
-        </span>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            className="inline-flex items-center gap-2 h-11 px-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 font-display text-[13px] font-semibold text-[#1B231E] cursor-pointer"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-[var(--coral)]" /> Filtres
+            {activeFilters > 0 && <span className="tag-coral !py-0.5">{activeFilters}</span>}
+          </button>
+          {viewSwitch}
+        </div>
+        {filtersOpen && (
+          <div className="mt-3 rounded-2xl border border-[#1B231E]/10 bg-[#F7F8F6] p-4">{filterPanel}</div>
+        )}
       </div>
 
       {/* Ordinateur (2026-12-26) : colonne des rayons avec leurs nombres + grille */}
@@ -360,12 +481,19 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
         <aside className="hidden lg:block sticky top-24 rounded-2xl border border-[#1B231E]/10 bg-[#F7F8F6] p-2.5">
           <p className="px-3 pt-1.5 pb-2 eyebrow">Rayons</p>
           <div className="space-y-0.5">{allCats.map((cat) => catButton(cat, true))}</div>
-          <p className="mt-2 px-3 py-2 border-t border-[#1B231E]/8 text-[12px] text-[#536058]">
-            {filtered.length} pièce{filtered.length > 1 ? 's' : ''} affichée{filtered.length > 1 ? 's' : ''}
-          </p>
+          <div className="mt-2 px-3 pt-3 pb-2 border-t border-[#1B231E]/8">
+            <p className="eyebrow mb-3">Filtres</p>
+            {filterPanel}
+          </div>
         </aside>
 
         <div className="min-w-0">
+          <div className="hidden lg:flex items-center justify-between gap-3 mb-4">
+            <span className="text-[13px] text-[#536058]">
+              {filtered.length} pièce{filtered.length > 1 ? 's' : ''} affichée{filtered.length > 1 ? 's' : ''}
+            </span>
+            {viewSwitch}
+          </div>
           {filtered.length === 0 ? (
             <div className="panel-glass p-8 sm:p-10 text-center space-y-3">
               <p className="font-display font-semibold text-[17px] text-[#1B231E]">Aucun luminaire trouvé</p>
@@ -374,6 +502,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                 onClick={() => {
                   setSelectedCat('Tout');
                   setSearchQuery('');
+                  resetFilters();
                 }}
                 className="btn-sage min-h-[44px]"
               >
@@ -391,17 +520,17 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedCat(cat)}
-                      className="shrink-0 text-[13px] font-medium text-[#4E6C58] hover:text-[var(--coral-deep)] cursor-pointer"
+                      className="shrink-0 text-[13px] font-medium text-[#1E3328] hover:text-[var(--coral-deep)] cursor-pointer"
                     >
                       Tout voir ({list.length}) →
                     </button>
                   </div>
-                  <div className="mt-4 sm:mt-5 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">{list.map(renderCard)}</div>
+                  <div className={`mt-4 sm:mt-5 ${LAYOUT[view]}`}>{list.map(renderCard)}</div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">{filtered.map(renderCard)}</div>
+            <div className={LAYOUT[view]}>{filtered.map(renderCard)}</div>
           )}
         </div>
       </div>

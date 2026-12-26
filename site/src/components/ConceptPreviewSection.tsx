@@ -96,7 +96,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
                 onClick={() => handleFilterChange(tab)}
                 className={`px-4 min-h-[34px] font-display text-[12.5px] font-medium rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[#4E6C58] text-[#F7F8F6]'
+                    ? 'bg-[#1E3328] text-[#F7F8F6]'
                     : 'text-[#536058] hover:text-[#1B231E]'
                 }`}
               >
@@ -146,7 +146,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
               type="button"
               onClick={() => goTo(safeIdx - 1)}
               aria-label="Photo précédente"
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#F7F8F6]/92 backdrop-blur-md border border-white/75 text-[#1B231E] hover:bg-[#4E6C58] hover:text-[#F7F8F6] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#F7F8F6]/92 backdrop-blur-md border border-white/75 text-[#1B231E] hover:bg-[#1E3328] hover:text-[#F7F8F6] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -154,7 +154,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
               type="button"
               onClick={() => goTo(safeIdx + 1)}
               aria-label="Photo suivante"
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#F7F8F6]/92 backdrop-blur-md border border-white/75 text-[#1B231E] hover:bg-[#4E6C58] hover:text-[#F7F8F6] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#F7F8F6]/92 backdrop-blur-md border border-white/75 text-[#1B231E] hover:bg-[#1E3328] hover:text-[#F7F8F6] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
             >
               <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -164,7 +164,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
         {/* Barre simple sous la photo : modèle + points + bouton discret */}
         <div className="mt-4 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[12px] font-medium text-[#4E6C58]">
+            <span className="text-[12px] font-medium text-[#1E3328]">
               {current.room} · {current.metric}
             </span>
             <h3 className="font-display font-semibold text-[16px] sm:text-[18px] text-[#1B231E] truncate">
@@ -185,7 +185,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
                     aria-selected={active}
                     className={`h-2 rounded-full transition-all cursor-pointer ${
                       active
-                        ? 'w-6 bg-[#4E6C58]'
+                        ? 'w-6 bg-[#1E3328]'
                         : 'w-2 bg-[#1B231E]/20 hover:bg-[#1B231E]/40'
                     }`}
                   />

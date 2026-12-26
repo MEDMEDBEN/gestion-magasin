@@ -100,7 +100,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }}
                   className={`relative text-[13px] font-display font-medium whitespace-nowrap shrink-0 py-1.5 transition-colors duration-150 ${
                     active
-                      ? 'text-[#4E6C58] font-semibold'
+                      ? 'text-[#1E3328] font-semibold'
                       : 'text-[#536058] hover:text-[#1B231E]'
                   }`}
                 >
@@ -180,7 +180,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         onClick={() => handleNav(item.id)}
                         className={`flex items-center justify-between py-3.5 px-3.5 rounded-2xl text-left cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#4E6C58]/12 text-[#4E6C58]'
+                            ? 'bg-[#1E3328]/12 text-[#1E3328]'
                             : 'text-[#1B231E] hover:bg-[#EAECE9]/70'
                         }`}
                       >
@@ -194,7 +194,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         </div>
                         <ArrowUpRight
                           className={`w-4 h-4 ${
-                            active ? 'text-[#4E6C58]' : 'text-[#536058]/50'
+                            active ? 'text-[#1E3328]' : 'text-[#536058]/50'
                           }`}
                         />
                       </button>
