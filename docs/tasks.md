@@ -4,6 +4,11 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : fiche produit rangée (caractéristiques avant l'achat, espacements) — 2026-12-26 (MEDMEDBEN, Claude)
+- `ProductDetailPage.tsx` : ordre du bloc d'achat = catégorie, nom, prix, résumé, **Caractéristiques** (6 lignes + « Voir les N caractéristiques »), couleurs, Acheter + formulaire, WhatsApp/Partager, engagements sous un filet. Les tuiles « points clés » et la carte « Fiche technique » du bas sont remplacées par ce bloc.
+- Bas de page : description seule, pleine largeur (titre à gauche, texte à 68 caractères par ligne max) ; grand espace puis filet avant « Complétez votre installation ».
+- Espacements harmonisés (fil d'Ariane, colonnes, sections). Vérifié : `tsc` 0, `npm run build` OK. Pas de capture.
+
 ### Site : cartes refaites, filtres et vues de la boutique, vert sombre unique — 2026-12-26 (MEDMEDBEN, Claude)
 - Cartes produit (`ShopSection.tsx`, `PageSections.tsx`) : prix toujours sur une ligne (`whitespace-nowrap`) ; sur téléphone en grille, bouton Acheter sous le prix, pleine largeur.
 - Boutique : 3 filtres (catégorie = rayons, « En promo seulement », prix min/max en DA) — colonne sur ordinateur, bouton « Filtres » sur téléphone ; 3 vues (grille, colonnes = grandes cartes, ligne = liste). « En promo » n'est plus un rayon mais un filtre.
