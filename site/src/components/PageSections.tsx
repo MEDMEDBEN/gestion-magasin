@@ -224,7 +224,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
   const tone = s.panelColor ? { ...base, dark: isDark(s.panelColor) } : base;
   const framed = (s.frame && s.frame !== 'none') || !!s.panelColor || s.shadow;
   const wrap = (children: ReactNode, id?: string) => (
-    <section id={id} className={`w-full ${base.box}`}>
+    <section id={id} className={`m-compact w-full ${base.box}`}>
       <div className={`mx-auto max-w-[1320px] px-4 sm:px-10 ${SPACING[s.spacing] ?? SPACING.normal} min-w-0`}>
         {framed ? (
           <div
@@ -411,7 +411,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
       const texts = [s.title, ...s.items.map((i) => i.title)].filter(Boolean) as string[];
       if (texts.length === 0) return null;
       return (
-        <section className={`w-full py-3 sm:py-3.5 ${tone.box}`} aria-label={texts.join(' · ')}>
+        <section className={`m-compact w-full py-3 sm:py-3.5 ${tone.box}`} aria-label={texts.join(' · ')}>
           <Marquee seconds={LOOP_SECONDS[s.speed] ?? 36}>
             {texts.map((t, k) => (
               <span key={k} className="inline-flex items-center gap-6 pr-6 font-display font-semibold text-[14px] sm:text-[15px] tracking-[0.04em] uppercase whitespace-nowrap">
@@ -427,7 +427,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
     case 'logos':
       if (s.images.length === 0) return null;
       return (
-        <section className={`w-full ${tone.box}`}>
+        <section className={`m-compact w-full ${tone.box}`}>
           <div className="py-10 sm:py-12">
             <div className="mx-auto max-w-[1320px] px-4 sm:px-10">
               <Heading s={s} dark={tone.dark} center />

@@ -237,6 +237,13 @@ h1, h2, h3, h4, .font-heading {
   transform: none;
 }
 
+/* Téléphone un peu plus dense (2026-12-26, demande MEDMEDBEN) : tous les
+   blocs de contenu (pas la photo d'accueil ni les panneaux fixes) réduits de
+   7 % pour que plus d'infos tiennent dans l'écran. */
+@media (max-width: 639px) {
+  .m-compact { zoom: 0.93; }
+}
+
 /* Petit repère de section : point corail + libellé (2026-12-26). */
 .eyebrow {
   display: inline-flex;

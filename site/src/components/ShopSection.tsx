@@ -375,10 +375,11 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
   );
 
   return (
+    <>
     <section
       ref={sectionRef}
       id="boutique"
-      className="scroll-mt-20 relative w-full max-w-[1320px] mx-auto py-12 sm:py-18 px-4 sm:px-10 overflow-x-clip"
+      className="m-compact scroll-mt-20 relative w-full max-w-[1320px] mx-auto py-12 sm:py-18 px-4 sm:px-10 overflow-x-clip"
     >
       {/* En-tête épuré domaine éclairage & appareillage */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 pb-5 sm:pb-6 border-b border-[#1B231E]/10">
@@ -597,6 +598,7 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           )}
         </div>
       </div>
+    </section>
       <QuickView
         product={preview}
         onClose={() => setPreview(null)}
@@ -609,6 +611,6 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
           onOpenProduct(p);
         }}
       />
-    </section>
+    </>
   );
 };

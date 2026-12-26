@@ -168,7 +168,7 @@ export const TrendingCarousel: React.FC<TrendingCarouselProps> = ({
   return (
     <section
       aria-label="Tendances en place"
-      className="w-full max-w-full pt-8 sm:pt-10 pb-2 overflow-hidden"
+      className="m-compact w-full max-w-full pt-8 sm:pt-10 pb-2 overflow-hidden"
     >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-10 mb-4 sm:mb-5 flex items-end justify-between gap-4">
         <div className="border-l-[3px] border-[var(--coral)] pl-3.5">

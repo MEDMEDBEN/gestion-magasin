@@ -4,6 +4,10 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : téléphone un peu plus dense — 2026-12-26 (MEDMEDBEN, Claude)
+- Classe `.m-compact` (`index.css`) : `zoom: 0.93` sous 640 px, posée sur les blocs de contenu (boutique, tendances, bande de services, zones de l'accueil, « En place », fiche produit, suggestions, pied de page). Photo d'accueil, barre du haut, barre d'achat fixe, aperçu rapide et zoom photo non réduits (éléments fixes). Ordinateur inchangé. L'aperçu rapide est sorti de la `<section>` boutique pour rester hors du zoom.
+- Vérifié : `tsc` 0, `npm run build` OK. Poussé sur develop.
+
 ### Site : favoris, aperçu rapide, coche verte après commande — 2026-12-26 (MEDMEDBEN, Claude)
 - Favoris (`data/favorites.ts`, `FavButton.tsx`) : cœur sur les cartes (boutique, accueil) et sur la photo de la fiche ; gardés dans le navigateur (localStorage), sans compte. Boutique : pastille « N favoris » en bascule + case « Mes favoris » dans Filtres.
 - Aperçu rapide (`QuickView.tsx`) : bouton œil sur les cartes de la boutique → mini panneau par-dessus la page (photos à faire défiler, catégorie, nom, prix, résumé, couleurs, Acheter, Voir la fiche), Échap ou clic dehors pour fermer.

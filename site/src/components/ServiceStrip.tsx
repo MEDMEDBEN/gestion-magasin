@@ -20,7 +20,7 @@ export function ServiceStrip() {
       : { icon: Clock, title: 'Conseil en magasin', text: 'Une équipe à votre écoute' },
   ];
   return (
-    <section aria-label="Nos services" className="w-full max-w-[1320px] mx-auto px-4 sm:px-10 pt-6 sm:pt-8">
+    <section aria-label="Nos services" className="m-compact w-full max-w-[1320px] mx-auto px-4 sm:px-10 pt-6 sm:pt-8">
       <ul className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl border border-[#1B231E]/10 bg-[#F7F8F6] overflow-hidden divide-[#1B231E]/8 lg:divide-x">
         {items.map(({ icon: Icon, title, text }, i) => (
           <li

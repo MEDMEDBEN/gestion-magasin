@@ -78,7 +78,7 @@ export const ConceptPreviewSection: React.FC<ConceptPreviewSectionProps> = ({
   return (
     <section
       id="concept"
-      className="scroll-mt-20 relative w-full max-w-[1200px] mx-auto py-12 sm:py-18 px-4 sm:px-10 border-t border-[#1B231E]/10 overflow-x-clip"
+      className="m-compact scroll-mt-20 relative w-full max-w-[1200px] mx-auto py-12 sm:py-18 px-4 sm:px-10 border-t border-[#1B231E]/10 overflow-x-clip"
     >
       {/* En-tête minimaliste : titre + pilules simples */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-5">

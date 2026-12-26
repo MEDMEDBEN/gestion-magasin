@@ -20,6 +20,7 @@ export function SiteFooter({ settings, products, onNavigate }: Props) {
   const head = 'font-display text-[12px] font-semibold uppercase tracking-[0.14em] text-[#DFC07C] mb-3';
   return (
     <footer className="bg-[#212B25] text-[#F4F6F4]">
+      <div className="m-compact">
       <div className="h-[3px] bg-gradient-to-r from-[#1E3328] via-[#C29B52] to-[var(--coral)]" aria-hidden="true" />
       <div className="mx-auto max-w-[1320px] px-5 sm:px-10 py-10 sm:py-14 grid grid-cols-2 md:grid-cols-4 gap-8">
         <div className="col-span-2 md:col-span-1">
@@ -117,6 +118,7 @@ export function SiteFooter({ settings, products, onNavigate }: Props) {
         <p className="mx-auto max-w-[1320px] px-5 sm:px-10 py-4 text-[12px] text-[#9BB4A3]">
           © {new Date().getFullYear()} LOOKMAN ELEC · Paiement à la livraison
         </p>
+      </div>
       </div>
     </footer>
   );

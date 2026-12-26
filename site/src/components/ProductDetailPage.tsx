@@ -121,7 +121,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
   return (
     <div className="pt-20 sm:pt-24 pb-32 lg:pb-24 w-full overflow-x-clip">
-      <div className="px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
+      <div className="m-compact px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
         {/* Navigation : retour, fil d'Ariane, Accueil et Boutique à portée de main */}
         <div className="mb-6 sm:mb-8 flex flex-wrap items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -347,7 +347,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       {/* 4 · Suggestions (2026-12-26) : dans la suite de la page, avec juste un
           titre marqué (filet corail) pour leur donner de l'importance. */}
       {suggestions.length > 0 && (
-        <section className="mt-20 sm:mt-28 px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
+        <section className="m-compact mt-20 sm:mt-28 px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
           <div className="pt-10 sm:pt-12 border-t border-[#1B231E]/10 mb-6 sm:mb-8 flex items-end justify-between gap-4">
             <div className="border-l-[3px] border-[var(--coral)] pl-3.5">
               <p className="eyebrow">À associer</p>
