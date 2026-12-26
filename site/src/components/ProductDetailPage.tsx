@@ -23,6 +23,9 @@ import { formatDA, Product } from '../data/catalog';
 import { showCategory, useCatalog } from '../data/storefront';
 import { OrderForm } from './OrderForm';
 
+/// Nombre de caractéristiques montrées avant « Voir les … ».
+const SPEC_PREVIEW = 6;
+
 interface ProductDetailPageProps {
   product: Product;
   onSelectProduct: (p: Product) => void;
@@ -66,7 +69,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const wa = settings.whatsapp?.replace(/[^\d]/g, '').replace(/^0/, '213');
   const phone = settings.phone ?? settings.whatsapp;
   const saving = product.oldPrice ? product.oldPrice - product.price : 0;
-  const highlights = product.metrics.slice(0, 4);
+  const [allSpecs, setAllSpecs] = useState(false);
 
   // Suggestions : associés choisis dans le logiciel, puis même catégorie, puis le reste.
   const suggestions = useMemo(() => {
@@ -116,10 +119,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     : null;
 
   return (
-    <div className="pt-20 sm:pt-24 pb-28 lg:pb-20 w-full overflow-x-clip">
+    <div className="pt-20 sm:pt-24 pb-32 lg:pb-24 w-full overflow-x-clip">
       <div className="px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
         {/* Navigation : retour, fil d'Ariane, Accueil et Boutique à portée de main */}
-        <div className="mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-3 min-w-0">
+        <div className="mb-6 sm:mb-8 flex flex-wrap items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -154,7 +157,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         </div>
 
         {/* 1 · Haut de page : galerie + achat */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-7 min-w-0">
             <div className="flex flex-col-reverse md:flex-row gap-3">
               {gallery.length > 1 && (
@@ -208,10 +211,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             <h1 className="mt-2 font-display font-semibold text-[clamp(25px,2.8vw,36px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E] break-words">
               {product.name}
             </h1>
-            {product.summary && (
-              <p className="mt-2.5 text-[14.5px] leading-[1.6] text-[#3E4A43]">{product.summary}</p>
-            )}
-
             <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span className="num-soft text-[30px] sm:text-[34px] leading-none text-[#1B231E]">{formatDA(product.price)}</span>
               {product.oldPrice ? (
@@ -223,21 +222,38 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 </span>
               )}
             </div>
+            {product.summary && (
+              <p className="mt-4 text-[15px] leading-[1.65] text-[#3E4A43]">{product.summary}</p>
+            )}
 
-            {/* Points clés : les premières caractéristiques, en tuiles compactes */}
-            {highlights.length > 0 && (
-              <dl className="mt-4 grid grid-cols-2 gap-2">
-                {highlights.map((m, i) => (
-                  <div key={`${m.label}-${i}`} className="rounded-xl border border-[#1B231E]/8 bg-white px-3 py-2.5 min-w-0">
-                    <dt className="text-[11px] text-[#536058] truncate">{m.label}</dt>
-                    <dd className="mt-0.5 font-display text-[14px] font-semibold text-[#1B231E] truncate">{m.value}</dd>
+            {/* Caractéristiques AVANT les actions (demande MEDMEDBEN du 2026-12-26) */}
+            <section aria-labelledby="specs-title" className="mt-6 rounded-2xl border border-[#1B231E]/10 bg-white">
+              <h2 id="specs-title" className="px-4 sm:px-5 pt-4 pb-2 font-display text-[15px] font-semibold text-[#1B231E]">
+                Caractéristiques
+              </h2>
+              <dl className="px-4 sm:px-5 pb-2 divide-y divide-[#1B231E]/8">
+                {(allSpecs ? specs : specs.slice(0, SPEC_PREVIEW)).map((m, i) => (
+                  <div key={`${m.label}-${i}`} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+                    <dt className="text-[13px] text-[#536058]">{m.label}</dt>
+                    <dd className="text-[13.5px] font-medium text-[#1B231E] break-words">{m.value}</dd>
                   </div>
                 ))}
               </dl>
-            )}
+              {specs.length > SPEC_PREVIEW && (
+                <button
+                  type="button"
+                  onClick={() => setAllSpecs((v) => !v)}
+                  aria-expanded={allSpecs}
+                  className="w-full px-4 sm:px-5 py-3 border-t border-[#1B231E]/8 text-left text-[13px] font-display font-semibold text-[#1E3328] hover:text-[var(--coral-deep)] flex items-center justify-between cursor-pointer"
+                >
+                  {allSpecs ? 'Réduire' : `Voir les ${specs.length} caractéristiques`}
+                  <ChevronDown className={`w-4 h-4 transition-transform ${allSpecs ? 'rotate-180' : ''}`} />
+                </button>
+              )}
+            </section>
 
             {variants.length > 0 && !buying && (
-              <p className="mt-3 flex items-center gap-2 text-[12.5px] text-[#536058]">
+              <p className="mt-5 flex items-center gap-2 text-[12.5px] text-[#536058]">
                 <span className="inline-flex -space-x-1">
                   {variants.slice(0, 5).map((v) => (
                     <span key={v.name} className="w-4 h-4 rounded-full border-2 border-[#EAECE9]" style={{ backgroundColor: v.hex }} aria-hidden="true" />
@@ -247,7 +263,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </p>
             )}
 
-            <div ref={buyRef} className="mt-5 scroll-mt-28">
+            <div ref={buyRef} className="mt-4 scroll-mt-28">
               <button
                 type="button"
                 onClick={() => (buying ? setBuying(false) : openBuy())}
@@ -284,7 +300,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </AnimatePresence>
             </div>
 
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-3">
               {waOrder ? (
                 <a href={waOrder} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 h-10 rounded-full bg-[#1F8A4C] text-white text-[12.5px] font-display font-semibold hover:bg-[#19733F] transition">
                   <MessageCircle className="w-4 h-4" /> WhatsApp
@@ -301,7 +317,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </div>
 
             {/* Engagements en une ligne */}
-            <ul className="mt-4 grid grid-cols-3 gap-2 text-center">
+            <ul className="mt-6 pt-6 border-t border-[#1B231E]/10 grid grid-cols-3 gap-2 text-center">
               <Pledge icon={Banknote} text="Paiement à la livraison" />
               <Pledge
                 icon={Truck}
@@ -312,38 +328,25 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </div>
         </div>
 
-        {/* 2 · Présentation + fiche technique, dans une seule carte */}
-        <section className="mt-12 sm:mt-16 rounded-3xl border border-[#1B231E]/10 bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-2">
-          {(description || product.summary) && (
-            <div className="p-5 sm:p-8 border-b lg:border-b-0 lg:border-r border-[#1B231E]/8">
+        {/* 2 · Description complète, pleine largeur, texte à longueur de ligne lisible */}
+        {description && (
+          <section aria-labelledby="desc-title" className="mt-16 sm:mt-20 pt-10 sm:pt-12 border-t border-[#1B231E]/10 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-12">
+            <div className="lg:col-span-4">
               <p className="eyebrow">Présentation</p>
-              <h2 className="mt-2 font-display text-[21px] sm:text-[24px] font-semibold text-[#1B231E]">Pourquoi le choisir</h2>
-              <p className="mt-3 text-[14.5px] leading-[1.7] text-[#3E4A43] whitespace-pre-line break-words">
-                {description || product.summary}
-              </p>
+              <h2 id="desc-title" className="mt-2 font-display text-[22px] sm:text-[26px] font-semibold text-[#1B231E]">Description</h2>
             </div>
-          )}
-          <div className={`p-5 sm:p-8 ${description || product.summary ? '' : 'lg:col-span-2'}`}>
-            <p className="eyebrow">Caractéristiques</p>
-            <h2 className="mt-2 font-display text-[21px] sm:text-[24px] font-semibold text-[#1B231E]">Fiche technique</h2>
-            <dl className="mt-3 divide-y divide-[#1B231E]/8">
-              {specs.map((m, i) => (
-                <div key={`${m.label}-${i}`} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
-                  <dt className="text-[13.5px] text-[#536058]">{m.label}</dt>
-                  <dd className="text-[14px] font-medium text-[#1B231E] break-words">{m.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-
+            <p className="lg:col-span-8 max-w-[68ch] text-[15px] leading-[1.75] text-[#3E4A43] whitespace-pre-line break-words">
+              {description}
+            </p>
+          </section>
+        )}
       </div>
 
       {/* 4 · Suggestions (2026-12-26) : dans la suite de la page, avec juste un
           titre marqué (filet corail) pour leur donner de l'importance. */}
       {suggestions.length > 0 && (
-        <section className="mt-12 sm:mt-16 px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
-          <div className="mb-5 sm:mb-6 flex items-end justify-between gap-4">
+        <section className="mt-20 sm:mt-28 px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
+          <div className="pt-10 sm:pt-12 border-t border-[#1B231E]/10 mb-6 sm:mb-8 flex items-end justify-between gap-4">
             <div className="border-l-[3px] border-[var(--coral)] pl-3.5">
               <p className="eyebrow">À associer</p>
               <h2 className="mt-1 font-display text-[22px] sm:text-[28px] leading-[1.1] font-semibold text-[#1B231E]">
