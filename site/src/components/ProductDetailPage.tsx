@@ -128,27 +128,27 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 shrink-0 h-10 pl-3 pr-4 rounded-full bg-[#F7F8F6] border border-[#1B231E]/12 text-[13px] font-display font-semibold text-[#1B231E] hover:border-[var(--coral)] active:scale-95 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 shrink-0 h-10 pl-3 pr-4 rounded-full bg-[color:var(--surface)] border border-[color:var(--ink)]/12 text-[13px] font-display font-semibold text-[color:var(--ink)] hover:border-[var(--coral)] active:scale-95 transition cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" /> Retour
             </button>
-            <nav aria-label="Fil d'Ariane" className="hidden sm:flex items-center gap-2 text-[12.5px] text-[#536058] min-w-0 overflow-hidden">
-              <button type="button" onClick={onHome} className="hover:text-[#1E3328] cursor-pointer shrink-0 py-1">Accueil</button>
-              <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#C29B52]" />
-              <button type="button" onClick={onBackToShop} className="hover:text-[#1E3328] cursor-pointer shrink-0 py-1">Boutique</button>
-              <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#C29B52]" />
+            <nav aria-label="Fil d'Ariane" className="hidden sm:flex items-center gap-2 text-[12.5px] text-[color:var(--mid)] min-w-0 overflow-hidden">
+              <button type="button" onClick={onHome} className="hover:text-[color:var(--sage-deep)] cursor-pointer shrink-0 py-1">Accueil</button>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[color:var(--gold)]" />
+              <button type="button" onClick={onBackToShop} className="hover:text-[color:var(--sage-deep)] cursor-pointer shrink-0 py-1">Boutique</button>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[color:var(--gold)]" />
               <button
                 type="button"
                 onClick={() => {
                   showCategory(String(product.category));
                   onBackToShop();
                 }}
-                className="hover:text-[#1E3328] cursor-pointer shrink-0 py-1"
+                className="hover:text-[color:var(--sage-deep)] cursor-pointer shrink-0 py-1"
               >
                 {product.category}
               </button>
-              <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#C29B52]" />
-              <span className="text-[#1B231E] font-medium truncate">{product.name}</span>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[color:var(--gold)]" />
+              <span className="text-[color:var(--ink)] font-medium truncate">{product.name}</span>
             </nav>
           </div>
           <div className="hidden md:flex items-center gap-2 shrink-0">
@@ -170,7 +170,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       onClick={() => setShown(src)}
                       aria-label="Voir cette photo"
                       className={`shrink-0 w-[72px] h-[72px] rounded-xl overflow-hidden border-2 bg-white cursor-pointer transition ${
-                        photo === src ? 'border-[var(--coral)]' : 'border-[#1B231E]/8 opacity-70 hover:opacity-100'
+                        photo === src ? 'border-[var(--coral)]' : 'border-[color:var(--ink)]/8 opacity-70 hover:opacity-100'
                       }`}
                     >
                       <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="product-photo-fit" />
@@ -178,7 +178,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   ))}
                 </div>
               )}
-              <div className="group relative flex-1 min-w-0 rounded-3xl overflow-hidden border border-[#1B231E]/10 bg-white shadow-[0_18px_44px_-22px_rgba(27,35,30,0.22)]">
+              <div className="group relative flex-1 min-w-0 rounded-3xl overflow-hidden border border-[color:var(--ink)]/10 bg-white shadow-[0_18px_44px_-22px_rgba(27,35,30,0.22)]">
                 {photo && (
                   <button type="button" onClick={() => setZoom(true)} className="block w-full cursor-zoom-in" aria-label="Agrandir la photo">
                     <img src={photo} alt={product.name} referrerPolicy="no-referrer" className="product-photo" />
@@ -187,12 +187,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none">
                   {product.promoPercent ? <span className="tag-coral">−{product.promoPercent} %</span> : null}
                   {product.badges?.map((b) => (
-                    <span key={b} className="rounded-full bg-[#F7F8F6]/95 px-2.5 py-1 text-[11.5px] font-semibold text-[#1E3328]">{b}</span>
+                    <span key={b} className="rounded-full bg-[color:var(--surface)]/95 px-2.5 py-1 text-[11.5px] font-semibold text-[color:var(--sage-deep)]">{b}</span>
                   ))}
                 </div>
                 <FavButton id={product.id} name={product.name} className="absolute top-3 right-3" />
                 {photo && (
-                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[#1B231E]/70 px-3 py-1.5 text-[11.5px] text-white pointer-events-none">
+                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[color:var(--ink)]/70 px-3 py-1.5 text-[11.5px] text-white pointer-events-none">
                     <ZoomIn className="w-3.5 h-3.5" />
                     {gallery.length > 1 ? `${photoIdx + 1} / ${gallery.length}` : 'Agrandir'}
                   </span>
@@ -210,13 +210,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           {/* Bloc d'achat */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 min-w-0">
             <p className="eyebrow">{product.category}</p>
-            <h1 className="mt-2 font-display font-semibold text-[clamp(25px,2.8vw,36px)] leading-[1.08] tracking-[-0.025em] text-[#1B231E] break-words">
+            <h1 className="mt-2 font-display font-semibold text-[clamp(25px,2.8vw,36px)] leading-[1.08] tracking-[-0.025em] text-[color:var(--ink)] break-words">
               {product.name}
             </h1>
             <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span className="num-soft text-[30px] sm:text-[34px] leading-none text-[#1B231E]">{formatDA(product.price)}</span>
+              <span className="num-soft text-[30px] sm:text-[34px] leading-none text-[color:var(--ink)]">{formatDA(product.price)}</span>
               {product.oldPrice ? (
-                <span className="text-[16px] text-[#536058]/70 line-through">{formatDA(product.oldPrice)}</span>
+                <span className="text-[16px] text-[color:var(--mid)]/70 line-through">{formatDA(product.oldPrice)}</span>
               ) : null}
               {saving > 0 && (
                 <span className="rounded-full bg-[var(--coral-tint)] px-2.5 py-1 text-[12px] font-semibold text-[var(--coral-deep)]">
@@ -225,19 +225,19 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
             </div>
             {product.summary && (
-              <p className="mt-4 text-[15px] leading-[1.65] text-[#3E4A43]">{product.summary}</p>
+              <p className="mt-4 text-[15px] leading-[1.65] text-[color:var(--ink)]">{product.summary}</p>
             )}
 
             {/* Caractéristiques AVANT les actions (demande MEDMEDBEN du 2026-12-26) */}
-            <section aria-labelledby="specs-title" className="mt-6 rounded-2xl border border-[#1B231E]/10 bg-white">
-              <h2 id="specs-title" className="px-4 sm:px-5 pt-4 pb-2 font-display text-[15px] font-semibold text-[#1B231E]">
+            <section aria-labelledby="specs-title" className="mt-6 rounded-2xl border border-[color:var(--ink)]/10 bg-white">
+              <h2 id="specs-title" className="px-4 sm:px-5 pt-4 pb-2 font-display text-[15px] font-semibold text-[color:var(--ink)]">
                 Caractéristiques
               </h2>
-              <dl className="px-4 sm:px-5 pb-2 divide-y divide-[#1B231E]/8">
+              <dl className="px-4 sm:px-5 pb-2 divide-y divide-[color:var(--ink)]/8">
                 {(allSpecs ? specs : specs.slice(0, SPEC_PREVIEW)).map((m, i) => (
                   <div key={`${m.label}-${i}`} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
-                    <dt className="text-[13px] text-[#536058]">{m.label}</dt>
-                    <dd className="text-[13.5px] font-medium text-[#1B231E] break-words">{m.value}</dd>
+                    <dt className="text-[13px] text-[color:var(--mid)]">{m.label}</dt>
+                    <dd className="text-[13.5px] font-medium text-[color:var(--ink)] break-words">{m.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -246,7 +246,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   type="button"
                   onClick={() => setAllSpecs((v) => !v)}
                   aria-expanded={allSpecs}
-                  className="w-full px-4 sm:px-5 py-3 border-t border-[#1B231E]/8 text-left text-[13px] font-display font-semibold text-[#1E3328] hover:text-[var(--coral-deep)] flex items-center justify-between cursor-pointer"
+                  className="w-full px-4 sm:px-5 py-3 border-t border-[color:var(--ink)]/8 text-left text-[13px] font-display font-semibold text-[color:var(--sage-deep)] hover:text-[var(--coral-deep)] flex items-center justify-between cursor-pointer"
                 >
                   {allSpecs ? 'Réduire' : `Voir les ${specs.length} caractéristiques`}
                   <ChevronDown className={`w-4 h-4 transition-transform ${allSpecs ? 'rotate-180' : ''}`} />
@@ -255,10 +255,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </section>
 
             {variants.length > 0 && !buying && (
-              <p className="mt-5 flex items-center gap-2 text-[12.5px] text-[#536058]">
+              <p className="mt-5 flex items-center gap-2 text-[12.5px] text-[color:var(--mid)]">
                 <span className="inline-flex -space-x-1">
                   {variants.slice(0, 5).map((v) => (
-                    <span key={v.name} className="w-4 h-4 rounded-full border-2 border-[#EAECE9]" style={{ backgroundColor: v.hex }} aria-hidden="true" />
+                    <span key={v.name} className="w-4 h-4 rounded-full border-2 border-[color:var(--bg)]" style={{ backgroundColor: v.hex }} aria-hidden="true" />
                   ))}
                 </span>
                 {variants.length} couleur{variants.length > 1 ? 's' : ''} au choix
@@ -308,18 +308,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <MessageCircle className="w-4 h-4" /> WhatsApp
                 </a>
               ) : (
-                <button type="button" onClick={onBackToShop} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#1B231E]/14 bg-white text-[12.5px] font-display font-semibold text-[#1B231E] hover:border-[#1E3328] transition cursor-pointer">
+                <button type="button" onClick={onBackToShop} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[color:var(--ink)]/14 bg-white text-[12.5px] font-display font-semibold text-[color:var(--ink)] hover:border-[color:var(--sage-deep)] transition cursor-pointer">
                   <Store className="w-4 h-4" /> Voir la boutique
                 </button>
               )}
-              <button type="button" onClick={share} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#1B231E]/14 bg-white text-[12.5px] font-display font-semibold text-[#1B231E] hover:border-[#1E3328] transition cursor-pointer">
-                {copied ? <Check className="w-4 h-4 text-[#1E3328]" /> : <Share2 className="w-4 h-4" />}
+              <button type="button" onClick={share} className="inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[color:var(--ink)]/14 bg-white text-[12.5px] font-display font-semibold text-[color:var(--ink)] hover:border-[color:var(--sage-deep)] transition cursor-pointer">
+                {copied ? <Check className="w-4 h-4 text-[color:var(--sage-deep)]" /> : <Share2 className="w-4 h-4" />}
                 {copied ? 'Lien copié' : 'Partager'}
               </button>
             </div>
 
             {/* Engagements en une ligne */}
-            <ul className="mt-6 pt-6 border-t border-[#1B231E]/10 grid grid-cols-3 gap-2 text-center">
+            <ul className="mt-6 pt-6 border-t border-[color:var(--ink)]/10 grid grid-cols-3 gap-2 text-center">
               <Pledge icon={Banknote} text="Paiement à la livraison" />
               <Pledge
                 icon={Truck}
@@ -332,12 +332,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
         {/* 2 · Description complète, pleine largeur, texte à longueur de ligne lisible */}
         {description && (
-          <section aria-labelledby="desc-title" className="mt-16 sm:mt-20 pt-10 sm:pt-12 border-t border-[#1B231E]/10 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-12">
+          <section aria-labelledby="desc-title" className="mt-16 sm:mt-20 pt-10 sm:pt-12 border-t border-[color:var(--ink)]/10 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-12">
             <div className="lg:col-span-4">
               <p className="eyebrow">Présentation</p>
-              <h2 id="desc-title" className="mt-2 font-display text-[22px] sm:text-[26px] font-semibold text-[#1B231E]">Description</h2>
+              <h2 id="desc-title" className="mt-2 font-display text-[22px] sm:text-[26px] font-semibold text-[color:var(--ink)]">Description</h2>
             </div>
-            <p className="lg:col-span-8 max-w-[68ch] text-[15px] leading-[1.75] text-[#3E4A43] whitespace-pre-line break-words">
+            <p className="lg:col-span-8 max-w-[68ch] text-[15px] leading-[1.75] text-[color:var(--ink)] whitespace-pre-line break-words">
               {description}
             </p>
           </section>
@@ -348,14 +348,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           titre marqué (filet corail) pour leur donner de l'importance. */}
       {suggestions.length > 0 && (
         <section className="m-compact mt-20 sm:mt-28 px-4 sm:px-10 mx-auto max-w-[1320px] w-full">
-          <div className="pt-10 sm:pt-12 border-t border-[#1B231E]/10 mb-6 sm:mb-8 flex items-end justify-between gap-4">
+          <div className="pt-10 sm:pt-12 border-t border-[color:var(--ink)]/10 mb-6 sm:mb-8 flex items-end justify-between gap-4">
             <div className="border-l-[3px] border-[var(--coral)] pl-3.5">
               <p className="eyebrow">À associer</p>
-              <h2 className="mt-1 font-display text-[22px] sm:text-[28px] leading-[1.1] font-semibold text-[#1B231E]">
+              <h2 className="mt-1 font-display text-[22px] sm:text-[28px] leading-[1.1] font-semibold text-[color:var(--ink)]">
                 Complétez votre installation
               </h2>
             </div>
-            <button type="button" onClick={onBackToShop} className="shrink-0 text-[13px] font-display font-semibold text-[#1E3328] hover:text-[var(--coral-deep)] cursor-pointer">
+            <button type="button" onClick={onBackToShop} className="shrink-0 text-[13px] font-display font-semibold text-[color:var(--sage-deep)] hover:text-[var(--coral-deep)] cursor-pointer">
               Toute la boutique →
             </button>
           </div>
@@ -364,10 +364,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       )}
 
       {/* Barre d'achat fixe sur téléphone */}
-      <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-[#1B231E]/10 bg-[#F7F8F6]/95 backdrop-blur-md px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--ink)]/10 bg-[color:var(--surface)]/95 backdrop-blur-md px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
         <div className="min-w-0">
-          <p className="text-[11.5px] text-[#536058] truncate">{product.name}</p>
-          <p className="num-soft text-[18px] leading-tight text-[#1B231E]">{formatDA(product.price * qty)}</p>
+          <p className="text-[11.5px] text-[color:var(--mid)] truncate">{product.name}</p>
+          <p className="num-soft text-[18px] leading-tight text-[color:var(--ink)]">{formatDA(product.price * qty)}</p>
         </div>
         <button type="button" onClick={openBuy} className="ml-auto h-11 btn-coral">
           <ShoppingBag className="w-4 h-4" /> Acheter
@@ -389,9 +389,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
 function Pledge({ icon: Icon, text }: { icon: typeof House; text: string }) {
   return (
-    <li className="flex flex-col items-center gap-1.5 rounded-xl border border-[#1B231E]/8 bg-white px-2 py-2.5">
+    <li className="flex flex-col items-center gap-1.5 rounded-xl border border-[color:var(--ink)]/8 bg-white px-2 py-2.5">
       <Icon className="w-4 h-4 text-[var(--coral)]" />
-      <span className="text-[11.5px] leading-[1.3] font-medium text-[#1B231E]">{text}</span>
+      <span className="text-[11.5px] leading-[1.3] font-medium text-[color:var(--ink)]">{text}</span>
     </li>
   );
 }
@@ -401,7 +401,7 @@ function NavPill({ icon: Icon, label, onClick }: { icon: typeof House; label: st
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-[#1B231E]/12 bg-white text-[13px] font-display font-semibold text-[#1B231E] hover:border-[var(--coral)] hover:text-[#1E3328] active:scale-95 transition cursor-pointer"
+      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-[color:var(--ink)]/12 bg-white text-[13px] font-display font-semibold text-[color:var(--ink)] hover:border-[var(--coral)] hover:text-[color:var(--sage-deep)] active:scale-95 transition cursor-pointer"
     >
       <Icon className="w-4 h-4" /> {label}
     </button>
@@ -415,7 +415,7 @@ function ArrowButton({ side, onClick }: { side: 'left' | 'right'; onClick: () =>
       type="button"
       onClick={onClick}
       aria-label={side === 'left' ? 'Photo précédente' : 'Photo suivante'}
-      className={`absolute top-1/2 -translate-y-1/2 ${side === 'left' ? 'left-3' : 'right-3'} w-10 h-10 rounded-full bg-white/90 border border-[#1B231E]/10 shadow flex items-center justify-center text-[#1B231E] hover:bg-white cursor-pointer opacity-100 md:opacity-0 md:group-hover:opacity-100 transition`}
+      className={`absolute top-1/2 -translate-y-1/2 ${side === 'left' ? 'left-3' : 'right-3'} w-10 h-10 rounded-full bg-white/90 border border-[color:var(--ink)]/10 shadow flex items-center justify-center text-[color:var(--ink)] hover:bg-white cursor-pointer opacity-100 md:opacity-0 md:group-hover:opacity-100 transition`}
     >
       <Icon className="w-5 h-5" />
     </button>
@@ -479,7 +479,7 @@ function AutoCarousel({ items, onOpen }: { items: Product[]; onOpen: (p: Product
             onClick={() => onOpen(p)}
             aria-hidden={i >= items.length || undefined}
             tabIndex={i >= items.length ? -1 : undefined}
-            className="group shrink-0 w-[200px] sm:w-[250px] text-left rounded-2xl overflow-hidden bg-white border border-[#1B231E]/8 hover:border-[var(--coral)]/60 hover:-translate-y-1 hover:shadow-[0_16px_34px_-18px_rgba(27,35,30,0.25)] transition cursor-pointer"
+            className="group shrink-0 w-[200px] sm:w-[250px] text-left rounded-2xl overflow-hidden bg-white border border-[color:var(--ink)]/8 hover:border-[var(--coral)]/60 hover:-translate-y-1 hover:shadow-[0_16px_34px_-18px_rgba(27,35,30,0.25)] transition cursor-pointer"
           >
             <div className="relative overflow-hidden">
               {p.image && <img src={p.image} alt={p.name} loading="lazy" referrerPolicy="no-referrer" className="product-photo transition-transform duration-500 group-hover:scale-[1.03]" />}
@@ -488,11 +488,11 @@ function AutoCarousel({ items, onOpen }: { items: Product[]; onOpen: (p: Product
               ) : null}
             </div>
             <div className="p-3.5 sm:p-4">
-              <p className="text-[11px] uppercase tracking-[0.1em] text-[#1E3328] truncate">{p.category}</p>
-              <p className="mt-1 font-heading font-semibold text-[14.5px] text-[#1B231E] line-clamp-2">{p.name}</p>
+              <p className="text-[11px] uppercase tracking-[0.1em] text-[color:var(--sage-deep)] truncate">{p.category}</p>
+              <p className="mt-1 font-heading font-semibold text-[14.5px] text-[color:var(--ink)] line-clamp-2">{p.name}</p>
               <p className="mt-2 flex items-baseline gap-2">
-                <span className="num-soft text-[15px] text-[#1E3328]">{formatDA(p.price)}</span>
-                {p.oldPrice ? <span className="text-[12px] text-[#536058]/70 line-through">{formatDA(p.oldPrice)}</span> : null}
+                <span className="num-soft text-[15px] text-[color:var(--sage-deep)]">{formatDA(p.price)}</span>
+                {p.oldPrice ? <span className="text-[12px] text-[color:var(--mid)]/70 line-through">{formatDA(p.oldPrice)}</span> : null}
               </p>
               <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-display font-semibold text-[var(--coral-deep)]">
                 Voir et acheter <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -503,10 +503,10 @@ function AutoCarousel({ items, onOpen }: { items: Product[]; onOpen: (p: Product
       </div>
       {loop && (
         <>
-          <button type="button" aria-label="Précédents" onClick={() => by(-1)} className="hidden sm:flex absolute -left-4 top-[38%] w-11 h-11 rounded-full bg-white border border-[#1B231E]/10 shadow-md items-center justify-center hover:border-[var(--coral)] cursor-pointer">
+          <button type="button" aria-label="Précédents" onClick={() => by(-1)} className="hidden sm:flex absolute -left-4 top-[38%] w-11 h-11 rounded-full bg-white border border-[color:var(--ink)]/10 shadow-md items-center justify-center hover:border-[var(--coral)] cursor-pointer">
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Suivants" onClick={() => by(1)} className="hidden sm:flex absolute -right-4 top-[38%] w-11 h-11 rounded-full bg-white border border-[#1B231E]/10 shadow-md items-center justify-center hover:border-[var(--coral)] cursor-pointer">
+          <button type="button" aria-label="Suivants" onClick={() => by(1)} className="hidden sm:flex absolute -right-4 top-[38%] w-11 h-11 rounded-full bg-white border border-[color:var(--ink)]/10 shadow-md items-center justify-center hover:border-[var(--coral)] cursor-pointer">
             <ChevronRight className="w-5 h-5" />
           </button>
         </>

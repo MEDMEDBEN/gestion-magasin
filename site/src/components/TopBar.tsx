@@ -57,7 +57,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={() => setMenuOpen(true)}
               aria-label="Ouvrir le menu de navigation"
               aria-expanded={menuOpen}
-              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#F7F8F6]/97 text-[#1B231E] border border-[#1B231E]/12 shadow-[0_8px_20px_-10px_rgba(27,35,30,0.2)] active:scale-95 transition-transform cursor-pointer shrink-0"
+              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-[color:var(--surface)]/97 text-[color:var(--ink)] border border-[color:var(--ink)]/12 shadow-[0_8px_20px_-10px_rgba(27,35,30,0.2)] active:scale-95 transition-transform cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -69,7 +69,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 handleNav('home');
               }}
               aria-label="LOKMAN — Accueil"
-              className="group shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C29B52]"
+              className="group shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--gold)]"
             >
               {/* Logo LOKMAN (2026-12-24) : médaillon or sur noir, à la place
                   de l'ancien bouton blanc au nom. */}
@@ -78,7 +78,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 alt="LOKMAN — Lighting the way"
                 width={72}
                 height={72}
-                className="block w-14 h-14 md:w-[72px] md:h-[72px] rounded-full ring-1 ring-[#C29B52]/60 shadow-[0_10px_26px_-8px_rgba(13,17,15,0.55),0_0_22px_-6px_rgba(223,192,124,0.55)] transition-transform duration-200 group-hover:scale-[1.04] group-active:scale-95"
+                className="block w-14 h-14 md:w-[72px] md:h-[72px] rounded-full ring-1 ring-[color:var(--gold)]/60 shadow-[0_10px_26px_-8px_rgba(13,17,15,0.55),0_0_22px_-6px_rgba(223,192,124,0.55)] transition-transform duration-200 group-hover:scale-[1.04] group-active:scale-95"
               />
             </a>
           </div>
@@ -86,7 +86,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           {/* Zone 2 : Navigation épurée desktop */}
           <nav
             aria-label="Navigation principale"
-            className="pointer-events-auto hidden md:flex items-center gap-7 lg:gap-9 px-6 h-10 rounded-full border border-[#1B231E]/10 bg-[#F7F8F6]/97 shadow-[0_8px_24px_-12px_rgba(27,35,30,0.16)]"
+            className="pointer-events-auto hidden md:flex items-center gap-7 lg:gap-9 px-6 h-10 rounded-full border border-[color:var(--ink)]/10 bg-[color:var(--surface)]/97 shadow-[0_8px_24px_-12px_rgba(27,35,30,0.16)]"
           >
             {navItems.map((item) => {
               const active = activeView === item.id;
@@ -100,8 +100,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }}
                   className={`relative text-[13px] font-display font-medium whitespace-nowrap shrink-0 py-1.5 transition-colors duration-150 ${
                     active
-                      ? 'text-[#1E3328] font-semibold'
-                      : 'text-[#536058] hover:text-[#1B231E]'
+                      ? 'text-[color:var(--sage-deep)] font-semibold'
+                      : 'text-[color:var(--mid)] hover:text-[color:var(--ink)]'
                   }`}
                 >
                   {item.label}
@@ -147,7 +147,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setMenuOpen(false)}
-              className="absolute inset-0 bg-[#1B231E]/40 "
+              className="absolute inset-0 bg-[color:var(--ink)]/40 "
             />
 
             <motion.aside
@@ -155,16 +155,16 @@ export const TopBar: React.FC<TopBarProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 36 }}
-              className="relative z-10 w-[82vw] max-w-[320px] h-full bg-[#F7F8F6] text-[#1B231E] border-r border-[#1B231E]/10 rounded-r-3xl flex flex-col justify-between p-5 shadow-2xl"
+              className="relative z-10 w-[82vw] max-w-[320px] h-full bg-[color:var(--surface)] text-[color:var(--ink)] border-r border-[color:var(--ink)]/10 rounded-r-3xl flex flex-col justify-between p-5 shadow-2xl"
             >
               <div>
-                <div className="flex items-center justify-between pb-4 border-b border-[#1B231E]/10">
-                  <img src={LOGO_BADGE} alt="LOKMAN" width={56} height={56} className="w-14 h-14 rounded-full ring-1 ring-[#C29B52]/60" />
+                <div className="flex items-center justify-between pb-4 border-b border-[color:var(--ink)]/10">
+                  <img src={LOGO_BADGE} alt="LOKMAN" width={56} height={56} className="w-14 h-14 rounded-full ring-1 ring-[color:var(--gold)]/60" />
                   <button
                     type="button"
                     onClick={() => setMenuOpen(false)}
                     aria-label="Fermer le menu"
-                    className="w-11 h-11 rounded-full bg-[#EAECE9] border border-[#1B231E]/10 flex items-center justify-center text-[#1B231E] active:scale-95 transition-transform cursor-pointer"
+                    className="w-11 h-11 rounded-full bg-[color:var(--bg)] border border-[color:var(--ink)]/10 flex items-center justify-center text-[color:var(--ink)] active:scale-95 transition-transform cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -180,8 +180,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                         onClick={() => handleNav(item.id)}
                         className={`flex items-center justify-between py-3.5 px-3.5 rounded-2xl text-left cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#1E3328]/12 text-[#1E3328]'
-                            : 'text-[#1B231E] hover:bg-[#EAECE9]/70'
+                            ? 'bg-[color:var(--sage-deep)]/12 text-[color:var(--sage-deep)]'
+                            : 'text-[color:var(--ink)] hover:bg-[color:var(--bg)]/70'
                         }`}
                       >
                         <div className="flex items-baseline gap-3">
@@ -194,7 +194,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         </div>
                         <ArrowUpRight
                           className={`w-4 h-4 ${
-                            active ? 'text-[#1E3328]' : 'text-[#536058]/50'
+                            active ? 'text-[color:var(--sage-deep)]' : 'text-[color:var(--mid)]/50'
                           }`}
                         />
                       </button>
@@ -203,9 +203,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </nav>
               </div>
 
-              <div className="pt-4 border-t border-[#1B231E]/10 space-y-3">
+              <div className="pt-4 border-t border-[color:var(--ink)]/10 space-y-3">
                 {settings.address && (
-                  <p className="text-[12px] text-[#536058]">{settings.address}</p>
+                  <p className="text-[12px] text-[color:var(--mid)]">{settings.address}</p>
                 )}
                 <button
                   type="button"

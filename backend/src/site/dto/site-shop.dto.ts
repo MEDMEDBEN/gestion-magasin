@@ -280,6 +280,59 @@ export class SiteSectionDto {
   items?: SiteSectionItemDto[];
 }
 
+/// Couleur « #RRGGBB » (rien d'autre : la valeur finit dans le CSS du site).
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const HexColor = () => Matches(HEX, { message: 'Couleur attendue au format #RRGGBB' });
+
+/// Palette du site (2026-12-26) : chaque couleur est facultative ; une
+/// couleur absente garde celle d'origine.
+export class SiteColorsDto {
+  @ApiPropertyOptional({ description: 'Fond des pages.' })
+  @IsOptional() @HexColor() background?: string;
+  @ApiPropertyOptional({ description: 'Cartes et panneaux clairs.' })
+  @IsOptional() @HexColor() surface?: string;
+  @ApiPropertyOptional({ description: 'Couleur principale (boutons, sélection).' })
+  @IsOptional() @HexColor() primary?: string;
+  @ApiPropertyOptional({ description: 'Accent (Acheter, promos).' })
+  @IsOptional() @HexColor() accent?: string;
+  @ApiPropertyOptional({ description: 'Secondaire (filets, détails dorés).' })
+  @IsOptional() @HexColor() secondary?: string;
+  @ApiPropertyOptional({ description: 'Texte principal.' })
+  @IsOptional() @HexColor() text?: string;
+  @ApiPropertyOptional({ description: 'Texte secondaire.' })
+  @IsOptional() @HexColor() muted?: string;
+  @ApiPropertyOptional({ description: 'Pied de page et panneaux sombres.' })
+  @IsOptional() @HexColor() dark?: string;
+}
+
+/// Textes de la photo d'accueil ; un texte vide garde celui d'origine.
+export class SiteHeroTextDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) title?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) lead?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) primaryButton?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) secondaryButton?: string;
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  benefits?: string[];
+}
+
+export class SiteAppearanceDto {
+  @ApiPropertyOptional({ type: SiteColorsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SiteColorsDto)
+  colors?: SiteColorsDto;
+  @ApiPropertyOptional({ type: SiteHeroTextDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SiteHeroTextDto)
+  hero?: SiteHeroTextDto;
+}
+
 export class SiteSettingsInputDto {
   @ApiPropertyOptional()
   @IsOptional()
@@ -371,6 +424,11 @@ export class SiteSettingsInputDto {
   @IsOptional()
   @IsBoolean()
   shopGrouped?: boolean;
+  @ApiPropertyOptional({ type: SiteAppearanceDto, nullable: true })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SiteAppearanceDto)
+  appearance?: SiteAppearanceDto | null;
 }
 
 export class BlockPhoneDto {

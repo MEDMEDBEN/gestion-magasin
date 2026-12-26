@@ -51,9 +51,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({ product, variantIdx, onVar
 
   if (done) {
     return (
-      <div className="rounded-2xl bg-[#1B231E] text-[#F4F6F4] p-5 sm:p-6 text-center">
+      <div className="rounded-2xl bg-[color:var(--ink)] text-[#F4F6F4] p-5 sm:p-6 text-center">
         <SuccessCheck />
-        <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#DFC07C]">Commande enregistrée</p>
+        <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[color:var(--gold-bright)]">Commande enregistrée</p>
         <p className="mt-1 font-display text-[21px] font-semibold">Référence {done}</p>
         <p className="mt-2 text-[13.5px] leading-[1.6] text-[#CBD7CE]">
           Merci{name ? `, ${name}` : ''}. Nous vous appelons très vite pour confirmer la commande.
@@ -77,8 +77,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({ product, variantIdx, onVar
       {variants.length > 0 && (
         <div>
           <div className="flex items-center justify-between text-[12.5px] mb-2">
-            <span className="text-[#536058]">Couleur</span>
-            <span className="font-display font-semibold text-[#1B231E]">{variant?.name}</span>
+            <span className="text-[color:var(--mid)]">Couleur</span>
+            <span className="font-display font-semibold text-[color:var(--ink)]">{variant?.name}</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {variants.map((v, i) => (
@@ -89,8 +89,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({ product, variantIdx, onVar
                 aria-pressed={i === variantIdx}
                 className={`flex items-center gap-2 px-3 min-h-[40px] rounded-xl border text-[12.5px] font-display font-medium transition-colors cursor-pointer ${
                   i === variantIdx
-                    ? 'border-[var(--coral)] bg-[var(--coral-tint)] text-[#1B231E]'
-                    : 'border-[#1B231E]/12 bg-[#F7F8F6] text-[#536058] hover:border-[var(--coral)]/60'
+                    ? 'border-[var(--coral)] bg-[var(--coral-tint)] text-[color:var(--ink)]'
+                    : 'border-[color:var(--ink)]/12 bg-[color:var(--surface)] text-[color:var(--mid)] hover:border-[var(--coral)]/60'
                 }`}
               >
                 <span className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15" style={{ backgroundColor: v.hex }} aria-hidden="true" />
@@ -102,11 +102,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({ product, variantIdx, onVar
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[12.5px] text-[#536058]">Quantité</span>
-        <div className="inline-flex items-center h-11 rounded-full border border-[#1B231E]/14 bg-[#F7F8F6]">
-          <button type="button" aria-label="Diminuer la quantité" onClick={() => onQty(Math.max(1, qty - 1))} className="w-11 h-full text-[18px] text-[#536058] hover:text-[#1B231E] cursor-pointer">−</button>
-          <span className="num-soft w-7 text-center text-[15px] text-[#1B231E]">{qty}</span>
-          <button type="button" aria-label="Augmenter la quantité" onClick={() => onQty(Math.min(99, qty + 1))} className="w-11 h-full text-[18px] text-[#536058] hover:text-[#1B231E] cursor-pointer">+</button>
+        <span className="text-[12.5px] text-[color:var(--mid)]">Quantité</span>
+        <div className="inline-flex items-center h-11 rounded-full border border-[color:var(--ink)]/14 bg-[color:var(--surface)]">
+          <button type="button" aria-label="Diminuer la quantité" onClick={() => onQty(Math.max(1, qty - 1))} className="w-11 h-full text-[18px] text-[color:var(--mid)] hover:text-[color:var(--ink)] cursor-pointer">−</button>
+          <span className="num-soft w-7 text-center text-[15px] text-[color:var(--ink)]">{qty}</span>
+          <button type="button" aria-label="Augmenter la quantité" onClick={() => onQty(Math.min(99, qty + 1))} className="w-11 h-full text-[18px] text-[color:var(--mid)] hover:text-[color:var(--ink)] cursor-pointer">+</button>
         </div>
       </div>
 
@@ -117,12 +117,12 @@ export const OrderForm: React.FC<OrderFormProps> = ({ product, variantIdx, onVar
         <input className="field sm:col-span-2" autoComplete="street-address" placeholder="Adresse (facultatif)" value={address} onChange={(e) => setAddress(e.target.value)} />
       </div>
 
-      <div className="flex items-baseline justify-between border-t border-[#1B231E]/8 pt-3">
-        <span className="text-[13px] text-[#536058]">Total · paiement à la livraison</span>
-        <span className="num-soft text-[22px] text-[#1B231E]">{formatDA(total)}</span>
+      <div className="flex items-baseline justify-between border-t border-[color:var(--ink)]/8 pt-3">
+        <span className="text-[13px] text-[color:var(--mid)]">Total · paiement à la livraison</span>
+        <span className="num-soft text-[22px] text-[color:var(--ink)]">{formatDA(total)}</span>
       </div>
 
-      <p className="flex items-start gap-2 text-[12px] leading-[1.5] text-[#536058]">
+      <p className="flex items-start gap-2 text-[12px] leading-[1.5] text-[color:var(--mid)]">
         <PhoneCall className="w-3.5 h-3.5 mt-[2px] shrink-0 text-[var(--coral)]" aria-hidden="true" />
         La commande est enregistrée dès que vous confirmez, puis notre équipe vous appelle pour la valider.
       </p>

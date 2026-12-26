@@ -122,12 +122,12 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[#EAECE9] text-[#1B231E]">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[color:var(--bg)] text-[color:var(--ink)]">
       {(settings.announcement || settings.closed) && (
         <div
           role="status"
           className={`relative z-40 px-4 py-2 text-center text-[13px] font-medium ${
-            settings.closed ? 'bg-[#B4533A] text-white' : 'bg-[#C29B52] text-[#1B231E]'
+            settings.closed ? 'bg-[#B4533A] text-white' : 'bg-[color:var(--gold)] text-[color:var(--ink)]'
           }`}
         >
           {settings.closed

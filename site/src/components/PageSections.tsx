@@ -69,15 +69,15 @@ function Slideshow({ s }: { s: PageSection }) {
       )}
       {n > 1 && (
         <>
-          <button type="button" aria-label="Précédente" onClick={() => setI((i - 1 + n) % n)} className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#F7F8F6]/85 text-[#1B231E] flex items-center justify-center cursor-pointer hover:bg-white">
+          <button type="button" aria-label="Précédente" onClick={() => setI((i - 1 + n) % n)} className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[color:var(--surface)]/85 text-[color:var(--ink)] flex items-center justify-center cursor-pointer hover:bg-white">
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Suivante" onClick={() => setI((i + 1) % n)} className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#F7F8F6]/85 text-[#1B231E] flex items-center justify-center cursor-pointer hover:bg-white">
+          <button type="button" aria-label="Suivante" onClick={() => setI((i + 1) % n)} className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[color:var(--surface)]/85 text-[color:var(--ink)] flex items-center justify-center cursor-pointer hover:bg-white">
             <ChevronRight className="w-5 h-5" />
           </button>
           <div className="absolute top-3 right-4 flex gap-1.5">
             {s.images.map((_, k) => (
-              <button key={k} type="button" aria-label={`Diapositive ${k + 1}`} onClick={() => setI(k)} className={`h-1.5 rounded-full transition-all cursor-pointer ${k === i ? 'w-6 bg-[#DFC07C]' : 'w-1.5 bg-white/60'}`} />
+              <button key={k} type="button" aria-label={`Diapositive ${k + 1}`} onClick={() => setI(k)} className={`h-1.5 rounded-full transition-all cursor-pointer ${k === i ? 'w-6 bg-[color:var(--gold-bright)]' : 'w-1.5 bg-white/60'}`} />
             ))}
           </div>
         </>
@@ -113,11 +113,11 @@ interface Props {
 }
 
 const TONES: Record<PageSection['tone'], { box: string; dark: boolean }> = {
-  light: { box: 'bg-[#EAECE9] text-[#1B231E]', dark: false },
-  white: { box: 'bg-[#F7F8F6] text-[#1B231E]', dark: false },
-  sage: { box: 'bg-[#1E3328] text-[#F4F6F4]', dark: true },
-  dark: { box: 'bg-[#212B25] text-[#F4F6F4]', dark: true },
-  gold: { box: 'bg-[#C29B52] text-[#1B231E]', dark: false },
+  light: { box: 'bg-[color:var(--bg)] text-[color:var(--ink)]', dark: false },
+  white: { box: 'bg-[color:var(--surface)] text-[color:var(--ink)]', dark: false },
+  sage: { box: 'bg-[color:var(--sage-deep)] text-[#F4F6F4]', dark: true },
+  dark: { box: 'bg-[color:var(--panel)] text-[#F4F6F4]', dark: true },
+  gold: { box: 'bg-[color:var(--gold)] text-[color:var(--ink)]', dark: false },
 };
 
 const FRAME: Record<string, string> = { thin: '1px solid', thick: '3px solid', double: '5px double', dashed: '2px dashed' };
@@ -146,8 +146,8 @@ function Button({ s, onLink, dark }: { s: PageSection; onLink: Props['onLink']; 
       onClick={() => onLink(s.buttonLink!)}
       className={`mt-6 inline-flex items-center justify-center h-11 px-6 rounded-full font-display font-semibold text-[14px] transition-colors cursor-pointer ${
         dark
-          ? 'bg-[#DFC07C] text-[#1B231E] hover:bg-[#F0D59B]'
-          : 'bg-[#1B231E] text-[#F4F6F4] hover:bg-[#1E3328]'
+          ? 'bg-[color:var(--gold-bright)] text-[color:var(--ink)] hover:bg-[#F0D59B]'
+          : 'bg-[color:var(--ink)] text-[#F4F6F4] hover:bg-[color:var(--sage-deep)]'
       }`}
     >
       {s.buttonLabel}
@@ -160,7 +160,7 @@ function Heading({ s, dark, center }: { s: PageSection; dark: boolean; center?: 
   return (
     <div className={`flex flex-col ${center ? 'items-center text-center' : ALIGN[s.align]} mb-6 sm:mb-8`}>
       {s.subtitle && (
-        <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${dark ? 'text-[#DFC07C]' : 'text-[#1E3328]'}`}>
+        <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${dark ? 'text-[color:var(--gold-bright)]' : 'text-[color:var(--sage-deep)]'}`}>
           {s.subtitle}
         </p>
       )}
@@ -175,7 +175,7 @@ function Heading({ s, dark, center }: { s: PageSection; dark: boolean; center?: 
 
 function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onAdd: () => void }) {
   return (
-    <div className="group flex flex-col bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden min-w-0 text-[#1B231E]">
+    <div className="group flex flex-col bg-[color:var(--surface)] border border-[color:var(--ink)]/10 rounded-2xl overflow-hidden min-w-0 text-[color:var(--ink)]">
       <div className="relative w-full overflow-hidden">
         <button type="button" onClick={onOpen} className="block w-full cursor-pointer">
           {p.image && <img loading="lazy" decoding="async" src={p.image} alt={p.name} className="product-photo" />}
@@ -186,7 +186,7 @@ function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onA
         <FavButton id={p.id} name={p.name} className="absolute top-2.5 right-2.5" />
       </div>
       <div className="p-3 sm:p-4 flex flex-col gap-2 flex-1">
-        <button type="button" onClick={onOpen} className="text-left font-heading font-semibold text-[14px] sm:text-[15px] leading-snug line-clamp-2 cursor-pointer hover:text-[#1E3328]">
+        <button type="button" onClick={onOpen} className="text-left font-heading font-semibold text-[14px] sm:text-[15px] leading-snug line-clamp-2 cursor-pointer hover:text-[color:var(--sage-deep)]">
           {p.name}
         </button>
         {/* Prix sur une ligne ; bouton sous le prix sur téléphone (2026-12-26). */}
@@ -194,7 +194,7 @@ function ProductCard({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onA
           <div className="min-w-0">
             <span className="font-semibold whitespace-nowrap text-[14px] sm:text-[15px]">{formatDA(p.price)}</span>
             {p.oldPrice && (
-              <span className="ml-1.5 whitespace-nowrap text-[12px] text-[#536058] line-through">{formatDA(p.oldPrice)}</span>
+              <span className="ml-1.5 whitespace-nowrap text-[12px] text-[color:var(--mid)] line-through">{formatDA(p.oldPrice)}</span>
             )}
           </div>
           <button
@@ -244,7 +244,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
     </section>
   );
   const body = s.body && (
-    <p className={`mt-3 text-[15px] sm:text-[16px] leading-relaxed whitespace-pre-line break-words max-w-2xl ${tone.dark ? 'text-[#CBD7CE]' : 'text-[#3E4A43]'}`}>
+    <p className={`mt-3 text-[15px] sm:text-[16px] leading-relaxed whitespace-pre-line break-words max-w-2xl ${tone.dark ? 'text-[#CBD7CE]' : 'text-[color:var(--ink)]'}`}>
       {s.body}
     </p>
   );
@@ -254,7 +254,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
       const img = s.images[0];
       const text = (
         <div className={`flex flex-col ${ALIGN[s.align]}`}>
-          {s.subtitle && <p className="text-[12.5px] font-medium tracking-[0.08em] uppercase text-[#DFC07C]">{s.subtitle}</p>}
+          {s.subtitle && <p className="text-[12.5px] font-medium tracking-[0.08em] uppercase text-[color:var(--gold-bright)]">{s.subtitle}</p>}
           {s.title && (
             <h2 className="mt-1.5 font-display font-semibold text-[clamp(26px,4vw,48px)] leading-[1.05] tracking-[-0.025em] break-words max-w-2xl">
               {s.title}
@@ -264,9 +264,9 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
           <Button s={s} onLink={onLink} dark />
         </div>
       );
-      if (!img) return wrap(<div className="rounded-3xl bg-[#212B25] text-[#F4F6F4] p-8 sm:p-14">{text}</div>);
+      if (!img) return wrap(<div className="rounded-3xl bg-[color:var(--panel)] text-[#F4F6F4] p-8 sm:p-14">{text}</div>);
       return wrap(
-        <div className="rounded-3xl overflow-hidden bg-[#212B25] text-[#F4F6F4]">
+        <div className="rounded-3xl overflow-hidden bg-[color:var(--panel)] text-[#F4F6F4]">
           <div className="relative">
             {/* Image entière : la bannière prend la hauteur de la photo. */}
             <img loading="lazy" decoding="async" src={img} alt={s.title ?? ''} className="block w-full h-auto" />
@@ -285,14 +285,14 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-14 items-center">
           <div className={`min-w-0 ${s.align === 'right' ? 'md:order-2' : ''}`}>
             {img ? (
-              <img loading="lazy" decoding="async" src={img} alt={s.title ?? ''} className="block w-full h-auto rounded-3xl border border-[#1B231E]/10" />
+              <img loading="lazy" decoding="async" src={img} alt={s.title ?? ''} className="block w-full h-auto rounded-3xl border border-[color:var(--ink)]/10" />
             ) : (
               <div className="aspect-[4/3] rounded-3xl bg-[#DCE0DB]" />
             )}
           </div>
           <div className="min-w-0 flex flex-col items-start">
             {s.subtitle && (
-              <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[#DFC07C]' : 'text-[#1E3328]'}`}>{s.subtitle}</p>
+              <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[color:var(--gold-bright)]' : 'text-[color:var(--sage-deep)]'}`}>{s.subtitle}</p>
             )}
             {s.title && (
               <h2 className="mt-1.5 font-display font-semibold text-[clamp(24px,3vw,36px)] leading-[1.1] tracking-[-0.02em] break-words">{s.title}</h2>
@@ -332,7 +332,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
           {/* Mosaïque : chaque photo à son format, sans rognage. */}
           <div className={`columns-2 ${MASONRY[s.columns] ?? MASONRY[3]} gap-3 sm:gap-4`}>
             {s.images.map((src) => (
-              <img key={src} loading="lazy" decoding="async" src={src} alt="" className="block w-full h-auto mb-3 sm:mb-4 rounded-2xl break-inside-avoid border border-[#1B231E]/10" />
+              <img key={src} loading="lazy" decoding="async" src={src} alt="" className="block w-full h-auto mb-3 sm:mb-4 rounded-2xl break-inside-avoid border border-[color:var(--ink)]/10" />
             ))}
           </div>
         </>,
@@ -342,7 +342,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
       return wrap(
         <div className={`flex flex-col ${ALIGN[s.align]} max-w-3xl ${s.align === 'center' ? 'mx-auto' : s.align === 'right' ? 'ml-auto' : ''}`}>
           {s.subtitle && (
-            <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[#DFC07C]' : 'text-[#1E3328]'}`}>{s.subtitle}</p>
+            <p className={`text-[12.5px] font-medium tracking-[0.08em] uppercase ${tone.dark ? 'text-[color:var(--gold-bright)]' : 'text-[color:var(--sage-deep)]'}`}>{s.subtitle}</p>
           )}
           {s.title && (
             <h2 className="mt-1.5 font-display font-semibold text-[clamp(24px,3vw,36px)] leading-[1.1] tracking-[-0.02em] break-words">{s.title}</h2>
@@ -361,12 +361,12 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
             {s.items.map((it, i) => (
               <div
                 key={i}
-                className={`rounded-2xl p-5 sm:p-6 min-w-0 border ${tone.dark ? 'border-white/12 bg-white/5' : 'border-[#1B231E]/10 bg-[#F7F8F6]/70'}`}
+                className={`rounded-2xl p-5 sm:p-6 min-w-0 border ${tone.dark ? 'border-white/12 bg-white/5' : 'border-[color:var(--ink)]/10 bg-[color:var(--surface)]/70'}`}
               >
-                <span className="block w-2.5 h-2.5 rounded-full bg-[#C29B52]" />
+                <span className="block w-2.5 h-2.5 rounded-full bg-[color:var(--gold)]" />
                 <h3 className="mt-3 font-display font-semibold text-[16px] break-words">{it.title}</h3>
                 {it.text && (
-                  <p className={`mt-1.5 text-[14px] leading-relaxed break-words ${tone.dark ? 'text-[#CBD7CE]' : 'text-[#536058]'}`}>{it.text}</p>
+                  <p className={`mt-1.5 text-[14px] leading-relaxed break-words ${tone.dark ? 'text-[#CBD7CE]' : 'text-[color:var(--mid)]'}`}>{it.text}</p>
                 )}
               </div>
             ))}
@@ -389,10 +389,10 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
           <div className={`mt-5 flex flex-wrap gap-3 ${s.align === 'center' ? 'justify-center' : s.align === 'right' ? 'justify-end' : ''}`}>
             {rows.map(({ icon: Icon, text, href }) => {
               const cls = `inline-flex items-center gap-2 rounded-full px-4 h-11 text-[14px] font-medium border ${
-                tone.dark ? 'border-white/20 bg-white/5' : 'border-[#1B231E]/12 bg-[#F7F8F6]'
+                tone.dark ? 'border-white/20 bg-white/5' : 'border-[color:var(--ink)]/12 bg-[color:var(--surface)]'
               }`;
               return href ? (
-                <a key={text} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`${cls} hover:border-[#C29B52]`}>
+                <a key={text} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`${cls} hover:border-[color:var(--gold)]`}>
                   <Icon className="w-4 h-4" /> {text}
                 </a>
               ) : (
@@ -466,14 +466,14 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
                   showCategory(cat);
                   onLink('boutique');
                 }}
-                className="group text-left bg-[#F7F8F6] border border-[#1B231E]/10 rounded-2xl overflow-hidden hover:border-[#3F5A4A]/60 transition-colors cursor-pointer min-w-0 text-[#1B231E]"
+                className="group text-left bg-[color:var(--surface)] border border-[color:var(--ink)]/10 rounded-2xl overflow-hidden hover:border-[color:var(--sage)]/60 transition-colors cursor-pointer min-w-0 text-[color:var(--ink)]"
               >
                 <div className="overflow-hidden">
                   {list[0]?.image && <img src={list[0].image} alt="" loading="lazy" className="product-photo" />}
                 </div>
                 <div className="p-3 sm:p-4 flex items-center justify-between gap-2">
                   <span className="font-display font-semibold text-[14px] sm:text-[16px] truncate">{cat}</span>
-                  <span className="shrink-0 text-[12px] text-[#536058]">{list.length}</span>
+                  <span className="shrink-0 text-[12px] text-[color:var(--mid)]">{list.length}</span>
                 </div>
               </button>
             ))}
@@ -497,7 +497,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
                   showCategory(item.title);
                   onLink('boutique');
                 }}
-                className="group relative aspect-[4/5] rounded-2xl overflow-hidden border border-[#C29B52]/35 hover:border-[#C29B52] bg-gradient-to-br from-[#2A332D] to-[#1B231E] transition-colors cursor-pointer min-w-0"
+                className="group relative aspect-[4/5] rounded-2xl overflow-hidden border border-[color:var(--gold)]/35 hover:border-[color:var(--gold)] bg-gradient-to-br from-[#2A332D] to-[color:var(--ink)] transition-colors cursor-pointer min-w-0"
               >
                 {item.image && (
                   <img src={item.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
@@ -505,7 +505,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
                 <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
                 <span className="absolute inset-x-0 bottom-0 p-3 sm:p-5 text-left">
                   <span className="block font-display font-semibold text-white text-[16px] sm:text-[22px] leading-tight break-words">{item.title}</span>
-                  <span className="mt-2 block h-[2px] w-8 bg-[#C29B52] transition-all duration-300 group-hover:w-14" />
+                  <span className="mt-2 block h-[2px] w-8 bg-[color:var(--gold)] transition-all duration-300 group-hover:w-14" />
                 </span>
               </button>
             ))}
@@ -520,7 +520,7 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
           <Heading s={s} dark={tone.dark} center />
           <div className="flex gap-2.5 sm:gap-4">
             {Object.entries(countdown).map(([label, value]) => (
-              <div key={label} className={`w-[68px] sm:w-[92px] rounded-2xl py-3 sm:py-4 ${tone.dark ? 'bg-white/8 border border-white/15' : 'bg-[#F7F8F6] border border-[#1B231E]/10'}`}>
+              <div key={label} className={`w-[68px] sm:w-[92px] rounded-2xl py-3 sm:py-4 ${tone.dark ? 'bg-white/8 border border-white/15' : 'bg-[color:var(--surface)] border border-[color:var(--ink)]/10'}`}>
                 <p className="font-display font-semibold text-[26px] sm:text-[38px] leading-none tabular-nums">{String(value).padStart(2, '0')}</p>
                 <p className="mt-1.5 text-[11px] sm:text-[12px] uppercase tracking-[0.08em] opacity-75">{label}</p>
               </div>
@@ -538,10 +538,10 @@ export function PageSectionView({ section: s, onOpenProduct, onBuy, onLink }: Pr
           <Heading s={s} dark={tone.dark} />
           <div className={`grid grid-cols-1 sm:grid-cols-2 ${COLS[s.columns] ?? COLS[3]} gap-4 sm:gap-5`}>
             {s.items.map((it, k) => (
-              <figure key={k} className={`rounded-2xl p-5 sm:p-6 min-w-0 border ${tone.dark ? 'border-white/12 bg-white/5' : 'border-[#1B231E]/10 bg-[#F7F8F6]/80'}`}>
-                <Quote className="w-6 h-6 text-[#C29B52]" />
+              <figure key={k} className={`rounded-2xl p-5 sm:p-6 min-w-0 border ${tone.dark ? 'border-white/12 bg-white/5' : 'border-[color:var(--ink)]/10 bg-[color:var(--surface)]/80'}`}>
+                <Quote className="w-6 h-6 text-[color:var(--gold)]" />
                 {it.text && <blockquote className="mt-3 text-[15px] leading-relaxed break-words">« {it.text} »</blockquote>}
-                <figcaption className={`mt-4 font-display font-semibold text-[14px] ${tone.dark ? 'text-[#DFC07C]' : 'text-[#1E3328]'}`}>{it.title}</figcaption>
+                <figcaption className={`mt-4 font-display font-semibold text-[14px] ${tone.dark ? 'text-[color:var(--gold-bright)]' : 'text-[color:var(--sage-deep)]'}`}>{it.title}</figcaption>
               </figure>
             ))}
           </div>

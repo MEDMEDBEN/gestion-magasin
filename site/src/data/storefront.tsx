@@ -102,6 +102,46 @@ export interface SiteSettings {
   sections: PageSection[] | null;
   /// Boutique groupée par catégorie.
   shopGrouped: boolean;
+  /// Couleurs et textes de la photo d'accueil réglés dans le logiciel
+  /// (2026-12-26) ; `null` = apparence d'origine.
+  appearance: SiteAppearance | null;
+}
+
+export interface SiteAppearance {
+  colors: Partial<Record<ColorKey, string>>;
+  hero: {
+    title?: string;
+    lead?: string;
+    primaryButton?: string;
+    secondaryButton?: string;
+    benefits?: string[];
+  };
+}
+
+type ColorKey = 'background' | 'surface' | 'primary' | 'accent' | 'secondary' | 'text' | 'muted' | 'dark';
+/// Couleur réglée → variable CSS du site (voir `index.css`).
+const COLOR_VARS: Record<ColorKey, string> = {
+  background: '--bg',
+  surface: '--surface',
+  primary: '--sage-deep',
+  accent: '--coral',
+  secondary: '--gold',
+  text: '--ink',
+  muted: '--mid',
+  dark: '--panel',
+};
+
+/// Pose les couleurs réglées sur la page ; une couleur absente ou mal écrite
+/// garde celle d'origine (feuille de style).
+export function applyAppearance(a: SiteAppearance | null): void {
+  const root = document.documentElement;
+  for (const [key, cssVar] of Object.entries(COLOR_VARS)) {
+    const v = a?.colors?.[key as ColorKey];
+    if (v && /^#[0-9a-fA-F]{6}$/.test(v)) root.style.setProperty(cssVar, v);
+    else root.style.removeProperty(cssVar);
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && a?.colors?.background) meta.setAttribute('content', a.colors.background);
 }
 
 export type SectionType =
@@ -155,7 +195,7 @@ export const takePendingCategory = (): string | null => {
 const EMPTY_SETTINGS: SiteSettings = {
   phone: null, whatsapp: null, email: null, address: null, hours: null,
   facebook: null, instagram: null, announcement: null, closed: false,
-  closedMessage: null, globalPromoPercent: null, freeShippingFrom: null,
+  closedMessage: null, globalPromoPercent: null, freeShippingFrom: null, appearance: null,
   trending: [], sections: null, shopGrouped: false,
 };
 
@@ -170,6 +210,7 @@ async function fetchSettings(): Promise<SiteSettings> {
       : null,
     freeShippingFrom:
       s.freeShippingFrom == null ? null : Math.round(s.freeShippingFrom / 100),
+    appearance: s.appearance ?? null,
   };
 }
 
@@ -238,8 +279,11 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     trackVisit();
     Promise.all([fetchCatalog(), fetchSettings()])
       .then(
-        ([products, settings]) =>
-          alive && setState({ products, status: 'ready', settings }),
+        ([products, settings]) => {
+          if (!alive) return;
+          applyAppearance(settings.appearance);
+          setState({ products, status: 'ready', settings });
+        },
       )
       .catch(
         () =>
