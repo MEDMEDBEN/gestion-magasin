@@ -135,8 +135,19 @@ const COLOR_VARS: Record<ColorKey, string> = {
 
 /// Pose les couleurs réglées sur la page ; une couleur absente ou mal écrite
 /// garde celle d'origine (feuille de style).
-export function applyAppearance(a: SiteAppearance | null): void {
+const APPEARANCE_KEY = 'lookman:apparence';
+
+export function applyAppearance(a: SiteAppearance | null, remember = true): void {
   const root = document.documentElement;
+  // Gardée pour la visite suivante : les couleurs réglées s'affichent dès
+  // l'ouverture, sans flash des couleurs d'origine.
+  if (remember) {
+    try {
+      if (a?.colors && Object.keys(a.colors).length) {
+        localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ colors: a.colors }));
+      } else localStorage.removeItem(APPEARANCE_KEY);
+    } catch { /* navigation privée */ }
+  }
   for (const [key, cssVar] of Object.entries(COLOR_VARS)) {
     const v = a?.colors?.[key as ColorKey];
     if (v && /^#[0-9a-fA-F]{6}$/.test(v)) root.style.setProperty(cssVar, v);
@@ -202,7 +213,9 @@ const EMPTY_SETTINGS: SiteSettings = {
 };
 
 async function fetchSettings(): Promise<SiteSettings> {
-  const res = await fetch(`${API}/storefront/settings`);
+  // Toujours la dernière version : une couleur changée dans le logiciel
+  // doit se voir au prochain chargement.
+  const res = await fetch(`${API}/storefront/settings`, { cache: 'no-store' });
   if (!res.ok) return EMPTY_SETTINGS;
   const s = (await res.json()) as SiteSettings;
   return {
@@ -277,6 +290,15 @@ const CatalogContext = createContext<CatalogState>({
   settings: EMPTY_SETTINGS,
 });
 
+/// Couleurs de la visite précédente, posées avant le premier affichage.
+function applyRememberedAppearance(): void {
+  try {
+    const raw = localStorage.getItem(APPEARANCE_KEY);
+    if (raw) applyAppearance(JSON.parse(raw) as SiteAppearance, false);
+  } catch { /* ignorée */ }
+}
+if (typeof window !== 'undefined' && !DEMO) applyRememberedAppearance();
+
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<CatalogState>(
     DEMO
@@ -287,11 +309,14 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     if (DEMO) return;
     let alive = true;
     trackVisit();
-    Promise.all([fetchCatalog(), fetchSettings()])
+    const settingsReq = fetchSettings();
+    // Couleurs posées dès l'arrivée des réglages, même si le catalogue tarde
+    // ou échoue.
+    settingsReq.then((st) => alive && applyAppearance(st.appearance)).catch(() => undefined);
+    Promise.all([fetchCatalog(), settingsReq])
       .then(
         ([products, settings]) => {
           if (!alive) return;
-          applyAppearance(settings.appearance);
           setState({ products, status: 'ready', settings });
         },
       )

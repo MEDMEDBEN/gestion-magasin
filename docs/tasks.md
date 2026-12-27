@@ -4,6 +4,11 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Site : couleurs du logiciel posées plus sûrement — 2026-12-27 (MEDMEDBEN, Claude)
+- Med : couleurs toujours absentes du site alors que `GET /api/storefront/settings` les renvoie (VPS sur 3b2ab8d). Code du site relu (lecture, `applyAppearance`, variables CSS, bundle compilé) : correct. Cause la plus probable : fichiers du site pas republiés ou ancienne page gardée par le navigateur.
+- `storefront.tsx` : réglages lus en `no-store` ; couleurs posées dès l'arrivée des réglages (plus d'attente du catalogue, ni d'échec si le catalogue échoue) ; dernières couleurs gardées (localStorage `lookman:apparence`) et posées avant le premier affichage.
+- Vérifié : `tsc` 0, `npm run build` OK. Poussé sur develop.
+
 ### Site + logiciel : photo d'accueil importable + couleurs qui « n'arrivent pas » — 2026-12-26 (MEDMEDBEN, Claude)
 - Enquête « couleurs changées dans le logiciel, site inchangé » : la chaîne est bonne dans le code (DTO, service, route publique, `applyAppearance`, classes CSS compilées). Cause probable = déploiement : serveur pas reconstruit/migré (le PUT échoue alors), fichiers du site pas reconstruits, ou ancienne page d'entrée gardée par le navigateur (Nginx ne mettait aucun Cache-Control sur index.html).
 - Nginx (`infra/proxy/nginx/conf.d/lookmanelec.mohamedbennabi.tech.conf`) : `location = /index.html` avec `Cache-Control: no-cache` (+ en-têtes de sécurité). À recopier dans `/opt/proxy/nginx/conf.d/` puis `nginx -s reload`.
