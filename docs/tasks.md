@@ -4,6 +4,12 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Liens du site à copier (pubs) ; recherche téléphone qui monte — 2026-12-28 (MEDMEDBEN, Claude)
+- Logiciel › Boutique en ligne › onglet **Liens** (`site_links_tab.dart`, tous ceux qui voient l'espace site) : Articles (fiches publiées, photo) / Catégories (nb d'articles) / Pages (Accueil, Boutique, En place) ; recherche souple ; bouton « Copier » ; suivi de pub facultatif (`?utm_source=facebook|instagram|google|tiktok|whatsapp&utm_medium=pub&utm_campaign=lookman`).
+- Site : nouvelle adresse `/boutique/<catégorie>` (boutique filtrée) ; `categorySlug` (`storefront.tsx`) = `siteCategorySlug` (Dart) : sans accents, minuscules, tirets (test `site_links_test.dart`).
+- Caisse téléphone : toucher la barre de recherche la fait monter en haut (onglets, caisse et panier retirés, bouton « Annuler ») ; après un choix ou un scan, retour au panier. Coque mobile : barre du bas et encoche masquées pendant toute saisie.
+- Vérifié : flutter analyze 0, flutter test 600 OK (+ test des liens) ; site `tsc` 0 + build OK.
+
 ### Domaines officiels : lookman-elec.com (site) et shino.lookman-elec.com (logiciel) — 2026-12-28 (MEDMEDBEN, Claude)
 - Nginx / Traefik (`infra/proxy`) : `lookman-elec.com.conf/.yml` (site ; www et lookmanelec.mohamedbennabi.tech → 301 vers lookman-elec.com) ; `shino.lookman-elec.com.conf/.yml` (logiciel ; l'ancien `elec.mohamedbennabi.tech` garde l'API — logiciels Windows/Android déjà installés — et redirige les pages). Un routeur Traefik par nom (un certificat chacun).
 - Site publié dans `/opt/proxy/sites/lookman-elec.com` ; logiciel web dans `/opt/proxy/sites/shino.lookman-elec.com` (via `API_DOMAIN=shino.lookman-elec.com` dans `infra/.env` du VPS). `app/config/prod.json` → `https://shino.lookman-elec.com/api` (prochains builds Windows/APK). Lien « voir sur le site » du logiciel → `https://lookman-elec.com`.

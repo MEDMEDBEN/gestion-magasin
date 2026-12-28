@@ -10,7 +10,7 @@ import { SiteFooter } from './components/SiteFooter';
 import { RouteView, TopBar } from './components/TopBar';
 import { TrendingCarousel } from './components/TrendingCarousel';
 import { Product } from './data/catalog';
-import { PageSection, trackVisit, useCatalog } from './data/storefront';
+import { categorySlug, PageSection, showCategory, trackVisit, useCatalog } from './data/storefront';
 
 /// Adresses partageables (2026-12-07) : chaque article a son lien
 /// `/produit/<slug>`, à poster sur les réseaux ; Nginx renvoie index.html.
@@ -20,13 +20,17 @@ const DEFAULT_LAYOUT = (['hero', 'trending', 'shop', 'concept'] as const).map(
   (type) => ({ id: type, type }) as PageSection,
 );
 const VIEWS: RouteView[] = ['home', 'boutique', 'journal', 'produit'];
-function readUrl(): { view: RouteView; slug: string | null } {
+function readUrl(): { view: RouteView; slug: string | null; cat: string | null } {
   const [, first = '', second] = window.location.pathname.split('/');
   if (first === 'produit' && second) {
-    return { view: 'produit', slug: decodeURIComponent(second) };
+    return { view: 'produit', slug: decodeURIComponent(second), cat: null };
+  }
+  // Lien d'une catégorie (pubs, 2026-12-28) : /boutique/<catégorie>.
+  if (first === 'boutique' && second) {
+    return { view: 'boutique', slug: null, cat: decodeURIComponent(second) };
   }
   const view = VIEWS.includes(first as RouteView) ? (first as RouteView) : 'home';
-  return { view: view === 'produit' ? 'home' : view, slug: null };
+  return { view: view === 'produit' ? 'home' : view, slug: null, cat: null };
 }
 const urlFor = (view: RouteView, slug?: string) =>
   view === 'home'
@@ -41,6 +45,9 @@ export default function App() {
   const [chosenProduct, setActiveProduct] = useState<Product | null>(null);
   const [pendingSlug, setPendingSlug] = useState<string | null>(
     () => readUrl().slug,
+  );
+  const [pendingCat, setPendingCat] = useState<string | null>(
+    () => readUrl().cat,
   );
   // Le catalogue arrive du logiciel : sans choix, le premier produit.
   const activeProduct = chosenProduct ?? products[0] ?? null;
@@ -73,12 +80,23 @@ export default function App() {
     }
   }, [pendingSlug, products, status]);
 
+  // Lien d'une catégorie : la boutique s'ouvre filtrée, dès le catalogue reçu.
+  useEffect(() => {
+    if (!pendingCat || status === 'loading') return;
+    setPendingCat(null);
+    const name = products
+      .map((p) => String(p.category))
+      .find((c) => categorySlug(c) === pendingCat);
+    if (name) showCategory(name);
+  }, [pendingCat, products, status]);
+
   // Précédent / Suivant du navigateur.
   useEffect(() => {
     const onPop = () => {
-      const { view: v, slug } = readUrl();
+      const { view: v, slug, cat } = readUrl();
       if (slug) setPendingSlug(slug);
       else setView(v);
+      if (cat) setPendingCat(cat);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);

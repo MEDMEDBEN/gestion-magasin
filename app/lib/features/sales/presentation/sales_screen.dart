@@ -802,10 +802,45 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
   /// Alertes du panier masquées par le vendeur (✕), par texte exact.
   final Set<String> _dismissed = {};
 
+  /// Mise en page étroite (téléphone, petite fenêtre) : après un ajout par
+  /// la recherche, on revient au panier au lieu de garder la barre.
+  bool _narrow = false;
+
+  /// Après un ajout : au poste, la barre reste prête pour le suivant ; en
+  /// étroit, retour au panier (la ligne ajoutée se voit).
+  void _afterSearchAdd() {
+    if (_narrow) {
+      _searchFocus.unfocus();
+    } else {
+      _searchFocus.requestFocus();
+    }
+  }
+
+  /// Téléphone : la page qui défile (remise en haut quand on cherche).
+  final _narrowScroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(_onSearchFocus);
+  }
+
+  /// Téléphone : toucher la barre de recherche la fait monter en haut ; les
+  /// onglets et la caisse se retirent pour laisser voir les résultats.
+  void _onSearchFocus() {
+    if (!mounted) return;
+    setState(() {});
+    if (_searchFocus.hasFocus && _narrowScroll.hasClients) {
+      _narrowScroll.jumpTo(0);
+    }
+  }
+
   @override
   void dispose() {
+    _searchFocus.removeListener(_onSearchFocus);
     _search.dispose();
     _searchFocus.dispose();
+    _narrowScroll.dispose();
     super.dispose();
   }
 
@@ -821,7 +856,11 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
       _add(match);
     }
     _search.clear();
-    _searchFocus.requestFocus();
+    if (match == null) {
+      _searchFocus.requestFocus();
+    } else {
+      _afterSearchAdd();
+    }
   }
 
   /// Stock CONNU d'un produit au magasin et au dépôt ; `null` hors ligne
@@ -1253,9 +1292,12 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
     // Caisse (2026-10-06) : catalogue en tuiles à gauche, ticket à droite —
     // dès que la place le permet ; sinon le ticket seul, payer en bas.
     return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= 860
-          ? _wideLayout(products, catalogAlert)
-          : _narrowLayout(products, catalogAlert),
+      builder: (context, box) {
+        _narrow = box.maxWidth < 860;
+        return _narrow
+            ? _narrowLayout(products, catalogAlert)
+            : _wideLayout(products, catalogAlert);
+      },
     );
   }
 
@@ -1587,44 +1629,73 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
 
   Widget _narrowLayout(List<Product> products, Widget? catalogAlert) {
     final m = widget.margin;
+    // Mode recherche : barre en haut, résultats sur toute la hauteur.
+    final searching = _searchFocus.hasFocus || _search.text.trim().isNotEmpty;
+    final searchField = TextField(
+      controller: _search,
+      focusNode: _searchFocus,
+      // Téléphone : pas de clavier à l'ouverture (2026-10-29).
+      autofocus: false,
+      autocorrect: false,
+      textInputAction: TextInputAction.search,
+      style: AmpereType.input,
+      decoration: _searchDecoration(products),
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (value) => _submitSearch(value, products),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           child: ListView(
+            controller: _narrowScroll,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             // Panier vide : la liste va jusque sous la barre de verre ; sinon la
             // zone de paiement s'en charge.
             padding: ref.watch(cartProvider).isEmpty
                 ? withNavBar(context, EdgeInsets.fromLTRB(m, 8, m, 16))
                 : EdgeInsets.fromLTRB(m, 8, m, 16),
             children: [
-              widget.tabs,
-              const SizedBox(height: 10),
-              if (widget.rights.canManageCash && _phone) ...[
-                const Align(
-                  alignment: Alignment.centerRight,
-                  child: _CashBar(compact: true),
-                ),
+              if (!searching) ...[
+                widget.tabs,
                 const SizedBox(height: 10),
-              ],
-              ?catalogAlert,
-              if (catalogAlert != null) const SizedBox(height: 12),
-              // Recherche (2026-12-28) : les résultats, avec photo, juste
-              // sous la barre — plus de liste flottante cachée par le clavier.
-              TextField(
-                controller: _search,
-                focusNode: _searchFocus,
-                // Téléphone : pas de clavier à l'ouverture (2026-10-29).
-                autofocus: false,
-                autocorrect: false,
-                textInputAction: TextInputAction.search,
-                style: AmpereType.input,
-                decoration: _searchDecoration(products),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (value) => _submitSearch(value, products),
-              ),
+                if (widget.rights.canManageCash && _phone) ...[
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: _CashBar(compact: true),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                ?catalogAlert,
+                if (catalogAlert != null) const SizedBox(height: 12),
+                searchField,
+              ] else
+                Row(
+                  children: [
+                    Expanded(child: searchField),
+                    TextButton(
+                      onPressed: () {
+                        _search.clear();
+                        _searchFocus.unfocus();
+                        setState(() {});
+                      },
+                      child: const Text('Annuler'),
+                    ),
+                  ],
+                ),
               const SizedBox(height: 10),
-              if (_search.text.trim().isNotEmpty)
+              if (searching && _search.text.trim().isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'Tapez un nom, une référence ou un code-barres.',
+                    textAlign: TextAlign.center,
+                    style: AmpereType.meta.copyWith(
+                      color: AmpereColors.of(context).ink3,
+                    ),
+                  ),
+                )
+              else if (_search.text.trim().isNotEmpty)
                 _SearchResults(
                   products: products,
                   query: _search.text,
@@ -1632,6 +1703,8 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
                   onPick: (p) {
                     _add(p);
                     _search.clear();
+                    // Retour au panier : la ligne ajoutée se voit.
+                    _searchFocus.unfocus();
                     setState(() {});
                   },
                   onInfo: (p) => openFormPanel<void>(
@@ -1656,7 +1729,7 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
         ),
         if (!ref.watch(cartProvider).isEmpty &&
             MediaQuery.viewInsetsOf(context).bottom == 0 &&
-            _search.text.trim().isEmpty)
+            !searching)
           DecoratedBox(
             decoration: BoxDecoration(
               color: AmpereColors.of(context).surface,
@@ -1742,7 +1815,7 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
       if (found.length == 1) {
         _add(found.single);
         _search.clear();
-        _searchFocus.requestFocus();
+        _afterSearchAdd();
         setState(() {});
         return;
       }

@@ -50,6 +50,30 @@ class _MobileShellState extends ConsumerState<MobileShell> {
   /// pour ne rien cacher du travail.
   bool _notchOpen = false;
 
+  /// Un champ de saisie a le focus : la barre du bas et l'encoche se
+  /// retirent, la place va à ce qu'on tape et à ses résultats (2026-12-28).
+  bool _typing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_onFocus);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_onFocus);
+    super.dispose();
+  }
+
+  void _onFocus() {
+    final typing =
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>() !=
+        null;
+    if (typing != _typing && mounted) setState(() => _typing = typing);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AmpereColors.of(context);
@@ -157,69 +181,72 @@ class _MobileShellState extends ConsumerState<MobileShell> {
             ),
           ),
           // Encoche noire au bord droit, sous le pouce : les actions rapides.
-          Positioned(
-            right: 0,
-            // Au-dessus de la barre et de la zone de paiement, sous le pouce.
-            bottom: 260,
-            child: SideIsland(
-              right: true,
-              collapsed: !_notchOpen,
-              onToggle: () => setState(() => _notchOpen = !_notchOpen),
-              buttons: [
-                // Réglages d'ambiance, puis les gestes du quotidien.
-                (
-                  icon: LucideIcons.lightbulb,
-                  tooltip: 'Lumières',
-                  active: ref.watch(signalBackgroundProvider),
-                  onTap: () => _sheet(const LightsPanel()),
-                ),
-                (
-                  icon: LucideIcons.palette,
-                  tooltip: 'Thème',
-                  active: false,
-                  onTap: () => _sheet(const PalettePanel()),
-                ),
-                for (final (icon, label, onTap) in _quickActions())
+          if (!_typing)
+            Positioned(
+              right: 0,
+              // Au-dessus de la barre et de la zone de paiement, sous le pouce.
+              bottom: 260,
+              child: SideIsland(
+                right: true,
+                collapsed: !_notchOpen,
+                onToggle: () => setState(() => _notchOpen = !_notchOpen),
+                buttons: [
+                  // Réglages d'ambiance, puis les gestes du quotidien.
                   (
-                    icon: icon,
-                    tooltip: label,
-                    active: false,
-                    onTap: () {
-                      setState(() => _notchOpen = false);
-                      onTap();
-                    },
+                    icon: LucideIcons.lightbulb,
+                    tooltip: 'Lumières',
+                    active: ref.watch(signalBackgroundProvider),
+                    onTap: () => _sheet(const LightsPanel()),
                   ),
-              ],
+                  (
+                    icon: LucideIcons.palette,
+                    tooltip: 'Thème',
+                    active: false,
+                    onTap: () => _sheet(const PalettePanel()),
+                  ),
+                  for (final (icon, label, onTap) in _quickActions())
+                    (
+                      icon: icon,
+                      tooltip: label,
+                      active: false,
+                      onTap: () {
+                        setState(() => _notchOpen = false);
+                        onTap();
+                      },
+                    ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
       // Capsule de verre en bas (2026-10-29) : 4 onglets au plus (§7), le 4ᵉ
       // ouvre la page « Plus » ; à côté, les actions rapides.
-      bottomNavigationBar: BottomIsland(
-        tabs: [
-          for (final (i, tab)
-              in (overflow ? tabs.take(_maxTabs - 1) : tabs).indexed)
-            IslandTab(
-              icon: tab.icon,
-              label: tab.label,
-              active: !showMore && !fromMore && i == index,
-              badge: tab.label == 'Notifications' ? unread : 0,
-              onTap: () => setState(() {
-                _index = i;
-                _more = false;
-              }),
+      bottomNavigationBar: _typing
+          ? null
+          : BottomIsland(
+              tabs: [
+                for (final (i, tab)
+                    in (overflow ? tabs.take(_maxTabs - 1) : tabs).indexed)
+                  IslandTab(
+                    icon: tab.icon,
+                    label: tab.label,
+                    active: !showMore && !fromMore && i == index,
+                    badge: tab.label == 'Notifications' ? unread : 0,
+                    onTap: () => setState(() {
+                      _index = i;
+                      _more = false;
+                    }),
+                  ),
+                if (overflow)
+                  IslandTab(
+                    icon: LucideIcons.layoutGrid,
+                    label: 'Plus',
+                    active: showMore || fromMore,
+                    badge: moreBadge ? unread : 0,
+                    onTap: () => setState(() => _more = true),
+                  ),
+              ],
             ),
-          if (overflow)
-            IslandTab(
-              icon: LucideIcons.layoutGrid,
-              label: 'Plus',
-              active: showMore || fromMore,
-              badge: moreBadge ? unread : 0,
-              onTap: () => setState(() => _more = true),
-            ),
-        ],
-      ),
     );
   }
 

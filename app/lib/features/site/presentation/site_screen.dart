@@ -15,6 +15,7 @@ import '../data/site_shop_api.dart';
 import 'publication_editor.dart';
 import 'site_admin_tabs.dart';
 import 'site_layout_tab.dart';
+import 'site_links_tab.dart';
 import 'site_orders_tab.dart';
 import 'site_theme.dart';
 import 'site_widgets.dart';
@@ -58,7 +59,15 @@ class SiteScreen extends ConsumerWidget {
 /// Adresse publique du site.
 final siteUri = Uri.parse(siteBaseUrl);
 
-enum _Tab { fiches, commandes, miseEnPage, vitrine, indicateurs, reglages }
+enum _Tab {
+  fiches,
+  commandes,
+  liens,
+  miseEnPage,
+  vitrine,
+  indicateurs,
+  reglages,
+}
 
 /// Onglets : Fiches et Commandes (vendeur, admin) ; Vitrine, Indicateurs,
 /// Réglages (admin seul, comme le serveur).
@@ -82,6 +91,8 @@ class _SiteTabsState extends ConsumerState<_SiteTabs> {
       (_Tab.fiches, LucideIcons.layoutGrid, 'Fiches'),
       if (u.can('site.orders'))
         (_Tab.commandes, LucideIcons.shoppingBag, 'Commandes'),
+      // Liens à copier pour les pubs (2026-12-28) : rien de secret.
+      (_Tab.liens, LucideIcons.link, 'Liens'),
       if (admin) ...[
         (_Tab.miseEnPage, LucideIcons.layoutTemplate, 'Mise en page'),
         (_Tab.vitrine, LucideIcons.store, 'Vitrine'),
@@ -141,6 +152,7 @@ class _SiteTabsState extends ConsumerState<_SiteTabs> {
         child: switch (_tab) {
           _Tab.fiches => const _Publications(),
           _Tab.commandes => SiteOrdersTab(margin: margin),
+          _Tab.liens => SiteLinksTab(margin: margin),
           _Tab.miseEnPage => SiteLayoutTab(margin: margin),
           _Tab.vitrine => SiteShowcaseTab(margin: margin),
           _Tab.indicateurs => SiteStatsTab(margin: margin),

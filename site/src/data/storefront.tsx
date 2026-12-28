@@ -193,6 +193,19 @@ export interface PageSection {
   items: { title: string; text: string | null; image?: string | null }[];
 }
 
+/// Adresse d'une catégorie (`/boutique/<slug>`, 2026-12-28) : même règle que
+/// le logiciel (`siteCategorySlug`) — sans accents, minuscules, tirets.
+const FOLD_FROM = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœæ';
+const FOLD_TO = 'aaaaaaceeeeiiiinooooouuuuyyoa';
+export function categorySlug(name: string): string {
+  let out = '';
+  for (const ch of name.toLowerCase()) {
+    const i = FOLD_FROM.indexOf(ch);
+    out += i < 0 ? ch : FOLD_TO[i];
+  }
+  return out.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
 /// Zone « Catégories » → boutique filtrée (même montée plus tard).
 let pendingCategory: string | null = null;
 export function showCategory(category: string): void {
