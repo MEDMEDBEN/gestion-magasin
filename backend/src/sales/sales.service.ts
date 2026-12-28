@@ -1,3 +1,4 @@
+import { wordsWhere } from '../common/search';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ActorContext, writeAudit } from '../audit/audit-writer';
@@ -344,24 +345,13 @@ export class SalesService {
       deletedAt: null,
       ...(query.customerId && { customerId: query.customerId }),
       // Retrouver un ticket, une facture ou les ventes d'un client par son nom.
-      ...(query.q?.trim() && {
-        OR: [
-          {
-            number: { contains: query.q.trim(), mode: 'insensitive' as const },
-          },
-          {
-            invoiceNumber: {
-              contains: query.q.trim(),
-              mode: 'insensitive' as const,
-            },
-          },
-          {
-            customer: {
-              name: { contains: query.q.trim(), mode: 'insensitive' as const },
-            },
-          },
-        ],
-      }),
+      // Chaque mot tapé, dans n'importe quel ordre.
+      ...wordsWhere<Prisma.SaleWhereInput>(query.q, (w) => [
+        { number: { contains: w, mode: 'insensitive' as const } },
+        { invoiceNumber: { contains: w, mode: 'insensitive' as const } },
+        { customer: { name: { contains: w, mode: 'insensitive' as const } } },
+        { customer: { phone: { contains: w } } },
+      ]),
       // Le vendeur voit SES ventes ; l'admin toutes.
       ...(!admin && { userId: user.id }),
     };

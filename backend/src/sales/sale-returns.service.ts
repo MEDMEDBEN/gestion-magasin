@@ -1,3 +1,4 @@
+import { wordsWhere } from '../common/search';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ActorContext, writeAudit } from '../audit/audit-writer';
@@ -731,7 +732,6 @@ export class SaleReturnsService {
       ? localDayRange(today, today)
       : localDayRange(query.from, query.to);
     const q = query.q?.trim();
-    const like = q ? { contains: q, mode: 'insensitive' as const } : undefined;
     const rows = await this.prisma.saleReturn.findMany({
       where: {
         ...(revenueAt && { revenueAt }),
@@ -743,22 +743,21 @@ export class SaleReturnsService {
               { saleId: null, ...(mine && { userId: user.id }) },
             ],
           },
-          ...(like
-            ? [
-                {
-                  OR: [
-                    { number: like },
-                    { creditNoteNumber: like },
-                    { reason: like },
-                    { sale: { number: like } },
-                    { sale: { invoiceNumber: like } },
-                    { sale: { customer: { name: like } } },
-                    { customerName: like },
-                    { customerPhone: like },
-                  ],
-                },
-              ]
-            : []),
+          // Chaque mot tapé, dans n'importe quel ordre.
+          ...(wordsWhere<Prisma.SaleReturnWhereInput>(q, (w) => {
+            const like = { contains: w, mode: 'insensitive' as const };
+            return [
+              { number: like },
+              { creditNoteNumber: like },
+              { reason: like },
+              { sale: { number: like } },
+              { sale: { invoiceNumber: like } },
+              { sale: { customer: { name: like } } },
+              { sale: { customer: { phone: like } } },
+              { customerName: like },
+              { customerPhone: like },
+            ];
+          })?.AND ?? []),
         ],
       },
       include: {

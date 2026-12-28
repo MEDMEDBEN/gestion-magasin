@@ -48,6 +48,7 @@ import 'customer_form.dart';
 import 'payment_dialog.dart';
 import 'sales_history.dart';
 import 'product_info_panel.dart';
+import '../../catalog/presentation/product_photo.dart';
 
 /// Droits de la vente, MIROIRS des guards serveur (`docs/permissions.md`).
 class SalesRights {
@@ -1184,9 +1185,26 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
 
   /// Champ de recherche / douchette / caméra, commun aux deux dispositions.
   InputDecoration _searchDecoration(List<Product> products) => InputDecoration(
-    prefixIcon: const Icon(LucideIcons.scanBarcode, size: 20),
-    hintText: 'Scanner un code-barres ou chercher un produit (F2)',
-    suffixIcon: CameraScanButton(onCode: (code) => _scan(code, products)),
+    prefixIcon: const Icon(LucideIcons.search, size: 20),
+    hintText: _phone
+        ? 'Chercher ou scanner un produit'
+        : 'Scanner un code-barres ou chercher un produit (F2)',
+    suffixIcon: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_search.text.isNotEmpty)
+          IconButton(
+            tooltip: 'Effacer',
+            icon: const Icon(LucideIcons.x, size: 18),
+            onPressed: () {
+              _search.clear();
+              _searchFocus.requestFocus();
+              setState(() {});
+            },
+          ),
+        CameraScanButton(onCode: (code) => _scan(code, products)),
+      ],
+    ),
   );
 
   @override
@@ -1591,56 +1609,54 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
               ],
               ?catalogAlert,
               if (catalogAlert != null) const SizedBox(height: 12),
-              Autocomplete<Product>(
-                displayStringForOption: (p) => p.name,
-                optionsBuilder: (value) {
-                  // Une lettre suffit ; mots dans le désordre, faute tolérée.
-                  if (value.text.trim().isEmpty) {
-                    return const Iterable<Product>.empty();
-                  }
-                  return searchFilter(
-                    products,
-                    value.text,
-                    (p) => '${p.name} ${p.sku} ${p.barcode}',
-                  ).take(20);
-                },
-                onSelected: (p) {
-                  _add(p);
-                  _search.clear();
-                },
-                fieldViewBuilder: (context, controller, focus, _) {
-                  // Le champ de l'Autocomplete sert aussi à la douchette.
-                  return TextField(
-                    controller: controller,
-                    focusNode: focus,
-                    // Téléphone : pas de clavier à l'ouverture (2026-10-29).
-                    autofocus: false,
-                    autocorrect: false,
-                    style: AmpereType.input,
-                    decoration: _searchDecoration(products),
-                    onSubmitted: (value) {
-                      _scan(value, products);
-                      controller.clear();
-                    },
-                  );
-                },
+              // Recherche (2026-12-28) : les résultats, avec photo, juste
+              // sous la barre — plus de liste flottante cachée par le clavier.
+              TextField(
+                controller: _search,
+                focusNode: _searchFocus,
+                // Téléphone : pas de clavier à l'ouverture (2026-10-29).
+                autofocus: false,
+                autocorrect: false,
+                textInputAction: TextInputAction.search,
+                style: AmpereType.input,
+                decoration: _searchDecoration(products),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (value) => _submitSearch(value, products),
               ),
-              const SizedBox(height: 14),
-              // Le panier dans un PANNEAU, pas posé sur le fond (2026-11-19).
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _ticketBody(),
+              const SizedBox(height: 10),
+              if (_search.text.trim().isNotEmpty)
+                _SearchResults(
+                  products: products,
+                  query: _search.text,
+                  shrinkWrap: true,
+                  onPick: (p) {
+                    _add(p);
+                    _search.clear();
+                    setState(() {});
+                  },
+                  onInfo: (p) => openFormPanel<void>(
+                    context,
+                    ProductInfoPanel(product: p, onAdd: () => _add(p)),
+                  ),
+                )
+              else
+                // Le panier dans un PANNEAU, pas posé sur le fond (2026-11-19).
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _ticketBody(),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
-        if (!ref.watch(cartProvider).isEmpty)
+        if (!ref.watch(cartProvider).isEmpty &&
+            MediaQuery.viewInsetsOf(context).bottom == 0 &&
+            _search.text.trim().isEmpty)
           DecoratedBox(
             decoration: BoxDecoration(
               color: AmpereColors.of(context).surface,
@@ -1845,17 +1861,16 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
     // Acheteur à choisir à CHAQUE vente (décision du 2026-10-12).
     final noBuyer = cart.buyer == null && cart.quote == null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 10, 16, compact ? 10 : 14),
+      padding: EdgeInsets.fromLTRB(
+        compact ? 12 : 16,
+        compact ? 8 : 10,
+        compact ? 12 : 16,
+        compact ? 8 : 14,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (compact)
-            _TotalDisplay(
-              total: estimate.totalTtc,
-              articles: cart.lines.length,
-              compact: true,
-            ),
           if (!cart.isEmpty &&
               cart.quote == null &&
               (cart.discountHt > 0 || widget.rights.canSeeProfit))
@@ -2009,15 +2024,18 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
               ],
               // Poste : le total à gauche du bouton, comme un terminal de
               // caisse — une rangée de moins, plus de place aux lignes.
-              if (!compact) ...[
+              // Téléphone : UNE rangée ; le total à côté seulement si le
+              // bouton ne le dit pas déjà (« Encaisser 2 000 DA »).
+              if (!compact || noBuyer || cart.quote != null) ...[
                 Expanded(
                   flex: 5,
                   child: _TotalDisplay(
                     total: estimate.totalTtc,
                     articles: cart.lines.length,
+                    compact: compact,
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: compact ? 8 : 10),
               ],
               Expanded(
                 flex: 6,
@@ -2026,7 +2044,7 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
                         icon: LucideIcons.userRoundSearch,
                         label: 'Choisir l’acheteur',
                         shortcut: compact ? null : 'F4',
-                        height: compact ? 42 : 52,
+                        height: compact ? 44 : 52,
                         tone: AmpereColors.of(context).accent,
                         onPressed: cart.isEmpty ? null : _chooseBuyer,
                       )
@@ -2037,7 +2055,7 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
                             'Valider la modification · '
                             '${formatDA(estimate.totalTtc)}',
                         shortcut: compact ? null : 'F9',
-                        height: compact ? 42 : 52,
+                        height: compact ? 44 : 52,
                         tone: AmpereColors.of(context).warn,
                         onPressed: blocked
                             ? null
@@ -2050,14 +2068,14 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
                       _PayButton(
                         icon: LucideIcons.fileText,
                         label: 'Mettre à jour le devis ${cart.quote!.number}',
-                        height: compact ? 42 : 52,
+                        height: compact ? 44 : 52,
                         onPressed: blocked ? null : _updateQuote,
                       )
                     : _PayButton(
                         icon: LucideIcons.banknote,
                         label: 'Encaisser ${formatDA(estimate.totalTtc)}',
                         shortcut: compact ? null : 'F9',
-                        height: compact ? 42 : 52,
+                        height: compact ? 44 : 52,
                         onPressed: blocked ? null : () => _checkout(estimate),
                       ),
               ),
@@ -2162,7 +2180,7 @@ class _TotalDisplay extends StatelessWidget {
         formatDA(total),
         key: ValueKey(total),
         style: AmpereType.numericHero.copyWith(
-          fontSize: compact ? 24 : 26,
+          fontSize: compact ? 20 : 26,
           color: colors.ink,
         ),
       ),
@@ -2174,7 +2192,8 @@ class _TotalDisplay extends StatelessWidget {
       border: Border.all(color: colors.line),
     );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      height: compact ? 44 : null,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14, vertical: 6),
       decoration: screen,
       child: Row(
         children: [
@@ -2189,12 +2208,13 @@ class _TotalDisplay extends StatelessWidget {
                     letterSpacing: 1.2,
                   ),
                 ),
-                Text(
-                  '$articles art.',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AmpereType.meta.copyWith(color: colors.ink3),
-                ),
+                if (!compact)
+                  Text(
+                    '$articles art.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AmpereType.meta.copyWith(color: colors.ink3),
+                  ),
               ],
             ),
           ),
@@ -2370,9 +2390,16 @@ class _ProductGrid extends ConsumerWidget {
         : !depotEnabled
         ? stock[p.id]?.total ?? Quantity.zero
         : stock[p.id]?.ofType('MAGASIN', storeIds) ?? Quantity.zero;
-    final found = query.trim().isEmpty
-        ? products
-        : _searchProducts(products, query);
+    // Recherche : la liste avec photos (2026-12-28).
+    if (query.trim().isNotEmpty) {
+      return _SearchResults(
+        products: products,
+        query: query,
+        onPick: onPick,
+        onInfo: onInfo,
+      );
+    }
+    final found = products;
     if (found.isEmpty) {
       return Center(
         child: Text(
@@ -2590,6 +2617,274 @@ class _ProductTile extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Résultats de recherche de la caisse (2026-12-28) : photo, nom, code,
+/// stock et prix ; un toucher ajoute au panier, ⓘ ouvre la fiche.
+class _SearchResults extends ConsumerWidget {
+  const _SearchResults({
+    required this.products,
+    required this.query,
+    required this.onPick,
+    required this.onInfo,
+    this.shrinkWrap = false,
+  });
+
+  final List<Product> products;
+  final String query;
+  final ValueChanged<Product> onPick;
+  final ValueChanged<Product> onInfo;
+
+  /// Téléphone : la liste vit dans la page qui défile.
+  final bool shrinkWrap;
+
+  static const _shown = 40;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AmpereColors.of(context);
+    final tiers = ref.watch(priceTiersProvider).value ?? const <PriceTier>[];
+    final defaultTier = tiers.where((t) => t.isDefault).firstOrNull?.id;
+    final inCart = {
+      for (final l in ref.watch(cartProvider).lines) l.product.id: l.quantity,
+    };
+    final stock = ref.watch(stockByProductProvider).value;
+    final storeIds = <String?>{
+      for (final l in ref.watch(locationsProvider).value ?? const [])
+        if (l.type == 'MAGASIN') l.id,
+    };
+    Quantity? atStore(Product p) => stock == null
+        ? null
+        : !depotEnabled
+        ? stock[p.id]?.total ?? Quantity.zero
+        : stock[p.id]?.ofType('MAGASIN', storeIds) ?? Quantity.zero;
+
+    final found = _searchProducts(products, query);
+    if (found.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 28),
+        child: Column(
+          children: [
+            Icon(LucideIcons.searchX, size: 30, color: colors.ink3),
+            const SizedBox(height: 8),
+            Text(
+              'Aucun produit ne correspond à « ${query.trim()} ».',
+              textAlign: TextAlign.center,
+              style: AmpereType.body.copyWith(color: colors.ink3),
+            ),
+          ],
+        ),
+      );
+    }
+    final shown = found.take(_shown).toList();
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+      child: Text(
+        found.length > _shown
+            ? '${found.length} résultats · les $_shown premiers (affinez)'
+            : '${found.length} résultat(s)',
+        style: AmpereType.meta.copyWith(color: colors.ink3),
+      ),
+    );
+    Widget row(Product p) => _SearchResultRow(
+      product: p,
+      stock: atStore(p),
+      price: p.salePriceHt(defaultTier),
+      inCart: inCart[p.id],
+      onTap: () => onPick(p),
+      onInfo: () => onInfo(p),
+    );
+    final panel = BoxDecoration(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: colors.line),
+    );
+    if (shrinkWrap) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          DecoratedBox(
+            decoration: panel,
+            child: Column(
+              children: [
+                for (var i = 0; i < shown.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: colors.line),
+                  row(shown[i]),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Expanded(
+          child: DecoratedBox(
+            decoration: panel,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: ListView.separated(
+                itemCount: shown.length,
+                separatorBuilder: (_, _) =>
+                    Divider(height: 1, color: colors.line),
+                itemBuilder: (_, i) => row(shown[i]),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SearchResultRow extends StatelessWidget {
+  const _SearchResultRow({
+    required this.product,
+    required this.stock,
+    required this.price,
+    required this.inCart,
+    required this.onTap,
+    required this.onInfo,
+  });
+
+  final Product product;
+  final Quantity? stock;
+  final int? price;
+  final Quantity? inCart;
+  final VoidCallback onTap;
+  final VoidCallback onInfo;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AmpereColors.of(context);
+    final level = stock;
+    final tone = level == null
+        ? colors.ink3
+        : level <= Quantity.zero
+        ? colors.error
+        : level <= product.minThreshold
+        ? colors.warn
+        : colors.ok;
+    final stockLabel = level == null
+        ? null
+        : level <= Quantity.zero
+        ? 'Rupture'
+        : '${formatQuantity(level)} ${product.unit.short}';
+    final picked = inCart;
+    return Material(
+      color: picked != null
+          ? colors.accent.withValues(alpha: 0.06)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+          child: Row(
+            children: [
+              ProductThumbnail(product: product, size: 48),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AmpereType.bodyStrong.copyWith(
+                        color: colors.ink,
+                        fontSize: 13.5,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        if (stockLabel != null) ...[
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: tone,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            stockLabel,
+                            style: AmpereType.meta.copyWith(color: tone),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(
+                          child: Text(
+                            product.sku,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AmpereType.meta.copyWith(color: colors.ink3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    price == null ? 'Sans prix' : formatDA(price!),
+                    style: AmpereType.bodyStrong.copyWith(
+                      fontSize: 13.5,
+                      color: price == null ? colors.error : colors.ink,
+                      fontFeatures: AmpereType.tabular,
+                    ),
+                  ),
+                  if (picked != null)
+                    Container(
+                      margin: const EdgeInsets.only(top: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.accent,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        '× ${formatQuantity(picked)}',
+                        style: AmpereType.label.copyWith(
+                          color: colors.onAccent,
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      '/ ${product.unit.short}',
+                      style: AmpereType.meta.copyWith(color: colors.ink3),
+                    ),
+                ],
+              ),
+              IconButton(
+                tooltip: 'Infos produit',
+                visualDensity: VisualDensity.compact,
+                onPressed: onInfo,
+                icon: Icon(LucideIcons.info, size: 18, color: colors.ink2),
+              ),
+              Icon(LucideIcons.circlePlus, size: 22, color: colors.accent),
+              const SizedBox(width: 6),
+            ],
           ),
         ),
       ),

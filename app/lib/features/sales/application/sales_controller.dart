@@ -855,7 +855,7 @@ class SalesActions {
           ],
           'reason': reason,
           // Client du bon (2026-12-26) : de la liste, ou saisi.
-          if (customerId != null) 'customerId': customerId,
+          'customerId': ?customerId,
           if (customerId == null && customerName != null)
             'customerName': customerName,
           if (customerId == null && customerPhone != null)

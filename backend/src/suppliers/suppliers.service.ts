@@ -1,3 +1,4 @@
+import { searchFilter, searchWords } from '../common/search';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ActorContext, writeAudit } from '../audit/audit-writer';
 import { AuthenticatedUser } from '../common/auth.decorators';
@@ -124,26 +125,43 @@ export class SuppliersService {
   async findAll(query: SupplierListQueryDto): Promise<SupplierListDto> {
     const where: Prisma.SupplierWhereInput = {
       ...(!query.includeInactive && { isActive: true }),
-      ...(query.q && {
-        OR: [
-          { name: { contains: query.q, mode: 'insensitive' } },
-          { phone: { contains: query.q } },
-          { code: { contains: query.q, mode: 'insensitive' } },
-        ],
-      }),
     };
-    const [rows, total] = await Promise.all([
-      this.prisma.supplier.findMany({
+    const skip = (query.page - 1) * query.limit;
+    let rows: Prisma.SupplierGetPayload<object>[];
+    let total: number;
+    if (query.q && searchWords(query.q).length > 0) {
+      // Recherche souple (comme la caisse) : peu de fiches, classées en mémoire.
+      const all = await this.prisma.supplier.findMany({
         where,
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-        orderBy: [
-          parseSort(query.sort, SUPPLIER_SORT_FIELDS, { name: 'asc' }),
-          { id: 'asc' },
-        ],
-      }),
-      this.prisma.supplier.count({ where }),
-    ]);
+        select: { id: true, name: true, phone: true, code: true },
+        orderBy: { name: 'asc' },
+      });
+      const ranked = searchFilter(
+        all,
+        query.q,
+        (c) => `${c.name} ${c.code ?? ''} ${c.phone ?? ''}`,
+      );
+      total = ranked.length;
+      const ids = ranked.slice(skip, skip + query.limit).map((c) => c.id);
+      const found = await this.prisma.supplier.findMany({
+        where: { id: { in: ids } },
+      });
+      const byId = new Map(found.map((r) => [r.id, r]));
+      rows = ids.flatMap((id) => byId.get(id) ?? []);
+    } else {
+      [rows, total] = await Promise.all([
+        this.prisma.supplier.findMany({
+          where,
+          skip,
+          take: query.limit,
+          orderBy: [
+            parseSort(query.sort, SUPPLIER_SORT_FIELDS, { name: 'asc' }),
+            { id: 'asc' },
+          ],
+        }),
+        this.prisma.supplier.count({ where }),
+      ]);
+    }
     // Deux agrégats groupés pour toute la page (jamais une requête, ni un
     // chargement de lignes, par fournisseur).
     const ids = rows.map((r) => r.id);

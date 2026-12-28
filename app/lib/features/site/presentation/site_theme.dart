@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 const siteDestinationLabel = 'Boutique en ligne';
 
 /// Adresse publique du site, et lien partageable d'une fiche (réseaux).
-const siteBaseUrl = 'https://lookmanelec.mohamedbennabi.tech';
+const siteBaseUrl = 'https://lookman-elec.com';
 String siteProductUrl(String slug) =>
     '$siteBaseUrl/produit/${Uri.encodeComponent(slug)}';
 

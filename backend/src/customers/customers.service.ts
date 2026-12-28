@@ -1,3 +1,4 @@
+import { searchFilter, searchWords } from '../common/search';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ActorContext, writeAudit } from '../audit/audit-writer';
 import { AuthenticatedUser, RoleCode } from '../common/auth.decorators';
@@ -173,26 +174,43 @@ export class CustomersService {
   async findAll(query: CustomerListQueryDto): Promise<CustomerListDto> {
     const where: Prisma.CustomerWhereInput = {
       ...(!query.includeInactive && { isActive: true }),
-      ...(query.q && {
-        OR: [
-          { name: { contains: query.q, mode: 'insensitive' } },
-          { phone: { contains: query.q } },
-          { code: { contains: query.q, mode: 'insensitive' } },
-        ],
-      }),
     };
-    const [rows, total] = await Promise.all([
-      this.prisma.customer.findMany({
+    const skip = (query.page - 1) * query.limit;
+    let rows: Prisma.CustomerGetPayload<object>[];
+    let total: number;
+    if (query.q && searchWords(query.q).length > 0) {
+      // Recherche souple (comme la caisse) : peu de fiches, classées en mémoire.
+      const all = await this.prisma.customer.findMany({
         where,
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-        orderBy: [
-          parseSort(query.sort, CUSTOMER_SORT_FIELDS, { name: 'asc' }),
-          { id: 'asc' },
-        ],
-      }),
-      this.prisma.customer.count({ where }),
-    ]);
+        select: { id: true, name: true, phone: true, code: true },
+        orderBy: { name: 'asc' },
+      });
+      const ranked = searchFilter(
+        all,
+        query.q,
+        (c) => `${c.name} ${c.code ?? ''} ${c.phone ?? ''}`,
+      );
+      total = ranked.length;
+      const ids = ranked.slice(skip, skip + query.limit).map((c) => c.id);
+      const found = await this.prisma.customer.findMany({
+        where: { id: { in: ids } },
+      });
+      const byId = new Map(found.map((r) => [r.id, r]));
+      rows = ids.flatMap((id) => byId.get(id) ?? []);
+    } else {
+      [rows, total] = await Promise.all([
+        this.prisma.customer.findMany({
+          where,
+          skip,
+          take: query.limit,
+          orderBy: [
+            parseSort(query.sort, CUSTOMER_SORT_FIELDS, { name: 'asc' }),
+            { id: 'asc' },
+          ],
+        }),
+        this.prisma.customer.count({ where }),
+      ]);
+    }
     // Dettes de toute la page en 2 requêtes (jamais 2 par client).
     const ids = rows.map((r) => r.id);
     const accounts = await SalesService.customerAccounts(this.prisma, ids);

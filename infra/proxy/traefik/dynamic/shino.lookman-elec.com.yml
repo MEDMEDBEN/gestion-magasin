@@ -1,0 +1,20 @@
+# Logiciel shino.lookman-elec.com (+ ancien elec.mohamedbennabi.tech, gardé pour
+# les logiciels déjà installés) : HTTPS par Traefik, puis Nginx
+# (fichier conf.d/shino.lookman-elec.com.conf). Un routeur par nom : un
+# certificat chacun, l'un ne bloque pas l'autre.
+http:
+  routers:
+    shino-lookman-elec-com:
+      rule: "Host(`shino.lookman-elec.com`)"
+      entryPoints: [websecure]
+      service: nginx
+      middlewares: [hsts]
+      tls:
+        certResolver: le
+    elec-mohamedbennabi-tech:
+      rule: "Host(`elec.mohamedbennabi.tech`)"
+      entryPoints: [websecure]
+      service: nginx
+      middlewares: [hsts]
+      tls:
+        certResolver: le

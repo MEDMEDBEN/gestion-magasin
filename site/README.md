@@ -31,7 +31,7 @@ git pull --rebase origin develop && git push origin develop
 
 ## Ce que le logiciel pourra fournir au site (pour la liaison)
 
-Le logiciel expose une API REST sous `https://elec.mohamedbennabi.tech/api/…`
+Le logiciel expose une API REST sous `https://shino.lookman-elec.com/api/…`
 (produits, prix, stock, catégories, photos…), aujourd'hui **authentifiée**
 (comptes du magasin). Sa liaison avec le site (catalogue public, disponibilité,
 demandes de devis, commandes…) sera faite ensuite, côté logiciel. Ne code
@@ -45,7 +45,7 @@ la liaison remplacera, et décris-la ci-dessous.
 - **Lancer en local** : `npm install` puis `npm run dev` (lance Vite sur le port `3000`).
 - **Construire** : `npm run build` (`vite build`), génère le dossier statique **`dist/`** (incluant `dist/src/assets/` copié automatiquement par le plugin Vite dans `vite.config.ts`).
 - **Type d'hébergement** : Statique — **Cas A (A2)** de `infra/proxy/AGENT-GUIDE.md` (build multi-étapes dans `Dockerfile` vers `/out`, copie ponctuelle dans `/opt/proxy/sites/<domaine>/` via `docker-compose.yml`, aucun serveur permanent).
-- **Domaine prévu** : `lookmanelec.mohamedbennabi.tech` (ou le sous-domaine/domaine final configuré dans `docker-compose.yml` et `DEPLOY.md`).
+- **Domaine prévu** : `lookman-elec.com` (ou le sous-domaine/domaine final configuré dans `docker-compose.yml` et `DEPLOY.md`).
 - **Pages** : SPA multi-vues côté client (`TopBar` / `App.tsx`) :
   - `Accueil` (`home`) : scène d'ouverture interactive WebGL (`HeroUnmask`), carrousel automatique « Tendances en place » (`TrendingCarousel`), catalogue filtrable/triable (`ShopSection`), carrousel « Le système en place » Chambres & Salons (`ConceptPreviewSection`).
   - `Boutique` (`boutique`) : grille catalogue complète avec recherche, filtres par catégorie (`Suspensions`, `Appliques`, `Lampes à poser`, `Spots`, `Appareillage`) et tri (Sélection, Prix croissant/décroissant, Lumens).

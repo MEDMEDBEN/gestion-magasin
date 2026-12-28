@@ -1,3 +1,4 @@
+import { wordsWhere } from '../common/search';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ActorContext, writeAudit } from '../audit/audit-writer';
 import { AuthService } from '../auth/auth.service';
@@ -183,15 +184,11 @@ export class UsersService {
     // Un compte supprimé n'est plus listé (il reste nommé dans l'historique).
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
-      ...(query.q
-        ? {
-            OR: [
-              { fullName: { contains: query.q, mode: 'insensitive' } },
-              { email: { contains: query.q, mode: 'insensitive' } },
-              { phone: { contains: query.q } },
-            ],
-          }
-        : {}),
+      ...wordsWhere<Prisma.UserWhereInput>(query.q, (w) => [
+        { fullName: { contains: w, mode: 'insensitive' } },
+        { email: { contains: w, mode: 'insensitive' } },
+        { phone: { contains: w } },
+      ]),
     };
     const orderBy = parseSort(query.sort, SORTABLE_FIELDS, {
       createdAt: 'desc',

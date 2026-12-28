@@ -1,3 +1,4 @@
+import { wordsWhere } from '../common/search';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ActorContext, writeAudit } from '../audit/audit-writer';
 import { parseApiDate } from '../common/api-date';
@@ -291,12 +292,13 @@ export class QuotesService {
     if (query.customerId) where.customerId = query.customerId;
     const createdAt = localDayRange(query.from, query.to);
     if (createdAt) where.createdAt = createdAt;
-    if (query.q) {
-      where.OR = [
-        { number: { contains: query.q, mode: 'insensitive' } },
-        { customer: { name: { contains: query.q, mode: 'insensitive' } } },
-      ];
-    }
+    // Mots dans n'importe quel ordre (n° ou nom du client).
+    const words = wordsWhere<Prisma.QuoteWhereInput>(query.q, (w) => [
+      { number: { contains: w, mode: 'insensitive' } },
+      { customer: { name: { contains: w, mode: 'insensitive' } } },
+      { customer: { phone: { contains: w } } },
+    ]);
+    if (words) where.AND = words.AND;
     const [rows, total] = await Promise.all([
       this.prisma.quote.findMany({
         where,
