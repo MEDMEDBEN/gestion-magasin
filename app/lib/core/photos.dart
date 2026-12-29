@@ -62,8 +62,12 @@ Uint8List? compressDocument(Uint8List bytes) {
   if (decoded == null) return null;
   const max = 2200;
   final resized = decoded.width >= decoded.height
-      ? (decoded.width > max ? img.copyResize(decoded, width: max) : decoded)
-      : (decoded.height > max ? img.copyResize(decoded, height: max) : decoded);
+      ? (decoded.width > max
+            ? img.copyResize(decoded, width: max, interpolation: _smooth)
+            : decoded)
+      : (decoded.height > max
+            ? img.copyResize(decoded, height: max, interpolation: _smooth)
+            : decoded);
   return img.encodeJpg(img.grayscale(resized), quality: 85);
 }
 
@@ -80,24 +84,32 @@ Uint8List? compressPhoto(Uint8List bytes) {
   if (decoded == null) return null;
   final upright = img.bakeOrientation(decoded);
   final resized = upright.width >= upright.height
-      ? (upright.width > 1024 ? img.copyResize(upright, width: 1024) : upright)
+      ? (upright.width > 1024
+            ? img.copyResize(upright, width: 1024, interpolation: _smooth)
+            : upright)
       : (upright.height > 1024
-            ? img.copyResize(upright, height: 1024)
+            ? img.copyResize(upright, height: 1024, interpolation: _smooth)
             : upright);
   return img.encodeJpg(resized, quality: 80);
 }
 
-/// Photo du SITE (2026-12-24) : format d'origine gardé (jamais rognée),
-/// redressée selon l'appareil, ≤ 1 600 px pour rester nette sur grand écran.
-/// Fond transparent (détourage) → PNG, sinon JPEG. Toujours < 2 Mo.
+/// Réduction LISSÉE (2026-12-29) : la méthode par défaut du paquet (« au plus
+/// proche ») sautait des pixels — bords en escalier, texte des emballages
+/// illisible sur le site.
+const _smooth = img.Interpolation.cubic;
+
+/// Photo du SITE (2026-12-24 ; netteté 2026-12-29) : format d'origine gardé
+/// (jamais rognée). Une photo déjà nette et légère part TELLE QUELLE (aucune
+/// recompression) ; sinon redressée, réduite en douceur à ≤ 2 400 px, JPEG
+/// qualité 92 (PNG si fond transparent). Toujours < 2 Mo (limite serveur).
 final pickSitePhotoProvider = Provider<Future<Uint8List?> Function()>(
   (ref) => () async {
     // Sur téléphone, le système réencode (HEIC lisible), comme plus haut.
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      maxWidth: kIsWeb ? null : 1600,
-      maxHeight: kIsWeb ? null : 1600,
-      imageQuality: kIsWeb ? null : 92,
+      maxWidth: kIsWeb ? null : 2400,
+      maxHeight: kIsWeb ? null : 2400,
+      imageQuality: kIsWeb ? null : 100,
     );
     if (file == null) return null;
     final out = await compute(compressSitePhoto, await file.readAsBytes());
@@ -114,19 +126,48 @@ Uint8List? compressSitePhoto(Uint8List bytes) {
     return null;
   }
   if (decoded == null) return null;
+  // Déjà bonne (JPEG/PNG/WebP, droite, ≤ 2 400 px, < 1,9 Mo) : intacte.
+  final upright0 = (decoded.exif.imageIfd.orientation ?? 1) == 1;
+  if (upright0 &&
+      _isWebImage(bytes) &&
+      bytes.length < 1900 * 1024 &&
+      decoded.width <= 2400 &&
+      decoded.height <= 2400) {
+    return bytes;
+  }
   final upright = img.bakeOrientation(decoded);
   final transparent =
       upright.hasAlpha && upright.any((p) => p.a < p.maxChannelValue);
-  for (final max in [1600, 1280, 1024, 800]) {
+  for (final (max, quality) in [
+    (2400, 92),
+    (2000, 90),
+    (1600, 88),
+    (1280, 85),
+    (1024, 82),
+  ]) {
     final fit = upright.width >= upright.height
-        ? (upright.width > max ? img.copyResize(upright, width: max) : upright)
+        ? (upright.width > max
+              ? img.copyResize(upright, width: max, interpolation: _smooth)
+              : upright)
         : (upright.height > max
-              ? img.copyResize(upright, height: max)
+              ? img.copyResize(upright, height: max, interpolation: _smooth)
               : upright);
     final out = transparent
         ? img.encodePng(fit, level: 7)
-        : img.encodeJpg(fit, quality: 85);
+        : img.encodeJpg(fit, quality: quality);
     if (out.length < 1900 * 1024) return out;
   }
   return null;
 }
+
+/// JPEG, PNG ou WebP : les formats que le serveur accepte tels quels.
+bool _isWebImage(Uint8List b) =>
+    (b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) ||
+    (b.length > 8 &&
+        b[0] == 0x89 &&
+        b[1] == 0x50 &&
+        b[2] == 0x4E &&
+        b[3] == 0x47) ||
+    (b.length > 12 &&
+        String.fromCharCodes(b.sublist(0, 4)) == 'RIFF' &&
+        String.fromCharCodes(b.sublist(8, 12)) == 'WEBP');

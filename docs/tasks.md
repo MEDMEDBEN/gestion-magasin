@@ -4,6 +4,12 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Photos du site plus nettes — 2026-12-29 (MEDMEDBEN, Claude)
+- Plainte client : photos des articles peu lisibles. Causes (`app/lib/core/photos.dart`) : `copyResize` du paquet `image` en « au plus proche » par défaut (pixels sautés, texte crénelé) ; photo du site toujours recompressée (JPEG 85, ≤ 1 600 px ; double compression sur téléphone).
+- Correctif : réduction lissée (`Interpolation.cubic`) partout (photo produit, document, site). Photo du site : envoyée **intacte** si JPEG/PNG/WebP droite, ≤ 2 400 px et < 1,9 Mo ; sinon ≤ 2 400 px qualité 92 (puis paliers jusqu'à passer sous 2 Mo). Téléphone : sélecteur à 2 400 px qualité 100.
+- Les photos déjà envoyées restent comme elles sont : les renvoyer depuis le fichier d'origine pour les articles concernés.
+- Vérifié : flutter analyze 0, flutter test 603 OK (dont `site_photo_test.dart`).
+
 ### Liens du site à copier (pubs) ; recherche téléphone qui monte — 2026-12-28 (MEDMEDBEN, Claude)
 - Logiciel › Boutique en ligne › onglet **Liens** (`site_links_tab.dart`, tous ceux qui voient l'espace site) : Articles (fiches publiées, photo) / Catégories (nb d'articles) / Pages (Accueil, Boutique, En place) ; recherche souple ; bouton « Copier » ; suivi de pub facultatif (`?utm_source=facebook|instagram|google|tiktok|whatsapp&utm_medium=pub&utm_campaign=lookman`).
 - Site : nouvelle adresse `/boutique/<catégorie>` (boutique filtrée) ; `categorySlug` (`storefront.tsx`) = `siteCategorySlug` (Dart) : sans accents, minuscules, tirets (test `site_links_test.dart`).
