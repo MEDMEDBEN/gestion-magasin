@@ -1,0 +1,41 @@
+# Site officiel lokmanelec.com (+ www et anciens lookman-elec.com, www.lookman-elec.com,
+# lookmanelec.mohamedbennabi.tech,
+# redirigés par Nginx) : HTTPS par Traefik, puis Nginx (fichier
+# conf.d/lokmanelec.com.conf). Un routeur par nom : un certificat chacun.
+http:
+  routers:
+    lokmanelec-com:
+      rule: "Host(`lokmanelec.com`)"
+      entryPoints: [websecure]
+      service: nginx
+      middlewares: [hsts]
+      tls:
+        certResolver: le
+    www-lokmanelec-com:
+      rule: "Host(`www.lokmanelec.com`)"
+      entryPoints: [websecure]
+      service: nginx
+      middlewares: [hsts]
+      tls:
+        certResolver: le
+    lookmanelec-mohamedbennabi-tech:
+      rule: "Host(`lookmanelec.mohamedbennabi.tech`)"
+      entryPoints: [websecure]
+      service: nginx
+      middlewares: [hsts]
+      tls:
+        certResolver: le
+    lookman-elec-com:
+      rule: "Host(`lookman-elec.com`)"
+      entryPoints: [websecure]
+      service: nginx
+      middlewares: [hsts]
+      tls:
+        certResolver: le
+    www-lookman-elec-com:
+      rule: "Host(`www.lookman-elec.com`)"
+      entryPoints: [websecure]
+      service: nginx
+      middlewares: [hsts]
+      tls:
+        certResolver: le

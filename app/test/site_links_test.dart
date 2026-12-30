@@ -10,7 +10,7 @@ void main() {
     );
     expect(
       siteCategoryUrl('Appliques'),
-      'https://lookman-elec.com/boutique/appliques',
+      'https://lokmanelec.com/boutique/appliques',
     );
   });
 }

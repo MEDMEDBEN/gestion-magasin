@@ -94,8 +94,8 @@ Vérifier :
 ```bash
 docker compose -f /opt/proxy/docker-compose.yml ps     # traefik et nginx « running »
 docker compose ps                                       # backend + postgres « running », web « exited (0) »
-ls /opt/proxy/sites/shino.lookman-elec.com             # index.html, main.dart.js…
-curl -I https://shino.lookman-elec.com                  # HTTP/2 200
+ls /opt/proxy/sites/shino.lokmanelec.com             # index.html, main.dart.js…
+curl -I https://shino.lokmanelec.com                  # HTTP/2 200
 curl -I https://mohamedbennabi.tech                     # HTTP/2 200 (portfolio)
 curl -s https://mohamedbennabi.tech/api/health          # {"status":"ok",…}
 ```

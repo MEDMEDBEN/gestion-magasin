@@ -275,7 +275,7 @@ normal, ce n'est pas une panne.**
 ### Build `--release` (seulement avec un serveur HTTPS)
 
 ```powershell
-# Adresse du serveur de production : app/config/prod.json (https://shino.lookman-elec.com/api)
+# Adresse du serveur de production : app/config/prod.json (https://shino.lokmanelec.com/api)
 flutter build windows --release --dart-define-from-file=config/prod.json
 ```
 

@@ -4,6 +4,13 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Nouveau domaine : lokmanelec.com (site) et shino.lokmanelec.com (logiciel) — 2026-12-31 (MEDMEDBEN, Claude)
+- Décision MEDMEDBEN du 2026-12-31 : le domaine principal devient `lokmanelec.com` (remplace `lookman-elec.com`).
+- `infra/proxy` : `lokmanelec.com.conf/.yml` (site, publié dans `/opt/proxy/sites/lokmanelec.com` ; `www.lokmanelec.com`, `lookman-elec.com`, `www.lookman-elec.com`, `lookmanelec.mohamedbennabi.tech` → 301 vers `https://lokmanelec.com`) ; `shino.lokmanelec.com.conf/.yml` (logiciel, `/opt/proxy/sites/shino.lokmanelec.com` ; `elec.mohamedbennabi.tech` ET `shino.lookman-elec.com` gardent l'API pour les logiciels installés, pages → 301). Un routeur Traefik par nom.
+- `app/config/prod.json` → `https://shino.lokmanelec.com/api` (prochains builds Windows/APK) ; `siteBaseUrl` (liens à copier) → `https://lokmanelec.com` ; `site/docker-compose.yml` publie dans `/opt/proxy/sites/lokmanelec.com`. Docs (BUILD, DEPLOY, README) mises à jour.
+- Sur le VPS : `API_DOMAIN=shino.lokmanelec.com` dans `infra/.env` ; retirer les anciens `lookman-elec.com.*` et `shino.lookman-elec.com.*` de `/opt/proxy` (noms en double sinon).
+- Vérifié : `site_links_test.dart` OK. Suites complètes non relancées (seules des adresses ont changé).
+
 ### Tableau de bord et Rapports refaits (design system d'analyse) — 2026-12-30 (MEDMEDBEN, Claude)
 - Demande MEDMEDBEN du 2026-12-30 : refaire proprement le Dashboard et la page Rapports (onglet « Activité commerciale »), rien d'autre. Onglet « Produits » inchangé.
 - Jetons et briques communes : `ui/theme/analytics_tokens.dart`, `ui/widgets/analytics/{analytics_kit,analytics_charts,sortable_table}.dart` (voir `docs/design-system.md` §13). `ExportButton` prend un `label` facultatif (bouton « Exporter » visible).
