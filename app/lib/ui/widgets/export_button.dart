@@ -19,9 +19,13 @@ class ExportTarget {
 /// format. Le serveur rend le fichier et applique la garde de la liste : ce
 /// bouton n'ouvre rien de plus.
 class ExportButton extends ConsumerStatefulWidget {
-  const ExportButton({required this.targets, super.key});
+  const ExportButton({required this.targets, this.label, super.key});
 
   final List<ExportTarget> targets;
+
+  /// Bouton à LIBELLÉ (« Exporter ») plutôt qu'une icône seule : l'export
+  /// reste bien visible sur les pages d'analyse (2026-12-30).
+  final String? label;
 
   @override
   ConsumerState<ExportButton> createState() => _ExportButtonState();
@@ -66,8 +70,19 @@ class _ExportButtonState extends ConsumerState<ExportButton> {
     final single = widget.targets.length == 1;
     return PopupMenuButton<(ExportTarget, ExportFormat)>(
       tooltip: 'Exporter',
-      icon: const Icon(Icons.file_download_outlined),
+      icon: widget.label == null
+          ? const Icon(Icons.file_download_outlined)
+          : null,
       onSelected: _export,
+      child: widget.label == null
+          ? null
+          : IgnorePointer(
+              child: OutlinedButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.file_download_outlined, size: 17),
+                label: Text(widget.label!),
+              ),
+            ),
       itemBuilder: (context) => [
         for (final target in widget.targets) ...[
           PopupMenuItem(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers.dart';
 import '../data/business_report_models.dart';
 import '../data/business_reports_api.dart';
+import '../../../ui/widgets/analytics/analytics_kit.dart' show previousPeriod;
 import '../../../ui/widgets/period_filter.dart';
 
 /// Période demandée par l'écran : raccourcis ou DATES PRÉCISES (demande
@@ -65,4 +66,31 @@ final purchasesReportProvider = FutureProvider.autoDispose<PurchasesReport>((
   return ref
       .watch(businessReportsApiProvider)
       .purchases(from: range.from, to: range.to);
+});
+
+/// Comparaison avec la période précédente (refonte du 2026-12-30).
+class ReportCompareController extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void set(bool value) => state = value;
+}
+
+final reportCompareProvider = NotifierProvider<ReportCompareController, bool>(
+  ReportCompareController.new,
+);
+
+/// Ventes de la période juste avant (même longueur) ; `null` sans
+/// comparaison. Même garde ADMIN que le rapport.
+final previousSalesReportProvider = FutureProvider.autoDispose<SalesReport?>((
+  ref,
+) async {
+  ref.watch(currentUserIdProvider);
+  ref.watch(serverReachableProvider);
+  if (!ref.watch(reportCompareProvider)) return null;
+  final range = boundsOf(ref.watch(reportRangeProvider));
+  final before = previousPeriod((from: range.from, to: range.to));
+  return ref
+      .watch(businessReportsApiProvider)
+      .sales(from: before.from, to: before.to);
 });

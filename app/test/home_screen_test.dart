@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_magasin/core/error/api_exception.dart';
 import 'package:gestion_magasin/core/money.dart';
 import 'package:gestion_magasin/features/auth/data/auth_models.dart';
+import 'package:gestion_magasin/features/business_reports/data/business_report_models.dart';
+import 'package:gestion_magasin/features/business_reports/data/business_reports_api.dart';
+import 'package:dio/dio.dart';
 import 'package:gestion_magasin/features/home/data/dashboard_api.dart';
 import 'package:gestion_magasin/features/home/data/dashboard_models.dart';
 import 'package:gestion_magasin/features/home/presentation/home_screen.dart';
@@ -28,12 +31,33 @@ AuthUser _vendeur() => authUser(
   ],
 );
 
+/// Rapport de période (admin) : la période courante, puis la précédente
+/// (appel dont la borne `from` est la plus ancienne).
+class _FakeReports extends BusinessReportsApi {
+  _FakeReports({required this.current, required this.previous}) : super(Dio());
+
+  final SalesReport current;
+  final SalesReport previous;
+  final calls = <String>[];
+
+  @override
+  Future<SalesReport> sales({String? from, String? to}) async {
+    calls.add('$from..$to');
+    // 1er appel : la période ; 2e : la précédente ; ensuite (jours forts) :
+    // la période à nouveau.
+    return calls.length == 2 ? previous : current;
+  }
+}
+
+const _period = ReportPeriod(from: '2026-12-24', to: '2026-12-30', days: 7);
+
 Future<FakeDashboardApi> _pump(
   WidgetTester tester, {
   required AuthUser user,
   DashboardSummary? summary,
   ApiException? failure,
-  Size size = const Size(500, 1400),
+  Size size = const Size(500, 3000),
+  BusinessReportsApi? reports,
 }) async {
   useScreenSize(tester, size);
   final api = FakeDashboardApi(
@@ -42,7 +66,22 @@ Future<FakeDashboardApi> _pump(
   );
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [dashboardApiProvider.overrideWithValue(api)],
+      overrides: [
+        dashboardApiProvider.overrideWithValue(api),
+        businessReportsApiProvider.overrideWithValue(
+          reports ??
+              _FakeReports(
+                current: const SalesReport(
+                  period: _period,
+                  totals: SalesReportTotals(),
+                ),
+                previous: const SalesReport(
+                  period: _period,
+                  totals: SalesReportTotals(),
+                ),
+              ),
+        ),
+      ],
       child: MaterialApp(
         theme: AppTheme.mobile(dark: true),
         home: Scaffold(body: HomeScreen(user: user)),
@@ -73,87 +112,103 @@ void main() {
     expect(find.text('Alertes de stock'), findsNothing);
   });
 
-  /// P1 bis n°21m : barres des 7 derniers jours, chaque montant lisible
-  /// (lecteur d'écran) ; un jour négatif (retours) n'empêche pas l'affichage.
-  testWidgets(
-    'vendeur : courbe des ventes et meilleurs produits, pas le stock',
-    (tester) async {
-      await _pump(
-        tester,
-        user: _vendeur(),
-        summary: DashboardSummary(
-          day: '2026-09-23',
-          sales: DashboardSales(
-            count: 1,
-            revenueTtc: 145000,
-            last30Days: [
-              for (var i = 0; i < 30; i++)
-                DashboardDay(
-                  day: '2026-09-${(i + 1).toString().padLeft(2, '0')}',
-                  revenueTtc: i == 18 ? -20000 : 10000,
-                ),
-            ],
-            topProducts: const [
-              DashboardTopProduct(
-                productId: 'p1',
-                name: 'Câble 3G2,5',
-                revenueTtc: 900000,
-                quantity: '60.000',
-              ),
-              DashboardTopProduct(
-                productId: 'p2',
-                name: 'Disjoncteur 16A',
-                revenueTtc: 300000,
-                quantity: '20.000',
-              ),
-            ],
-          ),
+  testWidgets('vendeur : meilleurs produits du jour, pas le stock', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      user: _vendeur(),
+      summary: const DashboardSummary(
+        day: '2026-09-23',
+        sales: DashboardSales(
+          count: 1,
+          revenueTtc: 145000,
+          topProducts: [
+            DashboardTopProduct(
+              productId: 'p1',
+              name: 'Câble 3G2,5',
+              revenueTtc: 900000,
+              quantity: '60.000',
+            ),
+            DashboardTopProduct(
+              productId: 'p2',
+              name: 'Disjoncteur 16A',
+              revenueTtc: 300000,
+              quantity: '20.000',
+            ),
+          ],
         ),
-      );
+      ),
+    );
 
-      expect(find.text('Ventes des 30 derniers jours'), findsOneWidget);
-      // 29 jours à 100,00 et un jour de retours à −200,00.
-      expect(
-        find.text('${formatDA(29 * 10000 - 20000)} au total'),
-        findsOneWidget,
-      );
-      expect(find.text('Meilleurs produits'), findsOneWidget);
-      expect(find.text('1. Câble 3G2,5'), findsOneWidget);
-      expect(find.text(formatDA(900000)), findsOneWidget);
-      // Le vendeur n'a pas le bloc stock : pas d'anneau.
-      expect(find.text('État du stock'), findsNothing);
+    expect(find.text('Meilleurs produits'), findsOneWidget);
+    expect(find.text('1. Câble 3G2,5'), findsOneWidget);
+    expect(find.text(formatDA(900000)), findsOneWidget);
+    // Le vendeur n'a pas le bloc stock : pas d'anneau, ni de période.
+    expect(find.text('État du stock'), findsNothing);
+    expect(find.text('Comparer'), findsNothing);
+  });
 
-      final handle = tester.ensureSemantics();
-      await tester.pumpAndSettle();
-      expect(
-        find.bySemanticsLabel(
-          RegExp('Chiffre d’affaires des 30 derniers jours'),
-        ),
-        findsOneWidget,
-      );
-      handle.dispose();
-    },
-  );
-
-  testWidgets('panier moyen, marge du jour, ma caisse', (tester) async {
+  /// Refonte du 2026-12-30 : l'admin lit la PÉRIODE (7 jours par défaut),
+  /// comparée à la précédente ; une baisse des retours est une bonne nouvelle.
+  testWidgets('admin : KPI de la période comparés à la précédente', (
+    tester,
+  ) async {
     await _pump(
       tester,
       user: authUser(),
+      size: const Size(1400, 4000),
+      summary: const DashboardSummary(
+        day: '2026-12-30',
+        customers: DashboardCustomers(debt: 250000, overdue: 50000),
+      ),
+      reports: _FakeReports(
+        current: const SalesReport(
+          period: _period,
+          totals: SalesReportTotals(
+            count: 10,
+            revenueHt: 500000,
+            revenueTtc: 500000,
+            costHt: 300000,
+            marginHt: 200000,
+            returnsTtc: 10000,
+          ),
+        ),
+        previous: const SalesReport(
+          period: _period,
+          totals: SalesReportTotals(
+            count: 8,
+            revenueHt: 400000,
+            revenueTtc: 400000,
+            costHt: 250000,
+            marginHt: 150000,
+            returnsTtc: 20000,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Comparer'), findsOneWidget);
+    expect(find.text(formatDA(500000)), findsWidgets);
+    expect(find.text('+25 %'), findsWidgets); // CA et ventes
+    expect(find.text('taux 40 %'), findsOneWidget);
+    expect(find.text('-50 %'), findsOneWidget); // retours en baisse
+    expect(find.text('${formatDA(50000)} en retard'), findsOneWidget);
+    expect(find.text('Simulation'), findsOneWidget);
+  });
+
+  testWidgets('vendeur : panier moyen et ma caisse', (tester) async {
+    await _pump(
+      tester,
+      user: _vendeur(),
       summary: const DashboardSummary(
         day: '2026-10-05',
         sales: DashboardSales(count: 4, revenueTtc: 400000),
-        margin: DashboardMargin(marginHt: 85000, uncostedRevenueHt: 20000),
         cash: DashboardCash(open: true, currentAmount: 350000),
       ),
     );
     expect(find.text('Panier moyen'), findsOneWidget);
     expect(find.text(formatDA(100000)), findsOneWidget);
-    expect(find.text('Marge du jour'), findsOneWidget);
-    expect(find.text(formatDA(85000)), findsOneWidget);
-    expect(
-      find.text('${formatDA(20000)} vendus sans coût connu'),
-      findsOneWidget,
-    );
     expect(find.text('Ma caisse'), findsOneWidget);
     expect(find.text(formatDA(350000)), findsOneWidget);
   });
@@ -205,13 +260,11 @@ void main() {
       summary: const DashboardSummary(
         day: '2026-09-23',
         sales: DashboardSales(count: 1, revenueTtc: 145000),
-        customers: DashboardCustomers(debt: 250000, overdue: 50000),
       ),
     );
 
     expect(find.text('145000'), findsNothing);
     expect(find.text(formatDA(145000)), findsOneWidget);
-    expect(find.text('${formatDA(50000)} en retard'), findsOneWidget);
   });
 
   testWidgets('une alerte de stock nomme les produits à réapprovisionner', (
@@ -239,13 +292,12 @@ void main() {
 
     expect(find.text('Alertes de stock'), findsOneWidget);
     expect(find.text('2 en rupture'), findsOneWidget);
-    // Liste repliée par défaut (2026-12-07) : elle s'ouvre d'un clic.
-    expect(find.text('Câble 2,5 mm²'), findsNothing);
+    // Tableau triable (2026-12-30) : produit, reste, seuil, état.
     await tester.ensureVisible(find.text('À réapprovisionner · 1 produit'));
-    await tester.tap(find.text('À réapprovisionner · 1 produit'));
-    await tester.pumpAndSettle();
     expect(find.text('Câble 2,5 mm²'), findsOneWidget);
-    expect(find.text('Reste 3.000 · seuil 10.000'), findsOneWidget);
+    expect(find.text('3.000'), findsOneWidget);
+    expect(find.text('10.000'), findsOneWidget);
+    expect(find.text('Sous le seuil'), findsWidgets);
   });
 
   testWidgets(

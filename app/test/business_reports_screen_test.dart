@@ -77,7 +77,7 @@ Future<_FakeApi> _pump(
   PurchasesReport? purchases,
   List<String>? saved,
 }) async {
-  useScreenSize(tester, const Size(1000, 1600));
+  useScreenSize(tester, const Size(1000, 6000));
   final api = _FakeApi(
     salesData: sales,
     stockData: stock,
@@ -111,9 +111,11 @@ void main() {
       final saved = <String>[];
       final api = await _pump(tester, saved: saved);
 
-      await tester.tap(find.byTooltip('Exporter').first);
+      // Un seul bouton « Exporter » dans la barre (2026-12-30) : Ventes,
+      // Stock, Achats, chacun en Excel / CSV / PDF.
+      await tester.tap(find.byTooltip('Exporter'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Excel').last);
+      await tester.tap(find.text('Excel').first);
       await tester.pumpAndSettle();
 
       final range = rangeFor(30);
@@ -135,9 +137,9 @@ void main() {
         code: 'EXPORT_TOO_LARGE',
       );
 
-      await tester.tap(find.byTooltip('Exporter').at(1));
+      await tester.tap(find.byTooltip('Exporter'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('CSV').last);
+      await tester.tap(find.text('CSV').at(1));
       await tester.pumpAndSettle();
 
       expect(api.exports.single, startsWith('stock csv'));
@@ -170,7 +172,7 @@ void main() {
     expect(find.text(formatDA(250_000)), findsOneWidget);
     expect(find.text(formatDA(100_000)), findsOneWidget);
     // La période vient de la RÉPONSE, pas de l'écran.
-    expect(find.textContaining('2026-08-28'), findsOneWidget);
+    expect(find.textContaining('28/08/2026'), findsOneWidget);
   });
 
   /// Une marge égale au CA serait un chiffre faux et flatteur : l'écran doit
@@ -268,8 +270,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Câbles'), findsOneWidget);
-    expect(find.text('Sans catégorie'), findsOneWidget);
+    // Dans la répartition ET dans le tableau.
+    expect(find.text('Câbles'), findsWidgets);
+    expect(find.text('Sans catégorie'), findsWidgets);
   });
 
   testWidgets('le stock annonce les références sans coût, hors total', (
@@ -310,7 +313,8 @@ void main() {
   ) async {
     final api = await _pump(tester);
 
-    expect(api.salesRanges, hasLength(1));
+    // La période et la précédente (comparaison, 2026-12-30).
+    expect(api.salesRanges, hasLength(2));
     expect(api.stockCalls, hasLength(1));
 
     await tester.tap(find.byType(PeriodFilter));
@@ -318,8 +322,8 @@ void main() {
     await tester.tap(find.text('7 derniers jours'));
     await tester.pumpAndSettle();
 
-    expect(api.salesRanges, hasLength(2));
-    expect(api.salesRanges.first, isNot(api.salesRanges.last));
+    expect(api.salesRanges, hasLength(4));
+    expect(api.salesRanges.first, isNot(api.salesRanges[2]));
     expect(api.stockCalls, hasLength(1));
   });
 

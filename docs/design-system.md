@@ -254,3 +254,10 @@ Accessibilité : texte ≥ 4,5:1, titres ≥ 3:1 ; focus visible partout ; clavi
 ---
 
 *Référence visuelle AMPÈRE. Toute valeur absente se dérive des tokens des §2 à §5. Ce document n'affecte aucune logique du projet.*
+
+## 13. Pages d'analyse (Tableau de bord, Rapports) — décision MEDMEDBEN du 2026-12-30
+Remplace §2.6 et §10 pour ces deux pages (graphiques aussi sur mobile, pleine largeur).
+- **Esprit** : sobre, aéré, données comme décor ; pas d'ombre, pas de dégradé ; UNE couleur d'accent (valeur clé, série principale), le reste en neutres.
+- **Jetons** : `ui/theme/analytics_tokens.dart` — `Space` (4/8/12/16/24/32, aucune autre valeur), `AnalyticsMotion` (150 / 250 / 300 ms, rien en boucle, coupé si le système réduit les animations), `ChartPalette` (accent + 6 catégorielles Okabe-Ito douces, variantes clair/sombre ; séquentielle `sequential(t)` ; divergente `diverging(t)` autour du neutre). Tout dérive d'`AmpereColors`.
+- **Briques** : `ui/widgets/analytics/` — `analytics_kit.dart` (carte à bord 1 px, `KpiCard` libellé / grande valeur qui compte / variation fléchée vs période précédente / sparkline, `KpiGrid` 6 → 3 → 2 → 1 colonnes, `Grid12`, `AnalyticsFilterBar` + `PinnedBarDelegate` collant, squelettes immobiles, état vide), `analytics_charts.dart` (`TrendChart` lignes 2 px, comparaison en pointillés gris, infobulle multi-séries, légende cliquable ; `RankBars`, `ShareBar` 100 %, `DonutChart` 2 à 5 parts, `HeatStrip`), `sortable_table.dart` (en-tête collant, tri, recherche, pagination, chiffres à droite, mini-barres, `StatusPill`).
+- **Sens des variations** : `Delta(higherIsBetter: false)` pour retours, remises… : une baisse est verte. Jamais la couleur seule (flèche + signe + libellé).
