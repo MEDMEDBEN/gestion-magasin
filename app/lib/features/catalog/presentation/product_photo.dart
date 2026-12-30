@@ -14,8 +14,13 @@ import '../data/catalog_models.dart';
 class ProductThumbnail extends ConsumerWidget {
   const ProductThumbnail({super.key, required this.product, this.size = 40});
 
+  /// Remplit la place donnée (cartes en grille, 2026-12-30).
+  const ProductThumbnail.fill({super.key, required this.product}) : size = null;
+
   final Product product;
-  final double size;
+
+  /// `null` : toute la place donnée par le parent.
+  final double? size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,11 +39,47 @@ class ProductThumbnail extends ConsumerWidget {
     // Photo attendue, pas encore là : « en chargement », jamais « absente ».
     final loading = photo != null && bytes == null && !failed;
 
+    if (size == null) {
+      return LayoutBuilder(
+        builder: (context, box) {
+          final side = box.biggest.shortestSide;
+          return _frame(
+            colors,
+            bytes,
+            loading,
+            failed,
+            width: double.infinity,
+            height: double.infinity,
+            icon: side.isFinite ? side.clamp(24.0, 120.0) : 64,
+          );
+        },
+      );
+    }
+    return _frame(
+      colors,
+      bytes,
+      loading,
+      failed,
+      width: size!,
+      height: size!,
+      icon: size!,
+    );
+  }
+
+  Widget _frame(
+    AmpereColors colors,
+    Uint8List? bytes,
+    bool loading,
+    bool failed, {
+    required double width,
+    required double height,
+    required double icon,
+  }) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AmpereGeometry.iconChipRadius),
       child: Container(
-        width: size,
-        height: size,
+        width: width,
+        height: height,
         color: colors.surface2,
         child: bytes != null
             ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
@@ -46,8 +87,8 @@ class ProductThumbnail extends ConsumerWidget {
             ? Center(
                 child: SizedBox(
                   key: const ValueKey('photo-chargement'),
-                  width: size * 0.35,
-                  height: size * 0.35,
+                  width: icon * 0.35,
+                  height: icon * 0.35,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: colors.ink3,
@@ -59,11 +100,11 @@ class ProductThumbnail extends ConsumerWidget {
                 message: 'Photo indisponible',
                 child: Icon(
                   LucideIcons.imageOff,
-                  size: size * 0.45,
+                  size: icon * 0.45,
                   color: colors.warn,
                 ),
               )
-            : Icon(LucideIcons.package, size: size * 0.45, color: colors.ink3),
+            : Icon(LucideIcons.package, size: icon * 0.45, color: colors.ink3),
       ),
     );
   }

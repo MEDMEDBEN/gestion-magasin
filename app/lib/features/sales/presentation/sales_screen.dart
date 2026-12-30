@@ -29,6 +29,7 @@ import '../../../ui/widgets/screen_state.dart';
 import '../../auth/data/auth_models.dart';
 import '../../catalog/application/catalog_controller.dart';
 import '../../catalog/data/catalog_models.dart';
+import '../../catalog/presentation/product_views.dart';
 import '../../scan/presentation/scanned_product_sheet.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../payments/presentation/payment_history_dialog.dart';
@@ -1419,14 +1420,25 @@ class _SaleSectionState extends ConsumerState<_SaleSection> {
                                 _submitSearch(value, products),
                           ),
                           const SizedBox(height: 6),
-                          _CategoryChips(
-                            products: products,
-                            selected: _categoryId,
-                            onSelect: (id) => setState(() => _categoryId = id),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _CategoryChips(
+                                  products: products,
+                                  selected: _categoryId,
+                                  onSelect: (id) =>
+                                      setState(() => _categoryId = id),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // Ligne / Carré / Grille (2026-12-30).
+                              const ProductViewToggle(screen: 'vente'),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           Expanded(
                             child: _ProductGrid(
+                              view: productViewOf(ref, 'vente'),
                               products: _categoryId == null
                                   ? products
                                   : [
@@ -2427,12 +2439,15 @@ class _CategoryChips extends ConsumerWidget {
 /// Catalogue de la caisse : des tuiles à toucher (nom, prix, déjà au panier).
 class _ProductGrid extends ConsumerWidget {
   const _ProductGrid({
+    required this.view,
     required this.products,
     required this.query,
     required this.onPick,
     required this.onInfo,
   });
 
+  /// Ligne, carré ou grille (2026-12-30).
+  final ProductView view;
   final List<Product> products;
   final String query;
   final ValueChanged<Product> onPick;
@@ -2484,33 +2499,7 @@ class _ProductGrid extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: GridView.builder(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              // Tuiles compactes, façon logiciel de caisse (2026-10-26) :
-              // l'essentiel (nom, stock, prix), plus d'espace entre elles.
-              // Plus de produits à l'écran (2026-11-09) : tuiles plus serrées.
-              // Maximum de produits à l'écran (2026-11-10) : tuiles basses,
-              // photo à côté du nom, prix et stock sur une ligne.
-              maxCrossAxisExtent: 168,
-              mainAxisExtent: 76,
-              crossAxisSpacing: 6,
-              mainAxisSpacing: 6,
-            ),
-            itemCount: found.length.clamp(0, _shown),
-            itemBuilder: (context, i) {
-              final p = found[i];
-              return _ProductTile(
-                product: p,
-                stock: atStore(p),
-                price: p.salePriceHt(defaultTier),
-                inCart: inCart[p.id],
-                onTap: () => onPick(p),
-                onInfo: () => onInfo(p),
-              );
-            },
-          ),
-        ),
+        Expanded(child: _view(context, found, atStore, defaultTier, inCart)),
         if (found.length > _shown)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -2522,6 +2511,152 @@ class _ProductGrid extends ConsumerWidget {
           ),
       ],
     );
+  }
+
+  Widget _view(
+    BuildContext context,
+    List<Product> found,
+    Quantity? Function(Product) atStore,
+    String? defaultTier,
+    Map<String, Quantity> inCart,
+  ) {
+    final colors = AmpereColors.of(context);
+    final count = found.length.clamp(0, _shown);
+    switch (view) {
+      // Ligne : la liste avec photo, comme la recherche.
+      case ProductView.list:
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: colors.line),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: ListView.separated(
+              itemCount: count,
+              separatorBuilder: (_, _) =>
+                  Divider(height: 1, color: colors.line),
+              itemBuilder: (_, i) {
+                final p = found[i];
+                return _SearchResultRow(
+                  product: p,
+                  stock: atStore(p),
+                  price: p.salePriceHt(defaultTier),
+                  inCart: inCart[p.id],
+                  onTap: () => onPick(p),
+                  onInfo: () => onInfo(p),
+                );
+              },
+            ),
+          ),
+        );
+      // Carré : tuiles compactes, photo à gauche.
+      case ProductView.square:
+        return GridView.builder(
+          gridDelegate: productGridDelegate(view),
+          itemCount: count,
+          itemBuilder: (context, i) {
+            final p = found[i];
+            return _ProductTile(
+              product: p,
+              stock: atStore(p),
+              price: p.salePriceHt(defaultTier),
+              inCart: inCart[p.id],
+              onTap: () => onPick(p),
+              onInfo: () => onInfo(p),
+            );
+          },
+        );
+      // Grille : grande photo.
+      case ProductView.grid:
+        return GridView.builder(
+          gridDelegate: productGridDelegate(view),
+          itemCount: count,
+          itemBuilder: (context, i) {
+            final p = found[i];
+            final price = p.salePriceHt(defaultTier);
+            final level = atStore(p);
+            final picked = inCart[p.id];
+            final tone = level == null
+                ? colors.ink3
+                : level <= Quantity.zero
+                ? colors.error
+                : level <= p.minThreshold
+                ? colors.warn
+                : colors.ok;
+            return ProductPhotoCard(
+              product: p,
+              onTap: () => onPick(p),
+              highlighted: picked != null,
+              subtitle: p.sku,
+              badge: picked == null
+                  ? null
+                  : Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.accent,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        '× ${formatQuantity(picked)}',
+                        style: AmpereType.label.copyWith(
+                          color: colors.onAccent,
+                        ),
+                      ),
+                    ),
+              action: Material(
+                color: colors.surface.withValues(alpha: 0.85),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: 'Infos produit',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => onInfo(p),
+                  icon: Icon(LucideIcons.info, size: 17, color: colors.ink2),
+                ),
+              ),
+              footer: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      price == null
+                          ? 'Prix non fixé'
+                          : '${formatDA(price)} / ${p.unit.short}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AmpereType.bodyStrong.copyWith(
+                        fontSize: 13,
+                        color: price == null ? colors.error : colors.ink,
+                        fontFeatures: AmpereType.tabular,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: tone,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    level == null
+                        ? ''
+                        : level <= Quantity.zero
+                        ? 'Rupture'
+                        : formatQuantity(level),
+                    style: AmpereType.meta.copyWith(color: tone),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+    }
   }
 }
 
@@ -2584,8 +2719,14 @@ class _ProductTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
-            child: Column(
+            padding: const EdgeInsets.fromLTRB(7, 7, 4, 7),
+            child: Row(
+              children: [
+                // Photo visible sans cliquer (2026-12-30).
+                ProductThumbnail(product: product, size: 56),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
@@ -2690,6 +2831,9 @@ class _ProductTile extends StatelessWidget {
                 ),
               ],
             ),
+                  ),
+                ],
+              ),
           ),
         ),
       ),

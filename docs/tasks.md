@@ -4,6 +4,13 @@
 > Règle stricte : `git pull` + lire ce fichier en entier AVANT de coder. Le mettre à jour + `git push` avant de fermer.
 > **Signer par NOM** (MEDMEDBEN / Ratybox), plus par rôle : on se signait tous les deux « Dev A ».
 
+### Caisse et stock : trois vues (ligne, carré, grille) avec photos — 2026-12-30 (MEDMEDBEN, Claude)
+- Demande MEDMEDBEN du 2026-12-30 : dans la vente puis le stock, choisir entre ligne, carré et grille, et voir la photo de chaque produit sans cliquer.
+- Partagé : `catalog/presentation/product_views.dart` : `ProductView` (list / square / grid), `productViewProvider` (choix gardé sur le poste, clé locale `product_view.vente` / `product_view.stock`), `ProductViewToggle`, `productGridDelegate`, `ProductPhotoCard` (carte à grande photo). `ProductThumbnail.fill` : la vignette remplit sa place (icône neutre si pas de photo).
+- Caisse (poste) : sélecteur à droite des catégories ; ligne = liste de la recherche (photo 48) ; carré (défaut) = tuiles compactes avec photo 56 à gauche ; grille = grande photo, prix, stock, ⓘ en haut à gauche, quantité au panier en haut à droite. Téléphone : inchangé (pas de catalogue, seulement la recherche, déjà avec photos).
+- Stock : sélecteur à droite de la recherche (poste) ou dessous (téléphone) ; ligne (défaut) = tableau avec photo 32 (poste) / cartes actuelles (téléphone) ; carré = tuile photo + quantité colorée ; grille = grande photo, état, quantité. Un appui ouvre la fiche de stock, comme avant.
+- Vérifié : rien compilé ni testé (SDK Flutter absent, pas d'installation). À lancer : `flutter analyze`, `flutter test`.
+
 ### Panneau unique de retour et d'échange ; bon d'échange — 2026-12-30 (MEDMEDBEN, Claude)
 - Demande MEDMEDBEN du 2026-12-30 : un seul grand panneau, simple à remplir, pour le retour ET l'échange, qu'on parte d'un bon ou d'un article seul.
 - App : `return_panel.dart` (`showReturnPanel` / `openReturnPanel`) remplace `sale_return_dialog.dart` et `free_return_dialog.dart` (supprimés) et la recherche de bon de `returns_history.dart`. Étapes : 1 bon d'origine (cherché par n° ou client, facultatif), 2 client (celui du bon, sinon liste ou saisie), 3 articles rendus (lignes du bon avec le rendable, ou articles du catalogue avec prix), 4 articles pris (échange), 5 remboursement / règlement (espèces, ou dette si le bon a un reste dû), motif ; pied fixe avec rendu, pris, différence. Bascule Retour / Échange en tête. Historique : boutons « Nouveau retour » (rouge) et « Nouvel échange » (violet) ; détail d'un bon : « Retour d'articles » et « Échange ».

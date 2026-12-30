@@ -24,6 +24,8 @@ import '../../../ui/widgets/screen_state.dart';
 import '../../auth/data/auth_models.dart';
 import '../../catalog/application/catalog_controller.dart';
 import '../../catalog/data/catalog_models.dart';
+import '../../catalog/presentation/product_photo.dart';
+import '../../catalog/presentation/product_views.dart';
 import '../application/stock_controller.dart';
 import '../data/stock_api.dart';
 import '../data/stock_models.dart';
@@ -333,8 +335,14 @@ class _LevelsSectionState extends ConsumerState<_LevelsSection>
             ),
           ],
         ),
+        // Ligne / Carré / Grille (2026-12-30) ; téléphone : sous la recherche.
+        if (widget.isDesktop) ...[
+          const SizedBox(width: 8),
+          const ProductViewToggle(screen: 'stock', fallback: ProductView.list),
+        ],
       ],
     );
+    final view = productViewOf(ref, 'stock', fallback: ProductView.list);
 
     return stock.when(
       loading: () => const AmpereSkeletonList(rows: 6),
@@ -449,6 +457,15 @@ class _LevelsSectionState extends ConsumerState<_LevelsSection>
                 const SizedBox(height: 10),
                 const StockValueCard(compact: true),
                 searchBar,
+                const SizedBox(height: 8),
+                const Align(
+                  alignment: Alignment.centerRight,
+                  child: ProductViewToggle(
+                    screen: 'stock',
+                    fallback: ProductView.list,
+                    showLabels: false,
+                  ),
+                ),
                 const SizedBox(height: 10),
               ],
               if (actions.isNotEmpty) ...[
@@ -546,6 +563,39 @@ class _LevelsSectionState extends ConsumerState<_LevelsSection>
                         },
                         message: 'Rien à traiter de ce côté : tout va bien.',
                       )
+              else if (view != ProductView.list)
+                // Carré / Grille : la photo de chaque produit (2026-12-30).
+                GridView.builder(
+                  shrinkWrap: true,
+                  primary: false,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  gridDelegate: productGridDelegate(view),
+                  itemCount: shown.length,
+                  itemBuilder: (context, i) {
+                    final p = shown[i];
+                    final level = byProduct[p.id] ?? const ProductStock([]);
+                    void open() => openFormPanel<void>(
+                      context,
+                      _ProductStockPanel(
+                        product: p,
+                        onDeclareLoss: widget.rights.canDeclareLoss
+                            ? () => _declareLoss(context, widget.rights, p)
+                            : null,
+                        onAddStock: widget.rights.canAddStock
+                            ? () => _addStock(context, p)
+                            : null,
+                      ),
+                    );
+                    return view == ProductView.grid
+                        ? _StockPhotoCard(
+                            product: p,
+                            stock: level,
+                            onTap: open,
+                          )
+                        : _StockTile(product: p, stock: level, onTap: open);
+                  },
+                )
               else if (widget.isDesktop)
                 // Poste : un TABLEAU dense, en-têtes une seule fois.
                 _LevelTable(
@@ -650,7 +700,7 @@ class _LevelRow extends StatelessWidget {
       return InkWell(
         onTap: onTap,
         child: Container(
-          height: 42,
+          height: 44,
           padding: const EdgeInsets.only(left: 12, right: 14),
           decoration: BoxDecoration(
             border: Border(
@@ -662,19 +712,32 @@ class _LevelRow extends StatelessWidget {
             children: [
               Expanded(
                 flex: 3,
-                child: Text.rich(
-                  TextSpan(
-                    text: product.name,
-                    style: AmpereType.bodyStrong.copyWith(color: colors.ink),
-                    children: [
-                      TextSpan(
-                        text: '   ${product.sku}',
-                        style: AmpereType.meta.copyWith(color: colors.ink3),
+                child: Row(
+                  children: [
+                    // Photo visible sans cliquer (2026-12-30).
+                    ProductThumbnail(product: product, size: 32),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          text: product.name,
+                          style: AmpereType.bodyStrong.copyWith(
+                            color: colors.ink,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: '   ${product.sku}',
+                              style: AmpereType.meta.copyWith(
+                                color: colors.ink3,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),
@@ -811,6 +874,166 @@ class _LevelRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Couleur de la quantité selon l'état (rupture, faible, en stock).
+Color _stockTone(AmpereColors colors, Product p, ProductStock stock) =>
+    switch (stockStateOf(stock.total, p.minThreshold)) {
+      StockState.out => colors.error,
+      StockState.low => colors.warn,
+      StockState.inStock => colors.ok,
+    };
+
+/// Vue « carré » du stock : tuile compacte, photo à gauche.
+class _StockTile extends StatelessWidget {
+  const _StockTile({
+    required this.product,
+    required this.stock,
+    required this.onTap,
+  });
+
+  final Product product;
+  final ProductStock stock;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AmpereColors.of(context);
+    final tone = _stockTone(colors, product, stock);
+    final out = stockStateOf(stock.total, product.minThreshold);
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: out == StockState.inStock
+              ? colors.line
+              : tone.withValues(alpha: 0.55),
+          width: out == StockState.inStock ? 1 : 1.4,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(7),
+          child: Row(
+            children: [
+              ProductThumbnail(product: product, size: 56),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AmpereType.bodyStrong.copyWith(
+                          color: colors.ink,
+                          fontSize: 13,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: tone,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            out == StockState.out
+                                ? 'Rupture'
+                                : '${formatQuantity(stock.total)} '
+                                      '${product.unit.short}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AmpereType.bodyStrong.copyWith(
+                              fontSize: 13,
+                              color: out == StockState.inStock
+                                  ? colors.ink
+                                  : tone,
+                              fontFeatures: AmpereType.tabular,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Vue « grille » du stock : grande photo, état et quantité dessous.
+class _StockPhotoCard extends StatelessWidget {
+  const _StockPhotoCard({
+    required this.product,
+    required this.stock,
+    required this.onTap,
+  });
+
+  final Product product;
+  final ProductStock stock;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AmpereColors.of(context);
+    final tone = _stockTone(colors, product, stock);
+    final state = stockStateOf(stock.total, product.minThreshold);
+    return ProductPhotoCard(
+      product: product,
+      onTap: onTap,
+      subtitle: product.sku,
+      borderColor: state == StockState.inStock
+          ? null
+          : tone.withValues(alpha: 0.6),
+      footer: Row(
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              switch (state) {
+                StockState.out => 'Rupture',
+                StockState.low => 'Stock faible',
+                StockState.inStock => 'En stock',
+              },
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AmpereType.meta.copyWith(color: tone),
+            ),
+          ),
+          Text(
+            '${formatQuantity(stock.total)} ${product.unit.short}',
+            style: AmpereType.bodyStrong.copyWith(
+              fontSize: 13,
+              color: state == StockState.inStock ? colors.ink : tone,
+              fontFeatures: AmpereType.tabular,
+            ),
+          ),
+        ],
       ),
     );
   }
