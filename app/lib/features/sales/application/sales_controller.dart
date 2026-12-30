@@ -869,6 +869,75 @@ class SalesActions {
     }
   }
 
+  /// ÉCHANGE (2026-12-30) : articles rendus (lignes d'un bon, ou articles
+  /// sans bon) et articles pris, en UNE transaction serveur ; le client paie
+  /// ou reçoit la différence. `taken` : prix saisi seulement s'il a changé.
+  Future<ExchangeResult> exchange({
+    String? saleId,
+    Map<String, Quantity> saleLines = const {},
+    List<({String productId, Quantity quantity, int unitPrice})> freeLines =
+        const [],
+    required List<({String productId, Quantity quantity, int? unitPriceHt})>
+    taken,
+    required String refundMethod,
+    required String reason,
+    String? customerId,
+    String? customerName,
+    String? customerPhone,
+  }) async {
+    final id = _ref.read(uuidProvider).v7();
+    try {
+      return await runMoneyMutation(
+        _ref,
+        'exchange:$id',
+        (key) => _api.createExchange({
+          'id': id,
+          'clientMutationId': key,
+          'saleId': ?saleId,
+          if (saleId != null)
+            'saleLines': [
+              for (final e in saleLines.entries)
+                {'saleLineId': e.key, 'quantity': quantityToJson(e.value)},
+            ]
+          else
+            'freeLines': [
+              for (final l in freeLines)
+                {
+                  'productId': l.productId,
+                  'quantity': quantityToJson(l.quantity),
+                  'unitPrice': l.unitPrice,
+                },
+            ],
+          'takenLines': [
+            for (final l in taken)
+              {
+                'productId': l.productId,
+                'quantity': quantityToJson(l.quantity),
+                if (l.unitPriceHt != null) ...{
+                  'unitPriceHt': l.unitPriceHt,
+                  'priceEdited': true,
+                },
+              },
+          ],
+          'refundMethod': refundMethod,
+          if (reason.isNotEmpty) 'reason': reason,
+          if (saleId == null) 'customerId': ?customerId,
+          if (saleId == null && customerId == null && customerName != null)
+            'customerName': customerName,
+          if (saleId == null && customerId == null && customerPhone != null)
+            'customerPhone': customerPhone,
+        }),
+      );
+    } finally {
+      _ref
+        ..invalidate(salesHistoryProvider)
+        ..invalidate(mySalesProvider)
+        ..invalidate(currentCashSessionProvider)
+        ..invalidate(stockByProductProvider)
+        ..invalidate(customerSearchProvider);
+    }
+  }
+
   /// Suppression d'un bon (ADMIN, toute date) : tout est contre-passé.
   Future<int> deleteSale(String saleId) async {
     try {

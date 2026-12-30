@@ -125,6 +125,10 @@ abstract class Sale with _$Sale {
 
     /// Nombre de modifications du bon (chacune est une ligne à part).
     @Default(0) int editCount,
+
+    /// Vente des articles pris dans un ÉCHANGE (2026-12-30) : montrée avec
+    /// son retour, pas comme une vente à part.
+    String? exchangeReturnId,
   }) = _Sale;
 
   factory Sale.fromJson(Map<String, dynamic> json) => _$SaleFromJson(json);
@@ -246,6 +250,9 @@ abstract class SaleReturn with _$SaleReturn {
     // Retour annulé par l'admin (2026-12-19) : il ne compte plus.
     DateTime? cancelledAt,
     required List<SaleReturnLine> lines,
+
+    /// Échange (2026-12-30) : la vente des articles pris.
+    String? exchangeSaleId,
   }) = _SaleReturn;
 
   factory SaleReturn.fromJson(Map<String, dynamic> json) =>
@@ -264,4 +271,17 @@ abstract class SaleReturnLine with _$SaleReturnLine {
 
   factory SaleReturnLine.fromJson(Map<String, dynamic> json) =>
       _$SaleReturnLineFromJson(json);
+}
+
+/// Résultat d'un ÉCHANGE (`POST /sales/exchanges`, 2026-12-30) : le retour, la
+/// vente des articles pris et la différence (positive : le client paie).
+class ExchangeResult {
+  ExchangeResult.fromJson(Map<String, dynamic> j)
+    : saleReturn = SaleReturn.fromJson(j['return'] as Map<String, dynamic>),
+      sale = Sale.fromJson(j['sale'] as Map<String, dynamic>),
+      differenceTtc = j['differenceTtc'] as int;
+
+  final SaleReturn saleReturn;
+  final Sale sale;
+  final int differenceTtc;
 }

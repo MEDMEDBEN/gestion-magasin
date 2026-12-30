@@ -146,6 +146,9 @@ export interface A4Document {
   totalTtc: number;
   /// Libellé du total ; défaut : « TOTAL À PAYER » (« TOTAL TTC » avec TVA).
   totalLabel?: string;
+  /// Montant écrit en lettres ; défaut : le total (bon d'échange : la
+  /// différence, sans signe).
+  wordsAmount?: number;
   /// Remise sur toute la facture (déjà comprise dans les lignes).
   discount?: number;
   /// Montants imprimés sous le total (payé, reste…).
@@ -247,7 +250,7 @@ export function renderA4Document(input: A4Document): Promise<Buffer> {
     columns,
     rows,
     totals,
-    amountInWords: input.totalTtc,
+    amountInWords: input.wordsAmount ?? input.totalTtc,
     wordsSubject: input.wordsSubject,
     notes: input.footer ? [input.footer] : [],
     signatures: input.signatures,

@@ -21,7 +21,7 @@ import {
 import { DayPeriodQueryDto } from '../../common/dto/day-period.dto';
 import { ClientMutationId } from '../../common/idempotency';
 import { ClientGeneratedId, IsCanonicalUuid } from '../../common/validation';
-import { MAX_MONEY } from './sale.dto';
+import { CreateSaleLineDto, MAX_MONEY, SaleDto } from './sale.dto';
 
 /// Texte saisi : espaces retirés, vide → absent.
 const trimOrUndefined = ({ value }: { value: unknown }) =>
@@ -182,6 +182,11 @@ export class SaleReturnDto {
   customerId!: string | null;
   @ApiProperty({ nullable: true }) customerName!: string | null;
   @ApiProperty({ nullable: true }) customerPhone!: string | null;
+  @ApiProperty({
+    nullable: true,
+    description: 'Échange : la vente des articles pris (2026-12-30).',
+  })
+  exchangeSaleId!: string | null;
   @ApiProperty({ type: [SaleReturnLineDto] }) lines!: SaleReturnLineDto[];
 }
 
@@ -200,6 +205,17 @@ export class SaleReturnHistoryQueryDto extends IntersectionType(
 export class SaleReturnHistoryLineDto extends SaleReturnLineDto {
   @ApiProperty() productName!: string;
   @ApiProperty() unit!: string;
+}
+
+/// Une ligne d'une modification de bon : écart signé du produit.
+export class SaleEditHistoryLineDto {
+  @ApiProperty() productId!: string;
+  @ApiProperty() productName!: string;
+  @ApiProperty() unit!: string;
+  @ApiProperty({ example: '-1.000', description: 'Écart de quantité (signé).' })
+  quantityDelta!: string;
+  @ApiProperty({ description: 'Écart de montant TTC (centimes, signé).' })
+  amountTtcDelta!: number;
 }
 
 /// Un retour de l'historique : le retour, sa vente, son client, son auteur.
@@ -226,17 +242,16 @@ export class SaleReturnHistoryDto {
   @ApiProperty({ nullable: true }) cancelledAt!: Date | null;
   @ApiProperty({ type: [SaleReturnHistoryLineDto] })
   lines!: SaleReturnHistoryLineDto[];
-}
-
-/// Une ligne d'une modification de bon : écart signé du produit.
-export class SaleEditHistoryLineDto {
-  @ApiProperty() productId!: string;
-  @ApiProperty() productName!: string;
-  @ApiProperty() unit!: string;
-  @ApiProperty({ example: '-1.000', description: 'Écart de quantité (signé).' })
-  quantityDelta!: string;
-  @ApiProperty({ description: 'Écart de montant TTC (centimes, signé).' })
-  amountTtcDelta!: number;
+  @ApiProperty({
+    nullable: true,
+    description: 'Échange : la vente des articles pris (2026-12-30).',
+  })
+  exchangeSaleId!: string | null;
+  @ApiProperty({ nullable: true }) exchangeSaleNumber!: string | null;
+  @ApiProperty({ description: 'Échange : total TTC des articles pris.' })
+  exchangeTotalTtc!: number;
+  @ApiProperty({ type: [SaleEditHistoryLineDto] })
+  exchangeLines!: SaleEditHistoryLineDto[];
 }
 
 /// MODIFICATION d'un bon dans l'historique (décision MEDMEDBEN du 2026-12-30) :
@@ -259,4 +274,99 @@ export class SaleEditHistoryDto {
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: [SaleEditHistoryLineDto] })
   lines!: SaleEditHistoryLineDto[];
+}
+
+/// ÉCHANGE (décision MEDMEDBEN du 2026-12-30), une seule transaction : des
+/// articles reviennent (lignes d'un bon, ou articles seuls) et d'autres partent
+/// (une vente). Le client paie ou reçoit la DIFFÉRENCE.
+export class CreateExchangeDto {
+  @ApiProperty({ description: 'UUID du retour, généré par le client.' })
+  @ClientGeneratedId()
+  id!: string;
+
+  @ClientMutationId()
+  clientMutationId!: string;
+
+  @ApiPropertyOptional({ description: 'Bon d’origine ; absent : sans bon.' })
+  @IsOptional()
+  @IsCanonicalUuid()
+  saleId?: string;
+
+  @ApiPropertyOptional({
+    type: [SaleReturnLineInputDto],
+    description: 'Lignes rendues du bon (avec `saleId`).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => SaleReturnLineInputDto)
+  saleLines?: SaleReturnLineInputDto[];
+
+  @ApiPropertyOptional({
+    type: [FreeReturnLineInputDto],
+    description: 'Articles rendus sans bon (sans `saleId`).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => FreeReturnLineInputDto)
+  freeLines?: FreeReturnLineInputDto[];
+
+  @ApiProperty({
+    type: [CreateSaleLineDto],
+    description: 'Articles pris à la place.',
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => CreateSaleLineDto)
+  takenLines!: CreateSaleLineDto[];
+
+  @ApiPropertyOptional({
+    enum: REFUND_METHODS,
+    description:
+      'ESPECES (défaut) : la différence passe par la caisse ; DETTE : le rendu ' +
+      'baisse le reste dû du bon et les articles pris restent à payer.',
+  })
+  @IsOptional()
+  @IsIn(REFUND_METHODS)
+  refundMethod?: (typeof REFUND_METHODS)[number];
+
+  @ApiPropertyOptional()
+  @Transform(trimOrUndefined)
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string;
+
+  @ApiPropertyOptional({ description: 'Client choisi dans la liste (sans bon).' })
+  @IsOptional()
+  @IsCanonicalUuid()
+  customerId?: string;
+
+  @ApiPropertyOptional({ description: 'Nom saisi (sans bon, hors liste).' })
+  @Transform(trimOrUndefined)
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  customerName?: string;
+
+  @ApiPropertyOptional({ description: 'Téléphone saisi (sans bon, hors liste).' })
+  @Transform(trimOrUndefined)
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  customerPhone?: string;
+}
+
+/// Résultat d'un échange : le retour, la vente, et la différence (positive :
+/// le client paie ; négative : on lui rend).
+export class ExchangeDto {
+  @ApiProperty({ type: SaleReturnDto }) return!: SaleReturnDto;
+  @ApiProperty({ type: SaleDto }) sale!: SaleDto;
+  @ApiProperty({ description: 'Pris − rendu, centimes TTC.' })
+  differenceTtc!: number;
 }

@@ -751,8 +751,10 @@ model Sale {
   lines         SaleLine[]
   payments      CustomerPayment[]
   cashMovements CashMovement[]
-  returns       SaleReturn[]
+  returns       SaleReturn[]     @relation("SaleReturns")
   edits         SaleEdit[]
+  /// Vente créée par un ÉCHANGE (2026-12-30) : le retour qui l'accompagne.
+  exchangeReturn SaleReturn?     @relation("ExchangeSale")
 
   @@index([customerId])
   @@index([userId])
@@ -1528,7 +1530,11 @@ model SaleReturn {
   /// compte au jour du retour (décision MEDMEDBEN du 2026-12-30).
   purchasedAt      DateTime?
 
-  sale          Sale?            @relation(fields: [saleId], references: [id])
+  sale          Sale?            @relation("SaleReturns", fields: [saleId], references: [id])
+  /// ÉCHANGE (décision MEDMEDBEN du 2026-12-30) : la vente des articles pris
+  /// à la place, faite dans la même transaction que ce retour.
+  exchangeSaleId String?         @unique @db.Uuid
+  exchangeSale  Sale?            @relation("ExchangeSale", fields: [exchangeSaleId], references: [id])
   customer      Customer?        @relation(fields: [customerId], references: [id])
   user          User             @relation(fields: [userId], references: [id])
   location      Location         @relation(fields: [locationId], references: [id])

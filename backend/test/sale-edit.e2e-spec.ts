@@ -748,4 +748,75 @@ describe('Modification de bon (e2e)', () => {
     );
     expect(todayDash.revenueTtc).toBe(dash.sales.revenueTtc);
   });
+  it('échange sur un bon et sans bon : une transaction, différence à la caisse, bon d’échange', async () => {
+    const day = today();
+    const start = await reportOf(day);
+    const { sale, productId, lineId } = await sell();
+    const other = await product();
+    const before = await drawer();
+    const body = {
+      id: randomUUID(),
+      clientMutationId: randomUUID(),
+      saleId: sale.id,
+      saleLines: [{ saleLineId: lineId, quantity: '1' }],
+      takenLines: [{ productId: other, quantity: '2' }],
+    };
+    const res = await as(tokens.admin)
+      .post('/api/sales/exchanges')
+      .send(body)
+      .expect(201);
+    // Rendu 1 450,00, pris 2 × 1 450,00 : le client paie 1 450,00.
+    expect(res.body.return.totalTtc).toBe(145000);
+    expect(res.body.sale.totalTtc).toBe(290000);
+    expect(res.body.differenceTtc).toBe(145000);
+    expect(res.body.return.exchangeSaleId).toBe(res.body.sale.id);
+    expect(res.body.sale.exchangeReturnId).toBe(res.body.return.id);
+    // Rejoué : aucun double effet.
+    await as(tokens.admin).post('/api/sales/exchanges').send(body).expect(201);
+    expect(await drawer()).toBe(before + 145000);
+    expect(await stockOf(productId)).toBe('8.000');
+    expect(await stockOf(other)).toBe('8.000');
+    // CA du jour : vente 4 350 + échange (2 900 − 1 450).
+    expect((await reportOf(day)).revenueTtc).toBe(
+      start.revenueTtc + 435000 + 145000,
+    );
+    const hist = (
+      await as(tokens.admin)
+        .get('/api/sales/returns')
+        .query({ from: day, to: day })
+        .expect(200)
+    ).body.find((r: { id: string }) => r.id === body.id);
+    expect(hist.exchangeTotalTtc).toBe(290000);
+    expect(hist.exchangeLines).toHaveLength(1);
+    await as(tokens.admin)
+      .get(`/api/sales/returns/${body.id}/pdf`)
+      .expect(200);
+
+    // Sans bon : rendu 3 000,00, pris 1 × 1 450,00 → 1 550,00 rendus.
+    const free = await product();
+    const before2 = await drawer();
+    const res2 = await as(tokens.admin)
+      .post('/api/sales/exchanges')
+      .send({
+        id: randomUUID(),
+        clientMutationId: randomUUID(),
+        freeLines: [{ productId: free, quantity: '1', unitPrice: 300000 }],
+        takenLines: [{ productId: other, quantity: '1' }],
+        customerName: 'Client échange',
+      })
+      .expect(201);
+    expect(res2.body.differenceTtc).toBe(-155000);
+    expect(await drawer()).toBe(before2 - 155000);
+    expect(await stockOf(free)).toBe('11.000');
+
+    // Rien à rendre : refusé.
+    await as(tokens.admin)
+      .post('/api/sales/exchanges')
+      .send({
+        id: randomUUID(),
+        clientMutationId: randomUUID(),
+        takenLines: [{ productId: other, quantity: '1' }],
+      })
+      .expect(422);
+  });
 });

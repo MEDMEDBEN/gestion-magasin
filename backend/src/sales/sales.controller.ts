@@ -56,7 +56,9 @@ import {
   CreateSaleReturnDto,
   SaleReturnDto,
   SaleReturnHistoryDto,
+  CreateExchangeDto,
   CreateFreeReturnDto,
+  ExchangeDto,
   SaleEditHistoryDto,
   SaleReturnHistoryQueryDto,
 } from './dto/sale-return.dto';
@@ -177,6 +179,24 @@ export class SalesController {
     @Ip() ip: string,
   ): Promise<SaleReturnDto> {
     return this.returns.createFree(dto, user, {
+      userId: user.id,
+      ipAddress: ip,
+    });
+  }
+
+  /// ÉCHANGE (décision MEDMEDBEN du 2026-12-30) : articles rendus (d'un bon ou
+  /// sans bon) + articles pris, une transaction ; mêmes droits qu'un retour.
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
+  @Post('exchanges')
+  @ApiOperation({ summary: 'Échange (retour + vente des articles pris)' })
+  @ApiCreatedResponse({ type: ExchangeDto })
+  createExchange(
+    @Body() dto: CreateExchangeDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+  ): Promise<ExchangeDto> {
+    return this.returns.exchange(dto, user, {
       userId: user.id,
       ipAddress: ip,
     });

@@ -12,9 +12,8 @@ import '../../../ui/widgets/period_filter.dart';
 import '../application/sales_controller.dart';
 import '../data/sales_api.dart';
 import '../data/sales_models.dart';
-import 'free_return_dialog.dart';
 import 'history_colors.dart';
-import 'sale_return_dialog.dart';
+import 'return_panel.dart';
 
 /// Un retour de l'historique (`GET /sales/returns`). Montants en CENTIMES.
 class ReturnRecord {
@@ -45,6 +44,16 @@ class ReturnRecord {
             quantity: l['quantity'] as String,
             total: l['lineTotalTtc'] as int,
           ),
+      ],
+      exchangeSaleRef = j['exchangeSaleNumber'] as String?,
+      exchangeTotalTtc = j['exchangeTotalTtc'] as int? ?? 0,
+      exchangeLines = [
+        for (final l in (j['exchangeLines'] as List?) ?? const [])
+          (
+            name: (l as Map)['productName'] as String,
+            quantity: l['quantityDelta'] as String,
+            total: l['amountTtcDelta'] as int,
+          ),
       ];
 
   final String id;
@@ -72,6 +81,15 @@ class ReturnRecord {
   /// Retour annulé par l'admin (2026-12-19) : il ne compte plus.
   final DateTime? cancelledAt;
   final List<({String name, String quantity, int total})> lines;
+
+  /// ÉCHANGE (2026-12-30) : la vente des articles pris, son total, ses lignes.
+  final String? exchangeSaleRef;
+  final int exchangeTotalTtc;
+  final List<({String name, String quantity, int total})> exchangeLines;
+  bool get isExchange => exchangeSaleRef != null;
+
+  /// Pris − rendu : positif, le client a payé ; négatif, on lui a rendu.
+  int get differenceTtc => exchangeTotalTtc - totalTtc;
 
   String get label => creditNoteNumber ?? number;
   bool get cancelled => cancelledAt != null;
@@ -149,7 +167,8 @@ Future<void> cancelReturnRecord(
       title: Text('Annuler le retour ${r.label} ?'),
       content: Text(
         'Les articles ressortent du stock et $money. '
-        'Le retour reste dans l’historique, marqué annulé.',
+        'Le retour reste dans l’historique, marqué annulé.'
+        '${r.isExchange ? ' La vente des articles pris (bon ${r.exchangeSaleRef}) reste : annulez-la à part si besoin.' : ''}',
       ),
       actions: [
         TextButton(
@@ -176,24 +195,17 @@ Future<void> cancelReturnRecord(
   }
 }
 
-/// « Nouveau retour » (ADMIN) depuis l'historique des ventes.
-Future<void> newSaleReturn(BuildContext context, WidgetRef ref) async {
-  final done = await startSaleReturn(context, ref);
-  if (done == null || !context.mounted) return;
-  ref.invalidate(returnsHistoryProvider);
-  ref.invalidate(salesHistoryProvider);
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        'Retour ${done.creditNoteNumber ?? done.number} enregistré — '
-        '${formatDA(done.totalTtc)}',
-      ),
-      action: SnackBarAction(
-        label: 'Imprimer le bon',
-        onPressed: () => ref.read(salesActionsProvider).printReturn(done),
-      ),
-    ),
-  );
+/// « Nouveau retour » / « Nouvel échange » depuis l'historique des ventes :
+/// le panneau unique (2026-12-30), puis l'historique relu.
+Future<void> newSaleReturn(
+  BuildContext context,
+  WidgetRef ref, {
+  bool exchange = false,
+}) async {
+  await openReturnPanel(context, ref, exchange: exchange);
+  ref
+    ..invalidate(returnsHistoryProvider)
+    ..invalidate(salesHistoryProvider);
 }
 
 /// Un RETOUR dans l'historique des ventes : une action à part, à SON jour,
@@ -216,7 +228,12 @@ class ReturnTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AmpereColors.of(context);
     // Annulé : gris, il ne compte plus.
-    final action = r.cancelled ? HistoryAction.annule : HistoryAction.retour;
+    final action = r.cancelled
+        ? HistoryAction.annule
+        : r.isExchange
+        ? HistoryAction.echange
+        : HistoryAction.retour;
+    String qty(String q) => q.replaceFirst(RegExp(r'\.?0+$'), '');
     final tone = action.color(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
@@ -236,9 +253,8 @@ class ReturnTile extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        r.saleRef == null
-                            ? 'RETOUR ${r.label} · sans bon'
-                            : 'RETOUR ${r.label} · bon ${r.saleRef}',
+                        '${r.isExchange ? 'ÉCHANGE' : 'RETOUR'} ${r.label} · '
+                        '${r.saleRef == null ? 'sans bon' : 'bon ${r.saleRef}'}',
                         overflow: TextOverflow.ellipsis,
                         style: AmpereType.bodyStrong.copyWith(
                           color: colors.ink,
@@ -247,7 +263,11 @@ class ReturnTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      '−${formatDA(r.totalTtc)}',
+                      r.isExchange
+                          ? (r.differenceTtc >= 0
+                                ? '+${formatDA(r.differenceTtc)}'
+                                : '−${formatDA(-r.differenceTtc)}')
+                          : '−${formatDA(r.totalTtc)}',
                       style: AmpereType.bodyStrong.copyWith(
                         color: tone,
                         decoration: r.cancelled
@@ -262,7 +282,8 @@ class ReturnTile extends StatelessWidget {
                   [
                     formatDateTime(r.createdAt),
                     r.customerName ?? 'Client de passage',
-                    r.cash ? 'remboursé en espèces' : 'déduit de la dette',
+                    if (!r.isExchange)
+                      r.cash ? 'remboursé en espèces' : 'déduit de la dette',
                     r.userName,
                     if (r.saleSoldAt case final at?)
                       'vente du ${formatDate(at)}',
@@ -272,9 +293,24 @@ class ReturnTile extends StatelessWidget {
                 const SizedBox(height: 6),
                 for (final l in r.lines)
                   Text(
-                    '${l.quantity.replaceFirst(RegExp(r'\.?0+$'), '')} × '
+                    '${r.isExchange ? 'Rendu −' : ''}${qty(l.quantity)} × '
                     '${l.name} — ${formatDA(l.total)}',
                     style: AmpereType.meta.copyWith(color: colors.ink2),
+                  ),
+                for (final l in r.exchangeLines)
+                  Text(
+                    'Pris +${qty(l.quantity)} × ${l.name} — '
+                    '${formatDA(l.total)}',
+                    style: AmpereType.meta.copyWith(color: colors.ink2),
+                  ),
+                if (r.isExchange)
+                  Text(
+                    r.differenceTtc >= 0
+                        ? 'Le client a payé ${formatDA(r.differenceTtc)} · '
+                              'nouveau bon ${r.exchangeSaleRef}'
+                        : 'Rendu au client ${formatDA(-r.differenceTtc)} · '
+                              'nouveau bon ${r.exchangeSaleRef}',
+                    style: AmpereType.meta.copyWith(color: colors.ink3),
                   ),
                 if (r.reason.trim().isNotEmpty)
                   Text(
@@ -293,7 +329,9 @@ class ReturnTile extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Imprimer le bon de retour',
+            tooltip: r.isExchange
+                ? 'Imprimer le bon d’échange'
+                : 'Imprimer le bon de retour',
             onPressed: onPrint,
             icon: const Icon(LucideIcons.printer, size: 18),
           ),
@@ -305,160 +343,6 @@ class ReturnTile extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-/// « Nouveau retour » : retrouver la vente (n° ou client), puis le retour
-/// habituel (quantités au plus ce qui reste, remboursement ou dette).
-Future<SaleReturn?> startSaleReturn(BuildContext context, WidgetRef ref) async {
-  // `false` : « Retour sans bon » choisi dans la recherche.
-  final picked = await showDialog<Object>(
-    context: context,
-    builder: (_) => const _FindSale(),
-  );
-  if (!context.mounted) return null;
-  if (picked == false) return showFreeReturnDialog(context);
-  if (picked is! Sale) return null;
-  final sale = picked;
-  final api = ref.read(salesApiProvider);
-  final previous = await api
-      .saleReturns(sale.id)
-      .catchError((_) => <SaleReturn>[]);
-  if (!context.mounted) return null;
-  final done = await showSaleReturnDialog(
-    context,
-    sale: sale,
-    previous: previous,
-  );
-  if (done != null) {
-    ref.invalidate(salesHistoryProvider);
-    ref.invalidate(currentCashSessionProvider);
-  }
-  return done;
-}
-
-class _FindSale extends ConsumerStatefulWidget {
-  const _FindSale();
-
-  @override
-  ConsumerState<_FindSale> createState() => _FindSaleState();
-}
-
-class _FindSaleState extends ConsumerState<_FindSale> {
-  List<Sale>? _found;
-  bool _busy = false;
-  String? _error;
-
-  Future<void> _find(String q) async {
-    if (q.trim().isEmpty) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final page = await ref
-          .read(salesApiProvider)
-          .sales(q: q.trim(), limit: 8);
-      if (mounted) {
-        setState(
-          () => _found = page.data.where((s) => s.status != 'ANNULEE').toList(),
-        );
-      }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.userMessage);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AmpereColors.of(context);
-    final found = _found;
-    return AlertDialog(
-      title: const Text('Nouveau retour'),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Quelle vente le client rapporte-t-il ? Tapez le n° du ticket, '
-              'de la facture, ou le nom du client, puis Entrée.',
-              style: AmpereType.meta.copyWith(color: colors.ink3),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              autofocus: true,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: 'FA-2026-… ou nom du client',
-                suffixIcon: _busy
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      )
-                    : null,
-              ),
-              onSubmitted: _find,
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: TextStyle(color: colors.error)),
-              ),
-            if (found != null) ...[
-              const SizedBox(height: 10),
-              if (found.isEmpty)
-                Text(
-                  'Aucune vente trouvée.',
-                  style: AmpereType.meta.copyWith(color: colors.ink3),
-                )
-              else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 320),
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final s in found)
-                        ListTile(
-                          dense: true,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          title: Text(s.invoiceNumber ?? s.number),
-                          subtitle: Text(
-                            '${formatDateTime(s.soldAt)} · '
-                            '${s.customerName ?? 'Client de passage'}',
-                          ),
-                          trailing: Text(formatDA(s.totalTtc)),
-                          onTap: () => Navigator.of(context).pop(s),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        // Rien à retrouver : retour libre (2026-12-08).
-        OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).pop(false),
-          icon: const Icon(LucideIcons.packageOpen, size: 18),
-          label: const Text('Retour sans bon'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annuler'),
-        ),
-      ],
     );
   }
 }

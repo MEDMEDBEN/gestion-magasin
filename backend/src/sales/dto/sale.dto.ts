@@ -293,6 +293,12 @@ export class SaleDto {
   originalTotalTtc!: number;
   @ApiProperty({ description: 'Nombre de modifications du bon.' })
   editCount!: number;
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Vente des articles pris dans un ÉCHANGE : le retour qui l’accompagne.',
+  })
+  exchangeReturnId!: string | null;
   @ApiProperty({ nullable: true, description: 'Dernière modification du bon.' })
   editedAt!: Date | null;
   @ApiProperty({

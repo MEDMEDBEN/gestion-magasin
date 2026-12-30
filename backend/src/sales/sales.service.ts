@@ -60,6 +60,8 @@ const SALE_INCLUDE = {
   user: { select: { fullName: true } },
   // Modifications (2026-12-30) : écarts comptés à leur propre jour.
   edits: { select: { totalTtcDelta: true } },
+  // Vente née d'un ÉCHANGE (2026-12-30) : montrée avec son retour.
+  exchangeReturn: { select: { id: true, cancelledAt: true } },
 } as const;
 
 /// Tris autorisés (liste blanche, CONVENTIONS.md).
@@ -464,7 +466,7 @@ export class SalesService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 300,
     });
-    return rows.map((e) => {
+    return rows.map((e): SaleEditHistoryDto => {
       const plus = e.lines.some((l) => l.quantityDelta.isPositive());
       const minus = e.lines.some((l) => l.quantityDelta.isNegative());
       return {
@@ -1881,6 +1883,10 @@ export class SalesService {
         sale.totalTtc -
         sale.edits.reduce((sum, e) => sum + e.totalTtcDelta, 0),
       editCount: sale.edits.length,
+      exchangeReturnId:
+        sale.exchangeReturn && !sale.exchangeReturn.cancelledAt
+          ? sale.exchangeReturn.id
+          : null,
       editedAt: sale.editedAt,
       editableUntil: new Date(sale.soldAt.getTime() + SALE_EDIT_WINDOW_MS),
     };

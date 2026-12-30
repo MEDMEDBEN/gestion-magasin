@@ -148,6 +148,10 @@ class SalesApi {
   Future<SaleReturn> createFreeReturn(Map<String, dynamic> body) =>
       _post('/sales/returns', body, SaleReturn.fromJson);
 
+  /// Échange (2026-12-30) : articles rendus + articles pris, une transaction.
+  Future<ExchangeResult> createExchange(Map<String, dynamic> body) =>
+      _post('/sales/exchanges', body, ExchangeResult.fromJson);
+
   /// Suppression d'un bon (ADMIN) : renvoie l'argent rendu, en centimes.
   Future<int> deleteSale(String saleId) => guardApi(() async {
     final response = await _dio.delete<Map<String, dynamic>>('/sales/$saleId');

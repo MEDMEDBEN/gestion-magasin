@@ -24,7 +24,7 @@ import 'contact_card.dart';
 import 'edits_history.dart';
 import 'history_colors.dart';
 import 'returns_history.dart';
-import 'sale_return_dialog.dart';
+import 'return_panel.dart';
 import 'sales_screen.dart';
 
 /// Historique des ventes (spec §8, P1 bis n°21d) : retrouver une vente passée,
@@ -104,15 +104,25 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                   value: _period,
                   onChanged: (p) => setState(() => _period = p),
                 ),
-              if (widget.rights.canReturn)
+              if (widget.rights.canReturn) ...[
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AmpereColors.of(context).info,
+                    backgroundColor: HistoryAction.retour.color(context),
                   ),
                   onPressed: () => newSaleReturn(context, ref),
                   icon: const Icon(LucideIcons.undo2, size: 18),
                   label: const Text('Nouveau retour'),
                 ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: HistoryAction.echange.color(context),
+                  ),
+                  onPressed: () =>
+                      newSaleReturn(context, ref, exchange: true),
+                  icon: const Icon(LucideIcons.arrowLeftRight, size: 18),
+                  label: const Text('Nouvel échange'),
+                ),
+              ],
             ],
           ),
         ),
@@ -276,7 +286,9 @@ List<(String, List<Object>)> _byDay(
   }
 
   final items = <(DateTime, Object)>[
-    for (final s in sales) (s.soldAt, s),
+    // La vente d'un ÉCHANGE est montrée dans la ligne de l'échange.
+    for (final s in sales)
+      if (s.exchangeReturnId == null) (s.soldAt, s),
     for (final r in returns) (r.revenueAt, r),
     for (final e in edits) (e.createdAt, e),
   ]..sort((a, b) => b.$1.compareTo(a.$1));
@@ -491,16 +503,17 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
     }
   }, onError: (_) {});
 
-  /// Retour d'articles (ADMIN, P1 bis n°21l), puis vente et retours relus.
-  Future<void> _returnItems() async {
-    final previous = await _returns.catchError((_) => <SaleReturn>[]);
-    if (!mounted) return;
-    final done = await showSaleReturnDialog(
+  /// Retour ou échange sur ce bon (panneau unique, 2026-12-30), puis vente
+  /// et retours relus.
+  Future<void> _returnItems({bool exchange = false}) async {
+    final result = await showReturnPanel(
       context,
       sale: _sale,
-      previous: previous,
+      exchange: exchange,
     );
-    if (done == null || !mounted) return;
+    if (result == null || !mounted) return;
+    final done = result.saleReturn;
+    ref.invalidate(returnsHistoryProvider);
     final api = ref.read(salesApiProvider);
     final fresh = await api.sale(_sale.id).catchError((_) => _sale);
     if (!mounted) return;
@@ -512,8 +525,14 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Retour ${done.creditNoteNumber ?? done.number} enregistré — '
-          '${formatDA(done.totalTtc)}',
+          result.exchangeSale == null
+              ? 'Retour ${done.creditNoteNumber ?? done.number} enregistré — '
+                    '${formatDA(done.totalTtc)}'
+              : result.differenceTtc >= 0
+              ? 'Échange ${done.number} enregistré — le client paie '
+                    '${formatDA(result.differenceTtc)}'
+              : 'Échange ${done.number} enregistré — '
+                    '${formatDA(-result.differenceTtc)} rendus au client',
         ),
         action: SnackBarAction(
           label: 'Imprimer le bon',
@@ -951,10 +970,17 @@ class _SaleDetailDialogState extends ConsumerState<_SaleDetailDialog> {
         // annulation, orange modification, vert impression.
         if (widget.rights.canReturn && !cancelled)
           _ColoredAction(
-            color: colors.info,
+            color: HistoryAction.retour.color(context),
             icon: LucideIcons.undo2,
             label: 'Retour d’articles',
             onPressed: _busy ? null : _returnItems,
+          ),
+        if (widget.rights.canReturn && !cancelled)
+          _ColoredAction(
+            color: HistoryAction.echange.color(context),
+            icon: LucideIcons.arrowLeftRight,
+            label: 'Échange',
+            onPressed: _busy ? null : () => _returnItems(exchange: true),
           ),
         // Miroir des gardes serveur : annulation ADMIN + sale.cancel ; une
         // vente facturée ne s'annule pas (elle passe par un avoir).
