@@ -117,6 +117,14 @@ abstract class Sale with _$Sale {
 
     /// Montant déjà retourné sur ce bon (avoirs).
     @Default(0) int returnedTtc,
+
+    /// Montant du bon LE JOUR DE LA VENTE, sans les modifications faites
+    /// ensuite, qui comptent à leur propre jour (2026-12-30). `null` : serveur
+    /// d'avant, prendre `totalTtc`.
+    int? originalTotalTtc,
+
+    /// Nombre de modifications du bon (chacune est une ligne à part).
+    @Default(0) int editCount,
   }) = _Sale;
 
   factory Sale.fromJson(Map<String, dynamic> json) => _$SaleFromJson(json);

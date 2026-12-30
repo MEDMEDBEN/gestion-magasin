@@ -43,6 +43,10 @@ import {
   withCurrentPrint,
 } from '../settings/store-settings';
 import { saleListDocument } from './sales.export';
+import {
+  SaleEditHistoryDto,
+  SaleReturnHistoryQueryDto,
+} from './dto/sale-return.dto';
 import { BusinessReportService } from '../reports/business-report.service';
 
 type Db = Prisma.TransactionClient;
@@ -54,6 +58,8 @@ const SALE_INCLUDE = {
   lines: true,
   customer: { select: { name: true } },
   user: { select: { fullName: true } },
+  // Modifications (2026-12-30) : écarts comptés à leur propre jour.
+  edits: { select: { totalTtcDelta: true } },
 } as const;
 
 /// Tris autorisés (liste blanche, CONVENTIONS.md).
@@ -417,10 +423,85 @@ export class SalesService {
     };
   }
 
+  /// HISTORIQUE DES MODIFICATIONS de bons (décision MEDMEDBEN du 2026-12-30) :
+  /// chacune à SON jour, avec un renvoi vers le bon d'origine ; 300 au plus.
+  /// Le vendeur : celles de SES bons, du jour même (comme ses ventes).
+  async editHistory(
+    query: SaleReturnHistoryQueryDto,
+    user: AuthenticatedUser,
+  ): Promise<SaleEditHistoryDto[]> {
+    const mine = !user.roles.includes(RoleCode.ADMIN);
+    const today = localDate(new Date());
+    const createdAt = mine
+      ? localDayRange(today, today)
+      : localDayRange(query.from, query.to);
+    const rows = await this.prisma.saleEdit.findMany({
+      where: {
+        ...(createdAt && { createdAt }),
+        sale: { deletedAt: null, ...(mine && { userId: user.id }) },
+        ...wordsWhere<Prisma.SaleEditWhereInput>(query.q, (w) => {
+          const like = { contains: w, mode: 'insensitive' as const };
+          return [
+            { sale: { number: like } },
+            { sale: { invoiceNumber: like } },
+            { sale: { customer: { name: like } } },
+            { sale: { customer: { phone: { contains: w } } } },
+          ];
+        }),
+      },
+      include: {
+        lines: { include: { product: { select: { name: true, unit: true } } } },
+        sale: {
+          select: {
+            number: true,
+            invoiceNumber: true,
+            soldAt: true,
+            customer: { select: { name: true } },
+          },
+        },
+        user: { select: { fullName: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 300,
+    });
+    return rows.map((e) => {
+      const plus = e.lines.some((l) => l.quantityDelta.isPositive());
+      const minus = e.lines.some((l) => l.quantityDelta.isNegative());
+      return {
+        id: e.id,
+        saleId: e.saleId,
+        saleNumber: e.sale.number,
+        saleInvoiceNumber: e.sale.invoiceNumber,
+        saleSoldAt: e.sale.soldAt,
+        customerName: e.sale.customer?.name ?? null,
+        userName: e.user.fullName,
+        kind:
+          plus && minus
+            ? 'ECHANGE'
+            : plus
+              ? 'AJOUT'
+              : minus
+                ? 'RETRAIT'
+                : 'PRIX',
+        totalTtcDelta: e.totalTtcDelta,
+        cashDelta: e.cashDelta,
+        createdAt: e.createdAt,
+        lines: e.lines.map((l) => ({
+          productId: l.productId,
+          productName: l.product.name,
+          unit: l.product.unit,
+          quantityDelta: formatQuantity(l.quantityDelta),
+          amountTtcDelta: l.amountTtcDelta,
+        })),
+      };
+    });
+  }
+
   /// Chiffres de l'historique = ceux du rapport des ventes (même cœur) :
   /// ventes validées de la période MOINS les retours faits dans la période
-  /// (sur les ventes du même filtre). Un bon modifié compte pour son montant
-  /// actuel, au jour de sa vente ; un bon annulé ne compte plus.
+  /// (sur les ventes du même filtre). Une modification de bon compte à SON
+  /// jour (2026-12-30), la vente garde son montant du jour ; un bon annulé ne
+  /// compte plus.
   private async summary(
     where: Prisma.SaleWhereInput,
     scope: Prisma.SaleWhereInput,
@@ -433,6 +514,7 @@ export class SalesService {
         this.prisma,
         where,
         BusinessReportService.returnsWhere(soldAt, scope, free),
+        BusinessReportService.editsWhere(soldAt, scope),
       ),
       this.prisma.sale.count({ where: { ...where, status: 'ANNULEE' } }),
       this.prisma.sale.aggregate({
@@ -802,6 +884,75 @@ export class SalesService {
           operationId: id,
           userId: user.id,
           comment: `Modification ${old.number}`,
+        });
+      }
+
+      // La modification est une ACTION À PART (décision MEDMEDBEN du
+      // 2026-12-30) : ses écarts, produit par produit, comptent dans le CA du
+      // jour d'aujourd'hui ; le jour et le montant de la vente ne bougent pas.
+      const sums = (
+        rows: {
+          productId: string;
+          quantity: Prisma.Decimal;
+          lineTotalHt: number;
+          lineTotalTtc: number;
+        }[],
+      ) => {
+        const m = new Map<
+          string,
+          { quantity: Prisma.Decimal; ht: number; ttc: number }
+        >();
+        for (const r of rows) {
+          const cur = m.get(r.productId) ?? {
+            quantity: new Prisma.Decimal(0),
+            ht: 0,
+            ttc: 0,
+          };
+          m.set(r.productId, {
+            quantity: cur.quantity.add(r.quantity),
+            ht: cur.ht + r.lineTotalHt,
+            ttc: cur.ttc + r.lineTotalTtc,
+          });
+        }
+        return m;
+      };
+      const was = sums(old.lines);
+      const now = sums(lines);
+      const editLines = [...new Set([...was.keys(), ...now.keys()])]
+        .sort()
+        .map((productId) => {
+          const a = was.get(productId);
+          const b = now.get(productId);
+          return {
+            productId,
+            quantityDelta: (b?.quantity ?? new Prisma.Decimal(0)).sub(
+              a?.quantity ?? 0,
+            ),
+            amountHtDelta: (b?.ht ?? 0) - (a?.ht ?? 0),
+            amountTtcDelta: (b?.ttc ?? 0) - (a?.ttc ?? 0),
+          };
+        })
+        .filter(
+          (l) =>
+            !l.quantityDelta.isZero() ||
+            l.amountHtDelta !== 0 ||
+            l.amountTtcDelta !== 0,
+        );
+      if (
+        editLines.length ||
+        totalHt !== old.totalHt ||
+        totalTtc !== old.totalTtc
+      ) {
+        await tx.saleEdit.create({
+          data: {
+            saleId: id,
+            userId: user.id,
+            totalHtDelta: totalHt - old.totalHt,
+            totalTaxDelta: totalTax - old.totalTax,
+            totalTtcDelta: totalTtc - old.totalTtc,
+            cashDelta,
+            lines: { create: editLines },
+          },
         });
       }
 
@@ -1724,6 +1875,12 @@ export class SalesService {
       dueDate: sale.dueDate,
       cancelledAt: sale.cancelledAt,
       returnedTtc,
+      // Montant du bon LE JOUR DE LA VENTE : sans les modifications, qui
+      // comptent à leur propre jour (2026-12-30).
+      originalTotalTtc:
+        sale.totalTtc -
+        sale.edits.reduce((sum, e) => sum + e.totalTtcDelta, 0),
+      editCount: sale.edits.length,
       editedAt: sale.editedAt,
       editableUntil: new Date(sale.soldAt.getTime() + SALE_EDIT_WINDOW_MS),
     };

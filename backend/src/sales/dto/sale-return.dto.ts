@@ -98,12 +98,14 @@ export class CreateFreeReturnDto {
   @ClientMutationId()
   clientMutationId!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: '2026-12-01',
-    description: 'Jour d’achat (AAAA-MM-JJ).',
+    description:
+      'Jour d’achat déclaré (AAAA-MM-JJ), pour information : le retour compte au jour du retour.',
   })
+  @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  purchasedAt!: string;
+  purchasedAt?: string;
 
   @ApiProperty({ type: [FreeReturnLineInputDto] })
   @IsArray()
@@ -208,6 +210,11 @@ export class SaleReturnHistoryDto {
   @ApiProperty({ nullable: true }) saleId!: string | null;
   @ApiProperty({ nullable: true }) saleNumber!: string | null;
   @ApiProperty({ nullable: true }) saleInvoiceNumber!: string | null;
+  @ApiProperty({
+    nullable: true,
+    description: 'Jour de la vente d’origine (simple renvoi).',
+  })
+  saleSoldAt!: Date | null;
   @ApiProperty({ nullable: true }) customerName!: string | null;
   @ApiProperty({ nullable: true }) customerPhone!: string | null;
   @ApiProperty() userName!: string;
@@ -219,4 +226,37 @@ export class SaleReturnHistoryDto {
   @ApiProperty({ nullable: true }) cancelledAt!: Date | null;
   @ApiProperty({ type: [SaleReturnHistoryLineDto] })
   lines!: SaleReturnHistoryLineDto[];
+}
+
+/// Une ligne d'une modification de bon : écart signé du produit.
+export class SaleEditHistoryLineDto {
+  @ApiProperty() productId!: string;
+  @ApiProperty() productName!: string;
+  @ApiProperty() unit!: string;
+  @ApiProperty({ example: '-1.000', description: 'Écart de quantité (signé).' })
+  quantityDelta!: string;
+  @ApiProperty({ description: 'Écart de montant TTC (centimes, signé).' })
+  amountTtcDelta!: number;
+}
+
+/// MODIFICATION d'un bon dans l'historique (décision MEDMEDBEN du 2026-12-30) :
+/// une action à part, à son propre jour, avec un renvoi vers le bon d'origine.
+export class SaleEditHistoryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() saleId!: string;
+  @ApiProperty() saleNumber!: string;
+  @ApiProperty({ nullable: true }) saleInvoiceNumber!: string | null;
+  @ApiProperty({ description: 'Jour de la vente d’origine (renvoi).' })
+  saleSoldAt!: Date;
+  @ApiProperty({ nullable: true }) customerName!: string | null;
+  @ApiProperty() userName!: string;
+  @ApiProperty({ enum: ['AJOUT', 'ECHANGE', 'RETRAIT', 'PRIX'] })
+  kind!: 'AJOUT' | 'ECHANGE' | 'RETRAIT' | 'PRIX';
+  @ApiProperty({ description: 'Écart du total TTC (centimes, signé).' })
+  totalTtcDelta!: number;
+  @ApiProperty({ description: 'Espèces reçues (+) ou rendues (−).' })
+  cashDelta!: number;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: [SaleEditHistoryLineDto] })
+  lines!: SaleEditHistoryLineDto[];
 }

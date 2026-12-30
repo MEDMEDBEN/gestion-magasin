@@ -21,6 +21,8 @@ import '../../../ui/navigation.dart';
 import '../../../ui/widgets/ampere_controls.dart';
 import '../../../ui/widgets/amount_dialog.dart';
 import 'contact_card.dart';
+import 'edits_history.dart';
+import 'history_colors.dart';
 import 'returns_history.dart';
 import 'sale_return_dialog.dart';
 import 'sales_screen.dart';
@@ -72,6 +74,9 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
     final returns =
         ref.watch(returnsHistoryProvider((q: _query, period: _period))).value ??
         const <ReturnRecord>[];
+    // Les MODIFICATIONS de bons, chacune à son jour (2026-12-30).
+    final edits =
+        ref.watch(editsHistoryProvider(_filter)).value ?? const <EditRecord>[];
     final margin = widget.margin;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,7 +126,7 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
               message: error is ApiException ? error.userMessage : '$error',
               onRetry: () => ref.invalidate(salesHistoryProvider(_filter)),
             ),
-            data: (page) => page.data.isEmpty && returns.isEmpty
+            data: (page) => page.data.isEmpty && returns.isEmpty && edits.isEmpty
                 ? ScreenStateView(
                     status: ScreenStatus.empty,
                     title: 'Aucune vente',
@@ -146,13 +151,14 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                         ),
                       _summary(page),
                       const SizedBox(height: 14),
-                      _legend(),
+                      const HistoryLegend(),
                       const SizedBox(height: 10),
-                      // Ventes ET retours, regroupés par jour, le plus récent
-                      // d'abord.
+                      // Ventes, retours ET modifications, chacun à SON jour
+                      // (2026-12-30), le plus récent d'abord.
                       for (final (day, items) in _byDay(
                         page.data,
                         returns,
+                        edits,
                       )) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
@@ -193,6 +199,10 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
                                     ? () => cancelReturnRecord(context, ref, r)
                                     : null,
                               ),
+                              final EditRecord e => EditTile(
+                                e: e,
+                                onOpen: () => _openSale(page.data, e.saleId),
+                              ),
                               _ => const SizedBox.shrink(),
                             },
                           ),
@@ -207,39 +217,26 @@ class _SalesHistorySectionState extends ConsumerState<SalesHistorySection> {
 }
 
 extension on _SalesHistorySectionState {
-  /// Ce que veulent dire les couleurs de la liste.
-  Widget _legend() {
-    final colors = AmpereColors.of(context);
-    Widget dot(Color c, String label) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: c.withValues(alpha: 0.25),
-            border: Border.all(color: c, width: 1.5),
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(label, style: AmpereType.meta.copyWith(color: colors.ink2)),
-      ],
-    );
-    return Wrap(
-      spacing: 16,
-      runSpacing: 6,
-      children: [
-        dot(colors.line, 'Vente'),
-        dot(colors.warn, 'Bon modifié'),
-        dot(colors.info, 'Retour'),
-        dot(colors.error, 'Annulée ou retournée'),
-      ],
-    );
+  /// Ouvre le bon d'une modification : celui de la page, sinon relu.
+  Future<void> _openSale(List<Sale> page, String saleId) async {
+    final found = page.where((s) => s.id == saleId).firstOrNull;
+    final Sale sale;
+    try {
+      sale = found ?? await ref.read(salesApiProvider).sale(saleId);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.userMessage)));
+      }
+      return;
+    }
+    if (!mounted) return;
+    await showSaleDetail(context, sale: sale, rights: widget.rights);
   }
 
   /// Chiffres de la période : ceux du RAPPORT des ventes (même calcul
-  /// serveur) — CA net des retours, bons modifiés à leur montant actuel.
+  /// serveur) — chaque vente, retour et modification à SON jour.
   Widget _summary(SalePage page) {
     final colors = AmpereColors.of(context);
     final s = page.summary;
@@ -267,6 +264,7 @@ extension on _SalesHistorySectionState {
 List<(String, List<Object>)> _byDay(
   List<Sale> sales,
   List<ReturnRecord> returns,
+  List<EditRecord> edits,
 ) {
   final now = DateTime.now();
   String label(DateTime at) {
@@ -280,6 +278,7 @@ List<(String, List<Object>)> _byDay(
   final items = <(DateTime, Object)>[
     for (final s in sales) (s.soldAt, s),
     for (final r in returns) (r.revenueAt, r),
+    for (final e in edits) (e.createdAt, e),
   ]..sort((a, b) => b.$1.compareTo(a.$1));
   final groups = <(String, List<Object>)>[];
   for (final (at, item) in items) {
@@ -312,15 +311,11 @@ class _SaleTile extends StatelessWidget {
     final colors = AmpereColors.of(context);
     final cancelled = sale.status == 'ANNULEE';
     final invoice = sale.invoiceNumber != null || sale.type == 'FACTURE';
-    final returned = !cancelled && sale.returnedTtc > 0;
+    // La vente garde SON montant du jour : retours et modifications faits
+    // ensuite sont des lignes à part, à leur propre jour (2026-12-30).
+    final amount = sale.originalTotalTtc ?? sale.totalTtc;
     final (IconData icon, Color tone, String state) = cancelled
         ? (LucideIcons.ban, colors.error, 'Annulée')
-        : returned
-        ? (
-            LucideIcons.undo2,
-            colors.error,
-            'Retour −${formatDA(sale.returnedTtc)}',
-          )
         : sale.remainingAmount > 0
         ? (
             invoice ? LucideIcons.fileText : LucideIcons.receipt,
@@ -332,25 +327,13 @@ class _SaleTile extends StatelessWidget {
             colors.ok,
             'Payée',
           );
-    // Annulé ou retourné : ROUGE ; modifié : JAUNE (demandes du 2026-12-07).
-    final red = cancelled || returned;
-    final edited = !red && sale.editedAt != null;
+    final action = cancelled ? HistoryAction.annule : HistoryAction.vente;
+    final border = action.color(context);
     return Material(
-      color: red
-          ? colors.errorBg
-          : edited
-          ? colors.warnBg
-          : colors.surface,
+      color: cancelled ? colors.surface : action.background(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: red
-              ? colors.error
-              : edited
-              ? colors.warn
-              : colors.line,
-          width: red || edited ? 1.5 : 1,
-        ),
+        side: BorderSide(color: border, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -409,7 +392,11 @@ class _SaleTile extends StatelessWidget {
                         formatTime(sale.soldAt),
                         sale.customerName ?? 'Client de passage',
                         ?seller,
-                        if (sale.editedAt != null) 'modifié',
+                        if (sale.editCount > 0)
+                          sale.editCount == 1
+                              ? 'modifié ensuite'
+                              : 'modifié ${sale.editCount} fois ensuite',
+                        if (sale.returnedTtc > 0) 'retour fait ensuite',
                         if (sale.discountTotal > 0)
                           'remise ${formatDA(sale.discountTotal)}',
                       ].join(' · '),
@@ -424,7 +411,7 @@ class _SaleTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    formatDA(sale.totalTtc),
+                    formatDA(amount),
                     style: AmpereType.bodyStrong.copyWith(
                       color: cancelled ? colors.ink3 : colors.ink,
                       fontFeatures: AmpereType.tabular,

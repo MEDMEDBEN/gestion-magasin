@@ -41,6 +41,7 @@ export class BusinessReportService {
   private static netByDay(
     sales: { day: string; count: bigint; revenue: bigint }[],
     returns: { day: string; revenue: bigint }[],
+    edits: { day: string; revenue: bigint }[] = [],
   ) {
     const days = new Map(
       sales.map((r) => [
@@ -51,6 +52,12 @@ export class BusinessReportService {
     for (const r of returns) {
       const day = days.get(r.day) ?? { date: r.day, count: 0, revenueHt: 0 };
       day.revenueHt -= Number(r.revenue);
+      days.set(r.day, day);
+    }
+    // Modifications de bon : écart signé, déjà rangé au bon jour.
+    for (const r of edits) {
+      const day = days.get(r.day) ?? { date: r.day, count: 0, revenueHt: 0 };
+      day.revenueHt += Number(r.revenue);
       days.set(r.day, day);
     }
     return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -73,8 +80,15 @@ export class BusinessReportService {
       gte: period.from,
       lt: period.toExclusive,
     });
-    const [{ totals, byCategory }, returnByDay, byDay] = await Promise.all([
-      BusinessReportService.salesTotals(this.prisma, where, returned),
+    const range = { gte: period.from, lt: period.toExclusive };
+    const [{ totals, byCategory }, returnByDay, byDay, editByDay] =
+      await Promise.all([
+      BusinessReportService.salesTotals(
+        this.prisma,
+        where,
+        returned,
+        BusinessReportService.editsWhere(range),
+      ),
       this.prisma.$queryRaw<{ day: string; revenue: bigint }[]>`
         SELECT to_char(("revenueAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
                COALESCE(SUM("totalHt"), 0) AS "revenue"
@@ -98,11 +112,12 @@ export class BusinessReportService {
         GROUP BY 1
         ORDER BY 1
       `,
+      BusinessReportService.editsByDay(this.prisma, 'HT', range),
     ]);
     return {
       period: period.dto,
       totals,
-      byDay: BusinessReportService.netByDay(byDay, returnByDay),
+      byDay: BusinessReportService.netByDay(byDay, returnByDay, editByDay),
       byCategory,
       ...(await this.salesDetails(period, totals.count)),
     };
@@ -216,10 +231,10 @@ export class BusinessReportService {
   /// CŒUR du chiffre d'affaires, partagé par le rapport des ventes et
   /// l'historique des ventes (demande MEDMEDBEN du 2026-12-07 : les mêmes
   /// chiffres aux deux endroits). Ventes VALIDÉES de `where` MOINS les retours
-  /// de `returned` (datés du jour du retour) ; un bon modifié compte pour son
-  /// montant actuel, au jour de sa vente.
+  /// de `returned` (datés du jour du retour) ; une modification de bon compte
+  /// au jour où elle est faite (2026-12-30), la vente pour son montant du jour.
   /// Les retours qui BAISSENT le CA d'une période : comptés au jour
-  /// `revenueAt` (celui du retour, ou la date d'achat d'un retour libre). Ceux
+  /// `revenueAt`, celui du retour (retour libre compris, 2026-12-30). Ceux
   /// d'un bon supprimé ne comptent plus. `free` : filtre des retours libres
   /// (null : aucun — recherche par client ou par bon).
   static returnsWhere(
@@ -238,13 +253,73 @@ export class BusinessReportService {
     };
   }
 
+  /// Les MODIFICATIONS de bon (décision MEDMEDBEN du 2026-12-30) faites dans
+  /// la période, sur les ventes validées de `scope` : elles comptent au jour
+  /// où elles sont faites, comme des actions à part.
+  static editsWhere(
+    range: { gte?: Date; lt?: Date } | undefined,
+    scope: Prisma.SaleWhereInput = {},
+  ): Prisma.SaleEditWhereInput {
+    return {
+      ...(range && { createdAt: range }),
+      sale: { ...scope, status: 'VALIDEE' },
+    };
+  }
+
+  /// Écart des modifications, jour par jour (heure d'Alger) : retiré du jour
+  /// de la vente (qui garde son montant d'origine) et ajouté au jour de la
+  /// modification. `column` : HT ou TTC ; `userId` : ventes d'un vendeur.
+  static editsByDay(
+    db: PrismaService,
+    column: 'HT' | 'TTC',
+    range: { gte: Date; lt?: Date },
+    userId?: string,
+  ) {
+    const col = Prisma.raw(
+      column === 'HT' ? '"totalHtDelta"' : '"totalTtcDelta"',
+    );
+    const upper = (field: Prisma.Sql) =>
+      range.lt ? Prisma.sql`AND ${field} < ${range.lt}` : Prisma.empty;
+    const mine = userId
+      ? Prisma.sql`AND s."userId" = ${userId}::uuid`
+      : Prisma.empty;
+    return db.$queryRaw<{ day: string; revenue: bigint }[]>`
+      SELECT "day", COALESCE(SUM("v"), 0) AS "revenue" FROM (
+        SELECT to_char((s."soldAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
+               -e.${col} AS "v"
+        FROM "SaleEdit" e JOIN "Sale" s ON s."id" = e."saleId"
+        WHERE s."status"::text = 'VALIDEE' AND s."soldAt" >= ${range.gte}
+          ${upper(Prisma.sql`s."soldAt"`)} ${mine}
+        UNION ALL
+        SELECT to_char((e."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD') AS "day",
+               e.${col} AS "v"
+        FROM "SaleEdit" e JOIN "Sale" s ON s."id" = e."saleId"
+        WHERE s."status"::text = 'VALIDEE' AND e."createdAt" >= ${range.gte}
+          ${upper(Prisma.sql`e."createdAt"`)} ${mine}
+      ) x
+      GROUP BY 1
+    `;
+  }
+
+  /// `edits` : modifications qui comptent dans la période (`editsWhere`).
+  /// Celles des ventes de `where` en sont RETIRÉES (la vente compte pour son
+  /// montant du jour), celles de `edits` AJOUTÉES (au jour de la modification).
   static async salesTotals(
     db: PrismaService,
     where: Prisma.SaleWhereInput,
     returned: Prisma.SaleReturnWhereInput,
+    edits: Prisma.SaleEditWhereInput,
   ) {
     where = { ...where, status: 'VALIDEE' };
-    const [returnTotals, returnPerProduct] = await Promise.all([
+    const editedSales: Prisma.SaleEditWhereInput = { sale: where };
+    const [
+      returnTotals,
+      returnPerProduct,
+      editIn,
+      editOut,
+      editInPerProduct,
+      editOutPerProduct,
+    ] = await Promise.all([
       db.saleReturn.aggregate({
         where: returned,
         _sum: { totalHt: true, totalTax: true, totalTtc: true },
@@ -254,8 +329,52 @@ export class BusinessReportService {
         where: { saleReturn: returned },
         _sum: { quantity: true, lineTotalHt: true },
       }),
+      db.saleEdit.aggregate({
+        where: edits,
+        _sum: { totalHtDelta: true, totalTaxDelta: true, totalTtcDelta: true },
+      }),
+      db.saleEdit.aggregate({
+        where: editedSales,
+        _sum: { totalHtDelta: true, totalTaxDelta: true, totalTtcDelta: true },
+      }),
+      db.saleEditLine.groupBy({
+        by: ['productId'],
+        where: { saleEdit: edits },
+        _sum: { quantityDelta: true, amountHtDelta: true },
+      }),
+      db.saleEditLine.groupBy({
+        by: ['productId'],
+        where: { saleEdit: editedSales },
+        _sum: { quantityDelta: true, amountHtDelta: true },
+      }),
     ]);
     const back = new Map(returnPerProduct.map((r) => [r.productId, r._sum]));
+    // Écart NET des modifications par produit (ajoutées − retirées).
+    const moved = new Map<
+      string,
+      { quantity: Prisma.Decimal; revenue: number }
+    >();
+    const move = (
+      rows: typeof editInPerProduct,
+      sign: 1 | -1,
+    ) => {
+      for (const r of rows) {
+        const cur = moved.get(r.productId) ?? {
+          quantity: new Prisma.Decimal(0),
+          revenue: 0,
+        };
+        moved.set(r.productId, {
+          quantity: cur.quantity.add(
+            (r._sum.quantityDelta ?? new Prisma.Decimal(0)).times(sign),
+          ),
+          revenue: cur.revenue + sign * (r._sum.amountHtDelta ?? 0),
+        });
+      }
+    };
+    move(editInPerProduct, 1);
+    move(editOutPerProduct, -1);
+    const editNet = (k: 'totalHtDelta' | 'totalTaxDelta' | 'totalTtcDelta') =>
+      (editIn._sum[k] ?? 0) - (editOut._sum[k] ?? 0);
 
     const [totals, perProduct] = await Promise.all([
       db.sale.aggregate({
@@ -283,6 +402,7 @@ export class BusinessReportService {
                 ...new Set([
                   ...perProduct.map((row) => row.productId),
                   ...back.keys(),
+                  ...moved.keys(),
                 ]),
               ],
             },
@@ -314,14 +434,20 @@ export class BusinessReportService {
     // Ventes de la période MOINS retours de la période, produit par produit
     // (un produit peut n'être que rendu : vendu avant la période).
     const sold = new Map(perProduct.map((row) => [row.productId, row._sum]));
-    for (const productId of new Set([...sold.keys(), ...back.keys()])) {
+    for (const productId of new Set([
+      ...sold.keys(),
+      ...back.keys(),
+      ...moved.keys(),
+    ])) {
       const row = { productId, _sum: sold.get(productId) };
       const product = products.get(productId);
-      const quantity = (row._sum?.quantity ?? new Prisma.Decimal(0)).minus(
-        back.get(productId)?.quantity ?? 0,
-      );
+      const quantity = (row._sum?.quantity ?? new Prisma.Decimal(0))
+        .minus(back.get(productId)?.quantity ?? 0)
+        .add(moved.get(productId)?.quantity ?? 0);
       const revenue =
-        (row._sum?.lineTotalHt ?? 0) - (back.get(productId)?.lineTotalHt ?? 0);
+        (row._sum?.lineTotalHt ?? 0) -
+        (back.get(productId)?.lineTotalHt ?? 0) +
+        (moved.get(productId)?.revenue ?? 0);
       const unitCost = product?.lastPurchasePriceHt ?? null;
       if (unitCost === null) {
         uncostedRevenueHt += revenue;
@@ -345,11 +471,17 @@ export class BusinessReportService {
       totals: {
         count: totals._count,
         revenueHt:
-          (totals._sum.totalHt ?? 0) - (returnTotals._sum.totalHt ?? 0),
+          (totals._sum.totalHt ?? 0) -
+          (returnTotals._sum.totalHt ?? 0) +
+          editNet('totalHtDelta'),
         taxAmount:
-          (totals._sum.totalTax ?? 0) - (returnTotals._sum.totalTax ?? 0),
+          (totals._sum.totalTax ?? 0) -
+          (returnTotals._sum.totalTax ?? 0) +
+          editNet('totalTaxDelta'),
         revenueTtc:
-          (totals._sum.totalTtc ?? 0) - (returnTotals._sum.totalTtc ?? 0),
+          (totals._sum.totalTtc ?? 0) -
+          (returnTotals._sum.totalTtc ?? 0) +
+          editNet('totalTtcDelta'),
         returnsHt: returnTotals._sum.totalHt ?? 0,
         returnsTtc: returnTotals._sum.totalTtc ?? 0,
         discountAmount: discount,

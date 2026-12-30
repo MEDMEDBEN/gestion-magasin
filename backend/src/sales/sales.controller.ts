@@ -57,6 +57,7 @@ import {
   SaleReturnDto,
   SaleReturnHistoryDto,
   CreateFreeReturnDto,
+  SaleEditHistoryDto,
   SaleReturnHistoryQueryDto,
 } from './dto/sale-return.dto';
 
@@ -148,8 +149,22 @@ export class SalesController {
     return this.returns.history(query, user);
   }
 
+  /// Historique des MODIFICATIONS de bons (2026-12-30), chacune à son jour.
+  /// Déclarée AVANT `:id`.
+  @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
+  @RequirePermissions(PERMISSIONS.SALE_CREATE)
+  @Get('edits')
+  @ApiOperation({ summary: 'Historique des modifications de bons' })
+  @ApiOkResponse({ type: [SaleEditHistoryDto] })
+  editHistory(
+    @Query() query: SaleReturnHistoryQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<SaleEditHistoryDto[]> {
+    return this.sales.editHistory(query, user);
+  }
+
   /// RETOUR LIBRE, sans bon (ADMIN, comme tout retour) : stock, remboursement
-  /// en espèces, CA baissé au jour d'achat déclaré.
+  /// en espèces, CA baissé au jour du retour (2026-12-30).
   // Vendeur compris, sur SES ventes (décision MEDMEDBEN du 2026-12-19).
   @Roles(RoleCode.ADMIN, RoleCode.VENDEUR)
   @RequirePermissions(PERMISSIONS.SALE_CREATE)

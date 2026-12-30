@@ -138,7 +138,16 @@ export class DashboardService {
     const returnMineSql = admin
       ? Prisma.empty
       : Prisma.sql`AND COALESCE(s."userId", r."userId") = ${user.id}::uuid`;
-    const [totals, returns, soldByDay, returnedByDay, top] = await Promise.all([
+    const [
+      totals,
+      returns,
+      soldByDay,
+      returnedByDay,
+      top,
+      editsIn,
+      editsOut,
+      editedByDay,
+    ] = await Promise.all([
       this.prisma.sale.aggregate({
         where: { status: 'VALIDEE', soldAt: { gte: startOfDay }, ...mine },
         _count: true,
@@ -180,11 +189,32 @@ export class DashboardService {
         GROUP BY l."productId", p."name"
         ORDER BY 3 DESC
         LIMIT 5`,
+      // Modifications de bon (2026-12-30) : à LEUR jour, pas à celui de la
+      // vente (qui garde son montant d'origine).
+      this.prisma.saleEdit.aggregate({
+        where: BusinessReportService.editsWhere({ gte: startOfDay }, mine),
+        _sum: { totalTtcDelta: true },
+      }),
+      this.prisma.saleEdit.aggregate({
+        where: {
+          sale: { status: 'VALIDEE', soldAt: { gte: startOfDay }, ...mine },
+        },
+        _sum: { totalTtcDelta: true },
+      }),
+      BusinessReportService.editsByDay(
+        this.prisma,
+        'TTC',
+        { gte: since },
+        admin ? undefined : user.id,
+      ),
     ]);
     const net = new Map<string, number>();
     for (const r of soldByDay) net.set(r.day, Number(r.revenue));
     for (const r of returnedByDay) {
       net.set(r.day, (net.get(r.day) ?? 0) - Number(r.revenue));
+    }
+    for (const r of editedByDay) {
+      net.set(r.day, (net.get(r.day) ?? 0) + Number(r.revenue));
     }
     const last30Days = Array.from({ length: DAYS }, (_, i) => {
       // Midi de chaque jour : toujours dans la bonne journée d'Alger.
@@ -195,7 +225,11 @@ export class DashboardService {
     });
     return {
       count: totals._count,
-      revenueTtc: (totals._sum.totalTtc ?? 0) - (returns._sum.totalTtc ?? 0),
+      revenueTtc:
+        (totals._sum.totalTtc ?? 0) -
+        (returns._sum.totalTtc ?? 0) +
+        (editsIn._sum.totalTtcDelta ?? 0) -
+        (editsOut._sum.totalTtcDelta ?? 0),
       last7Days: last30Days.slice(-7),
       last30Days,
       topProducts: top.map((row) => ({

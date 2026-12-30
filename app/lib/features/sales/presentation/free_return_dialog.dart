@@ -2,7 +2,6 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/dates.dart';
 import '../../../core/error/api_exception.dart';
 import '../../../core/money.dart';
 import '../../../core/quantity.dart';
@@ -16,8 +15,8 @@ import '../../../core/search.dart';
 import 'buyer_picker.dart';
 
 /// RETOUR LIBRE, sans bon (demande MEDMEDBEN du 2026-12-08) : le client
-/// rapporte un article, on choisit le produit, la quantité, le prix rendu et
-/// le JOUR D'ACHAT — le CA de ce jour-là baisse, le stock remonte, l'argent
+/// rapporte un article, on choisit le produit, la quantité et le prix rendu —
+/// le CA du JOUR DU RETOUR baisse (2026-12-30), le stock remonte, l'argent
 /// sort de la caisse. Le CLIENT (décision MEDMEDBEN du 2026-12-26) : choisi
 /// dans la liste ou saisi (nom, téléphone), il figure sur le bon de retour.
 Future<SaleReturn?> showFreeReturnDialog(BuildContext context) =>
@@ -67,7 +66,6 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
   final _customerName = TextEditingController();
   final _customerPhone = TextEditingController();
   Customer? _customer;
-  DateTime _purchasedAt = DateUtils.dateOnly(DateTime.now());
   bool _saving = false;
   String? _error;
 
@@ -90,17 +88,6 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
   String? _typed(TextEditingController c) {
     final v = c.text.trim();
     return v.isEmpty ? null : v;
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _purchasedAt,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      helpText: 'Date d’achat',
-    );
-    if (picked != null) setState(() => _purchasedAt = picked);
   }
 
   Future<void> _save() async {
@@ -132,10 +119,6 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
                   unitPrice: l.unitPrice!,
                 ),
             ],
-            purchasedAt:
-                '${_purchasedAt.year.toString().padLeft(4, '0')}-'
-                '${_purchasedAt.month.toString().padLeft(2, '0')}-'
-                '${_purchasedAt.day.toString().padLeft(2, '0')}',
             reason: _reason.text.trim(),
             customerId: _customer?.id,
             customerName: _customer == null ? _typed(_customerName) : null,
@@ -255,7 +238,7 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
             children: [
               Text(
                 'Le produit revient en stock, le prix est rendu en espèces et '
-                'le chiffre d’affaires baisse au jour d’achat choisi.',
+                'le chiffre d’affaires d’aujourd’hui baisse.',
                 style: AmpereType.meta.copyWith(color: colors.ink3),
               ),
               const SizedBox(height: 12),
@@ -343,12 +326,6 @@ class _FreeReturnDialogState extends ConsumerState<_FreeReturnDialog> {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  const Text('Date d’achat : '),
-                  TextButton.icon(
-                    onPressed: _saving ? null : _pickDate,
-                    icon: const Icon(Icons.event, size: 18),
-                    label: Text(formatDate(_purchasedAt)),
-                  ),
                   const Spacer(),
                   Text(
                     'À rendre : ${formatDA(total)}',

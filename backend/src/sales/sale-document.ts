@@ -144,6 +144,8 @@ export interface A4Document {
   }[];
   totalHt: number;
   totalTtc: number;
+  /// Libellé du total ; défaut : « TOTAL À PAYER » (« TOTAL TTC » avec TVA).
+  totalLabel?: string;
   /// Remise sur toute la facture (déjà comprise dans les lignes).
   discount?: number;
   /// Montants imprimés sous le total (payé, reste…).
@@ -218,7 +220,7 @@ export function renderA4Document(input: A4Document): Promise<Buffer> {
     totals.push(['Remise', `- ${formatDA(lineDiscounts)}`]);
   }
   totals.push([
-    taxed ? 'TOTAL TTC' : 'TOTAL À PAYER',
+    input.totalLabel ?? (taxed ? 'TOTAL TTC' : 'TOTAL À PAYER'),
     formatDA(input.totalTtc),
     true,
   ]);
