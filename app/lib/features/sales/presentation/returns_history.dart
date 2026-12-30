@@ -13,6 +13,7 @@ import '../application/sales_controller.dart';
 import '../data/sales_api.dart';
 import '../data/sales_models.dart';
 import 'free_return_dialog.dart';
+import 'history_colors.dart';
 import 'sale_return_dialog.dart';
 
 /// Un retour de l'historique (`GET /sales/returns`). Montants en CENTIMES.
@@ -24,6 +25,9 @@ class ReturnRecord {
       saleId = j['saleId'] as String?,
       saleRef =
           (j['saleInvoiceNumber'] as String?) ?? (j['saleNumber'] as String?),
+      saleSoldAt = j['saleSoldAt'] == null
+          ? null
+          : DateTime.parse(j['saleSoldAt'] as String),
       customerName = j['customerName'] as String?,
       userName = j['userName'] as String,
       cash = j['refundMethod'] == 'ESPECES',
@@ -50,6 +54,9 @@ class ReturnRecord {
   /// Null : retour LIBRE, sans bon.
   final String? saleId;
   final String? saleRef;
+
+  /// Jour de la vente d'origine : un simple renvoi, le retour compte à SON jour.
+  final DateTime? saleSoldAt;
   final String? customerName;
   final String userName;
 
@@ -59,7 +66,7 @@ class ReturnRecord {
   final String reason;
   final DateTime createdAt;
 
-  /// Jour où il baisse le CA (date d'achat d'un retour libre).
+  /// Jour où il baisse le CA : celui du retour (2026-12-30).
   final DateTime revenueAt;
 
   /// Retour annulé par l'admin (2026-12-19) : il ne compte plus.
@@ -189,7 +196,8 @@ Future<void> newSaleReturn(BuildContext context, WidgetRef ref) async {
   );
 }
 
-/// Un RETOUR dans l'historique des ventes : en BLEU, montant en moins.
+/// Un RETOUR dans l'historique des ventes : une action à part, à SON jour,
+/// en ROUGE (sa couleur, 2026-12-30), montant en moins, renvoi vers le bon.
 class ReturnTile extends StatelessWidget {
   const ReturnTile({
     super.key,
@@ -208,11 +216,12 @@ class ReturnTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AmpereColors.of(context);
     // Annulé : gris, il ne compte plus.
-    final tone = r.cancelled ? colors.ink3 : colors.info;
+    final action = r.cancelled ? HistoryAction.annule : HistoryAction.retour;
+    final tone = action.color(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
-        color: colors.infoBg,
+        color: action.background(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: tone, width: 1.5),
       ),
@@ -228,9 +237,8 @@ class ReturnTile extends StatelessWidget {
                     Flexible(
                       child: Text(
                         r.saleRef == null
-                            ? 'RETOUR LIBRE ${r.label} · achat du '
-                                  '${formatDate(r.revenueAt.toLocal())}'
-                            : 'RETOUR ${r.label} · vente ${r.saleRef}',
+                            ? 'RETOUR ${r.label} · sans bon'
+                            : 'RETOUR ${r.label} · bon ${r.saleRef}',
                         overflow: TextOverflow.ellipsis,
                         style: AmpereType.bodyStrong.copyWith(
                           color: colors.ink,
@@ -256,6 +264,8 @@ class ReturnTile extends StatelessWidget {
                     r.customerName ?? 'Client de passage',
                     r.cash ? 'remboursé en espèces' : 'déduit de la dette',
                     r.userName,
+                    if (r.saleSoldAt case final at?)
+                      'vente du ${formatDate(at)}',
                   ].join(' · '),
                   style: AmpereType.meta.copyWith(color: colors.ink3),
                 ),

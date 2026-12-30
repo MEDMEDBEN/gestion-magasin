@@ -357,7 +357,8 @@ export class SaleReturnsService {
         done,
         user.id,
         done.saleId === null &&
-          localDate(done.revenueAt) === dto.purchasedAt &&
+          (done.purchasedAt ? localDate(done.purchasedAt) : undefined) ===
+            dto.purchasedAt &&
           done.reason === (dto.reason ?? '') &&
           done.customerId === (dto.customerId ?? null) &&
           (dto.customerId !== undefined ||
@@ -374,12 +375,16 @@ export class SaleReturnsService {
     return runOnce(replay, () =>
       this.prisma.$transaction(async (tx) => {
         const createdAt = new Date();
-        const purchasedAt = parseApiDate(dto.purchasedAt, 'purchasedAt');
+        // Date d'achat déclarée : information seulement (2026-12-30).
+        const purchasedAt = dto.purchasedAt
+          ? parseApiDate(dto.purchasedAt, 'purchasedAt')
+          : null;
         const yearAgo = new Date(createdAt);
         yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
         if (
-          dto.purchasedAt > localDate(createdAt) ||
-          dto.purchasedAt < localDate(yearAgo)
+          dto.purchasedAt &&
+          (dto.purchasedAt > localDate(createdAt) ||
+            dto.purchasedAt < localDate(yearAgo))
         ) {
           throw new BusinessException(
             ErrorCode.VALIDATION_FAILED,
@@ -492,7 +497,10 @@ export class SaleReturnsService {
             ...customer,
             clientMutationId: dto.clientMutationId,
             createdAt,
-            revenueAt: purchasedAt,
+            // Le retour compte au jour où il est fait, jamais au jour de
+            // l'achat (décision MEDMEDBEN du 2026-12-30).
+            revenueAt: createdAt,
+            purchasedAt,
             lines: {
               create: lines.map((l) => ({
                 productId: l.productId,
@@ -724,7 +732,7 @@ export class SaleReturnsService {
     user: AuthenticatedUser,
   ): Promise<SaleReturnHistoryDto[]> {
     const mine = !user.roles.includes(RoleCode.ADMIN);
-    // Classé au jour où il compte dans le CA (date d'achat d'un retour libre).
+    // Classé au jour du retour, celui où il compte dans le CA (2026-12-30).
     // Vendeur : le jour même seulement, comme ses ventes (décision MEDMEDBEN
     // du 2026-12-19).
     const today = localDate(new Date());
@@ -766,6 +774,7 @@ export class SaleReturnsService {
           select: {
             number: true,
             invoiceNumber: true,
+            soldAt: true,
             customer: { select: { name: true, phone: true } },
           },
         },
@@ -781,6 +790,7 @@ export class SaleReturnsService {
       saleId: r.saleId,
       saleNumber: r.sale?.number ?? null,
       saleInvoiceNumber: r.sale?.invoiceNumber ?? null,
+      saleSoldAt: r.sale?.soldAt ?? null,
       customerName: r.sale?.customer?.name ?? r.customerName,
       customerPhone: r.sale?.customer ? r.sale.customer.phone : r.customerPhone,
       userName: r.user.fullName,
@@ -834,7 +844,11 @@ export class SaleReturnsService {
   ): Promise<{ filename: string; pdf: Buffer }> {
     const row = await this.prisma.saleReturn.findUnique({
       where: { id },
-      include: { lines: true, sale: { include: { lines: true } } },
+      include: {
+        lines: true,
+        sale: { include: { lines: true } },
+        user: { select: { fullName: true } },
+      },
     });
     if (
       !row ||
@@ -868,15 +882,16 @@ export class SaleReturnsService {
       number: credit ?? row.number,
       meta: [
         ...(credit ? ([['Retour', row.number]] as [string, string][]) : []),
-        ['Date', formatDateTime(row.createdAt)],
+        // Le bon ne porte QUE le retour, daté du jour du retour (décision
+        // MEDMEDBEN du 2026-12-30) ; la vente d'origine n'est qu'un renvoi.
+        ['Date du retour', formatDateTime(row.createdAt)],
         [
-          'Sur',
+          'Bon d’origine',
           !row.sale
-            ? `retour libre (achat du ${formatDateTime(row.revenueAt).slice(0, 10)})`
-            : row.sale.invoiceNumber
-              ? `facture ${row.sale.invoiceNumber}`
-              : `vente ${row.sale.number}`,
+            ? 'retour sans bon'
+            : (row.sale.invoiceNumber ?? row.sale.number),
         ],
+        ['Établi par', row.user.fullName],
       ],
       // Identité FIGÉE à l'émission (règle 11) ; le format d'impression,
       // lui, est celui d'aujourd'hui (l'imprimante a pu changer).
@@ -894,10 +909,11 @@ export class SaleReturnsService {
         return {
           productId: l.productId,
           quantity: formatQuantity(l.quantity),
-          // Retour libre : prix unitaire = total de la ligne / quantité.
-          unitPriceHt:
-            sold?.unitPriceHt ??
-            roundMoney(new Prisma.Decimal(l.lineTotalHt).div(l.quantity)),
+          // Prix rendu par unité (remise du bon comprise) : quantité × prix
+          // = montant de la ligne, sans rien de la vente d'origine.
+          unitPriceHt: roundMoney(
+            new Prisma.Decimal(l.lineTotalHt).div(l.quantity),
+          ),
           taxRate: sold?.taxRate.toFixed(2) ?? '0.00',
           lineTotalHt: l.lineTotalHt,
           lineTaxAmount: l.lineTaxAmount,
@@ -905,6 +921,7 @@ export class SaleReturnsService {
       }),
       totalHt: row.totalHt,
       totalTtc: row.totalTtc,
+      totalLabel: 'TOTAL DU RETOUR',
       after: [
         [
           row.refundMethod === 'ESPECES'
@@ -913,7 +930,7 @@ export class SaleReturnsService {
           formatDA(row.totalTtc),
         ],
       ],
-      footer: `Motif : ${row.reason}`,
+      footer: row.reason.trim() ? `Motif : ${row.reason.trim()}` : undefined,
     });
     return { filename: `${credit ?? row.number}.pdf`, pdf };
   }

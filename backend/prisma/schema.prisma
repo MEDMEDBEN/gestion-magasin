@@ -333,6 +333,7 @@ model User {
   auditLogs               AuditLog[]
   syncMutations           SyncMutation[]
   saleReturns             SaleReturn[]
+  saleEdits               SaleEdit[]
   supplierReturns         SupplierReturn[]
 
   @@index([isActive])
@@ -498,6 +499,7 @@ model Product {
   problems       Problem[]
 
   saleReturnLines     SaleReturnLine[]
+  saleEditLines       SaleEditLine[]
   supplierReturnLines SupplierReturnLine[]
 
   /// Boutique en ligne (2026-12-03) : sa fiche sur le site, et les couleurs
@@ -750,6 +752,7 @@ model Sale {
   payments      CustomerPayment[]
   cashMovements CashMovement[]
   returns       SaleReturn[]
+  edits         SaleEdit[]
 
   @@index([customerId])
   @@index([userId])
@@ -1521,6 +1524,9 @@ model SaleReturn {
   customerId       String?      @db.Uuid
   customerName     String?
   customerPhone    String?
+  /// Jour d'achat DÉCLARÉ d'un retour libre : simple information. Le retour
+  /// compte au jour du retour (décision MEDMEDBEN du 2026-12-30).
+  purchasedAt      DateTime?
 
   sale          Sale?            @relation(fields: [saleId], references: [id])
   customer      Customer?        @relation(fields: [customerId], references: [id])
@@ -1553,6 +1559,46 @@ model SaleReturnLine {
 
   @@index([saleReturnId])
   @@index([saleLineId])
+}
+
+/// MODIFICATION d'un bon (ajout, échange, baisse), décision MEDMEDBEN du
+/// 2026-12-30 : une action À PART, comptée dans le chiffre d'affaires du jour
+/// où elle est faite, jamais au jour de la vente. Elle garde seulement le lien
+/// vers le bon d'origine. Les montants sont les ÉCARTS (positifs : en plus ;
+/// négatifs : en moins) ; le bon, lui, porte l'état final.
+model SaleEdit {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  saleId        String   @db.Uuid
+  userId        String   @db.Uuid
+  totalHtDelta  Int
+  totalTaxDelta Int
+  totalTtcDelta Int
+  /// Espèces en plus (+) ou rendues (−) à ce moment.
+  cashDelta     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  sale  Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  user  User           @relation(fields: [userId], references: [id])
+  lines SaleEditLine[]
+
+  @@index([saleId])
+  @@index([createdAt])
+}
+
+/// Écart d'un produit dans une modification (quantité et montant signés).
+model SaleEditLine {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  saleEditId     String  @db.Uuid
+  productId      String  @db.Uuid
+  quantityDelta  Decimal @db.Decimal(14, 3)
+  amountHtDelta  Int
+  amountTtcDelta Int
+
+  saleEdit SaleEdit @relation(fields: [saleEditId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id])
+
+  @@index([saleEditId])
+  @@index([productId])
 }
 
 /// Retour fournisseur (P1 bis n°21l) : marchandise renvoyée depuis un lieu

@@ -613,15 +613,16 @@ describe('Modification de bon (e2e)', () => {
     expect(customer.balanceDue).toBe(0);
   });
 
-  it('retour libre : stock rentré, caisse remboursée, CA baissé au jour d’achat', async () => {
+  it('retour libre : stock rentré, caisse remboursée, CA baissé au jour du RETOUR', async () => {
     const p = await product();
-    const day = '2026-11-02';
-    const start = await reportOf(day);
+    const bought = '2026-11-02';
+    const day = today();
+    const [startBought, start] = [await reportOf(bought), await reportOf(day)];
     const before = await drawer();
     const body = {
       id: randomUUID(),
       clientMutationId: randomUUID(),
-      purchasedAt: day,
+      purchasedAt: bought,
       lines: [{ productId: p, quantity: '2', unitPrice: 145000 }],
       reason: 'Sans ticket',
     };
@@ -636,6 +637,9 @@ describe('Modification de bon (e2e)', () => {
     await as(tokens.admin).post('/api/sales/returns').send(body).expect(201);
     expect(await stockOf(p)).toBe('12.000');
     expect(await drawer()).toBe(before - 290000);
+    // Décision MEDMEDBEN du 2026-12-30 : le jour d'achat ne bouge pas, c'est
+    // le CA du jour du retour qui baisse.
+    expect(await reportOf(bought)).toEqual(startBought);
     const after = await reportOf(day);
     expect(after.returnsTtc).toBe(start.returnsTtc + 290000);
     expect(after.revenueTtc).toBe(start.revenueTtc - 290000);
@@ -645,7 +649,7 @@ describe('Modification de bon (e2e)', () => {
       .expect(200);
     expect(list.body.map((r: { id: string }) => r.id)).toContain(body.id);
     await as(tokens.admin).get(`/api/sales/returns/${body.id}/pdf`).expect(200);
-    // Annulé (2026-12-19) : stock, caisse et CA du jour d'achat reviennent.
+    // Annulé (2026-12-19) : stock, caisse et CA du jour reviennent.
     await as(tokens.admin)
       .post(`/api/sales/returns/${body.id}/cancel`)
       .expect(201);
@@ -664,5 +668,84 @@ describe('Modification de bon (e2e)', () => {
         purchasedAt: '2099-01-01',
       })
       .expect(422);
+  });
+
+  it('modification = action à part : comptée à SON jour, la vente garde le sien', async () => {
+    const sold = '2026-11-05';
+    const day = today();
+    const { sale, productId } = await sell();
+    // La vente date du 5 novembre (midi, heure d'Alger).
+    await prisma.sale.update({
+      where: { id: sale.id },
+      data: { soldAt: new Date('2026-11-05T11:00:00Z') },
+    });
+    const [startSold, start] = [await reportOf(sold), await reportOf(day)];
+    const other = await product();
+    // Échange aujourd'hui : 3 → 1 du premier produit, + 2 d'un autre.
+    const res = await edit(sale.id, {
+      lines: [
+        { productId, quantity: '1', unitPriceHt: 145000 },
+        { productId: other, quantity: '2', unitPriceHt: 145000 },
+      ],
+      paidAmount: 435000,
+    }).expect(200);
+    expect(res.body.totalTtc).toBe(435000);
+    expect(res.body.originalTotalTtc).toBe(435000);
+    expect(res.body.editCount).toBe(1);
+    // Même total : aucun jour ne bouge en argent.
+    expect(await reportOf(sold)).toEqual(startSold);
+    expect(await reportOf(day)).toEqual(start);
+
+    // Ajout aujourd'hui : + 1 du deuxième produit → + 1 450,00 AUJOURD'HUI.
+    const more = await edit(sale.id, {
+      lines: [
+        { productId, quantity: '1', unitPriceHt: 145000 },
+        { productId: other, quantity: '3', unitPriceHt: 145000 },
+      ],
+      paidAmount: 580000,
+    }).expect(200);
+    expect(more.body.totalTtc).toBe(580000);
+    expect(more.body.originalTotalTtc).toBe(435000);
+    expect(await reportOf(sold)).toEqual(startSold);
+    const after = await reportOf(day);
+    expect(after.revenueTtc).toBe(start.revenueTtc + 145000);
+
+    // L'historique des modifications : deux lignes à part, renvoi vers le bon.
+    const edits = (
+      await as(tokens.admin)
+        .get('/api/sales/edits')
+        .query({ from: day, to: day })
+        .expect(200)
+    ).body.filter((e: { saleId: string }) => e.saleId === sale.id);
+    expect(edits.map((e: { kind: string }) => e.kind).sort()).toEqual([
+      'AJOUT',
+      'ECHANGE',
+    ]);
+    const exchange = edits.find((e: { kind: string }) => e.kind === 'ECHANGE');
+    expect(exchange.totalTtcDelta).toBe(0);
+    expect(exchange.saleNumber).toBeTruthy();
+    expect(
+      exchange.lines
+        .map((l: { quantityDelta: string }) => l.quantityDelta)
+        .sort(),
+    ).toEqual(['-2.000', '2.000']);
+    // Historique des ventes = rapport, aux deux dates.
+    for (const d of [sold, day]) {
+      const hist = (
+        await as(tokens.admin)
+          .get('/api/sales')
+          .query({ from: d, to: d })
+          .expect(200)
+      ).body.summary;
+      expect(hist.revenueTtc).toBe((await reportOf(d)).revenueTtc);
+    }
+    // Le tableau de bord du jour compte l'ajout d'aujourd'hui.
+    const dash = (
+      await as(tokens.admin).get('/api/dashboard').expect(200)
+    ).body;
+    const todayDash = dash.sales.last30Days.find(
+      (d: { day: string }) => d.day === day,
+    );
+    expect(todayDash.revenueTtc).toBe(dash.sales.revenueTtc);
   });
 });

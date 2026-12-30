@@ -827,10 +827,10 @@ class SalesActions {
   }
 
   /// Retour LIBRE (ADMIN, 2026-12-08) : rien à retrouver, les produits
-  /// reviennent, l'argent sort de la caisse, le CA baisse au jour d'achat.
+  /// reviennent, l'argent sort de la caisse, le CA baisse au jour du retour
+  /// (2026-12-30).
   Future<SaleReturn> freeReturn({
     required List<({String productId, Quantity quantity, int unitPrice})> lines,
-    required String purchasedAt,
     required String reason,
     String? customerId,
     String? customerName,
@@ -844,7 +844,6 @@ class SalesActions {
         (key) => _api.createFreeReturn({
           'id': id,
           'clientMutationId': key,
-          'purchasedAt': purchasedAt,
           'lines': [
             for (final l in lines)
               {

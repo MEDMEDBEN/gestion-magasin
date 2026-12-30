@@ -286,6 +286,13 @@ export class SaleDto {
   @ApiProperty({ nullable: true }) cancelledAt!: Date | null;
   @ApiProperty({ description: 'Montant déjà RETOURNÉ sur ce bon (centimes).' })
   returnedTtc!: number;
+  @ApiProperty({
+    description:
+      'Montant du bon le jour de la vente (centimes), sans les modifications faites ensuite.',
+  })
+  originalTotalTtc!: number;
+  @ApiProperty({ description: 'Nombre de modifications du bon.' })
+  editCount!: number;
   @ApiProperty({ nullable: true, description: 'Dernière modification du bon.' })
   editedAt!: Date | null;
   @ApiProperty({
